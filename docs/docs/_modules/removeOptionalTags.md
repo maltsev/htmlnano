@@ -74,8 +74,8 @@ specification’s wording assumes markup that already follows the content model:
 - `</p>` before a `<table>` is only omitted in a document with an
   `<!doctype html>`: in quirks mode a `<table>` start tag does not close an open
   `p`.
-- End tags are never omitted inside `<svg>` and `<math>`, where the parser
-  requires every element to be closed explicitly.
+- Empty SVG and MathML elements can use self-closing syntax in HTML, even with
+  `minifySvg: false`. Other foreign elements keep their end tags.
 - `</head>` is retained before elements that the parser would otherwise consume
   inside the head, including `<noscript>` with either scripting setting.
 - Ruby annotation end tags are omitted only under an explicit `<ruby>`, and

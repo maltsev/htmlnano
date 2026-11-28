@@ -1,0 +1,34 @@
+<!doctype html>
+<style id="before">
+    .probe { color: purple; }
+</style>
+<style id="recover">
+    @layer appearance {
+        @supports (display: grid) {
+            @scope (.sample) {
+                .probe {
+                    --foreground: rgb(0, 128, 0);
+                    --broken name: normal 18px sans-serif;
+                    display: grid;
+                    padding: 12px;
+                }
+                .from-script { color: green; }
+            }
+        }
+    }
+    .probe { color: var(--foreground, red); }
+</style>
+<style id="after">
+    .probe { padding-left: 20px; }
+    .unused-valid-sheet { color: red; }
+</style>
+<div class="sample"><p class="probe" id="page-probe">Page</p></div>
+<div id="card">
+    <template shadowrootmode="open">
+        <style id="shadow-style">
+            :host { color: blue; }
+            .probe { padding: 4px; }
+        </style>
+        <p class="probe" id="shadow-probe">Shadow</p>
+    </template>
+</div>

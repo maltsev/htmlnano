@@ -8,6 +8,7 @@ import maxPreset from './presets/max.js';
 import type { HtmlnanoModule, HtmlnanoModuleAttrsHandler, HtmlnanoModuleContentHandler, HtmlnanoModuleNodeHandler, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, PostHTMLTreeLike } from './types';
 import type PostHTML from 'posthtml';
 import { serializedContentNodes } from './_modules/helpers/serializedContent.js';
+import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
 
 export type * from './types';
 export { parser };
@@ -249,10 +250,13 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
             }
         }
 
-        const runFinalPasses = (tree: PostHTMLTreeLike) => finalPasses.reduce(
-            (chain, runModule) => chain.then(runModule),
-            Promise.resolve(tree)
-        );
+        const runFinalPasses = async (tree: PostHTMLTreeLike) => {
+            for (const runModule of finalPasses) {
+                tree = await runModule(tree);
+            }
+            if (options.removeOptionalTags) selfCloseForeignElements(tree);
+            return tree;
+        };
 
         if (attrsHandlers.length + contentsHandlers.length + nodeHandlers.length === 0) {
             return promise.then(runFinalPasses);

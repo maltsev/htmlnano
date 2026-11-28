@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { init } from '../htmlnano.ts';
 import type { HtmlnanoOptions } from '../../src/types.js';
 import safePreset from '../../dist/presets/safe.mjs';
@@ -41,6 +42,8 @@ describe('collapseWhitespace', () => {
 	  <textarea> world! </textarea>`;
 
     const topLevelTags = 'top-level tags (html, head, body)';
+    const inlineSeparator = readFileSync(new URL('../fixtures/benchmark-correctness/inline-separator.html', import.meta.url), 'utf8').trimEnd();
+    const noBreakSpace = readFileSync(new URL('../fixtures/benchmark-correctness/no-break-space.html', import.meta.url), 'utf8').trimEnd();
     const topLevelTagsHtml = ` <html>
                     <head>
                         <title> Test   Test  </title>
@@ -53,6 +56,10 @@ describe('collapseWhitespace', () => {
     for (const collapseType of ['all', 'aggressive', 'conservative'] as const) {
         context(`additional inline elements in ${collapseType} mode`, () => {
             const options: HtmlnanoOptions = { collapseWhitespace: collapseType };
+
+            it('keeps a separator between adjacent output elements', () => {
+                return init(inlineSeparator, inlineSeparator, options);
+            });
 
             for (const tag of ['data', 'output', 'slot', 'x-word', 'EMU-XREF']) {
                 it(`preserves separators inside and around <${tag}>`, () => {
@@ -179,6 +186,10 @@ describe('collapseWhitespace', () => {
 
         context(`non-ASCII whitespace in ${collapseType} mode`, () => {
             const options: HtmlnanoOptions = { collapseWhitespace: collapseType };
+
+            it('keeps ASCII spaces on both sides of a no-break space', () => {
+                return init(noBreakSpace, noBreakSpace, options);
+            });
 
             it('preserves no-break spaces next to custom and inline elements (issue #465)', () => {
                 const input = '<p>Let x be ?\u00a0<emu-xref><a href="#call">Call</a></emu-xref>(F).</p>'

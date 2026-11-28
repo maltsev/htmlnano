@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect } from 'expect';
 import type { HtmlnanoOptions } from '../../src/types';
 import htmlnano from '../../dist/index.mjs';
@@ -95,6 +96,14 @@ describe('removeEmptyElements', () => {
             '<div><span class="icon"></span></div>',
             { removeEmptyElements: true }
         );
+    });
+
+    it('should keep machine-readable timestamps in the default and presentational modes', async () => {
+        const url = new URL('../fixtures/benchmark-correctness/empty-element.html', import.meta.url);
+        const html = readFileSync(url, 'utf8').trimEnd();
+        const expected = html.replace(' itemscope>', ' itemscope="">');
+        await init(html, expected, { removeEmptyElements: true });
+        await init(html, expected, { removeEmptyElements: { removeWithAttributes: 'presentational' } });
     });
 
     it('should remove empty elements with attributes when enabled', () => {

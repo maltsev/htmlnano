@@ -1,0 +1,79 @@
+import { expect } from 'expect';
+import { defaultTreeAdapter, html, parse, parseFragment } from 'parse5';
+import htmlnano from '../../dist/index.mjs';
+import { initIdempotent } from '../htmlnano.ts';
+
+describe('self-closing foreign elements with minifySvg disabled', () => {
+    const options = { removeOptionalTags: { removeStartTags: false }, minifySvg: false, skipConfigLoading: true };
+
+    async function checkFragment(input: string, output: string, overrides = {}) {
+        await initIdempotent(input, output, { ...options, ...overrides });
+        expect(parseFragment(output)).toEqual(parseFragment(input));
+    }
+
+    it('closes empty SVG and MathML elements with quoted and unquoted final attributes', async () => {
+        const input = '<svg><path d="M0 0"></path><use href="#dot"></use></svg><math><mspace width="1em"></mspace></math>';
+        await checkFragment(input, '<svg><path d="M0 0" /><use href="#dot" /></svg><math><mspace width="1em" /></math>');
+        await checkFragment(
+            input,
+            '<svg><path d="M0 0" /><use href=#dot /></svg><math><mspace width=1em /></math>',
+            { removeAttributeQuotes: true }
+        );
+    });
+
+    it('preserves text, whitespace, comments and child elements', async () => {
+        const input = '<svg><text>α</text><text> </text><g><!--keep--></g><g><path></path></g></svg>'
+            + '<math><mtext>∑</mtext><mrow><!--keep--></mrow><mrow></mrow></math>';
+        await checkFragment(input, input.replace('<path></path>', '<path />').replace('<mrow></mrow>', '<mrow />'));
+    });
+
+    it('checks SVG and MathML integration points and nested foreign roots', async () => {
+        const input = '<svg><foreignObject><my-box></my-box><svg><path></path></svg></foreignObject>'
+            + '<desc><g></g></desc><title><g></g></title><path></path></svg>'
+            + '<math><mtext><span></span><mglyph></mglyph><svg><path></path></svg></mtext>'
+            + '<annotation-xml encoding="TEXT&#47;HTML"><my-box></my-box></annotation-xml>'
+            + '<annotation-xml><svg><path></path></svg></annotation-xml><mspace></mspace></math>';
+        await checkFragment(input, input.replace(/<path><\/path>/g, '<path />').replace('<mspace></mspace>', '<mspace />'));
+    });
+
+    it('stops at breakout tags and checks foreign content inside templates', async () => {
+        const input = '<svg><g><div></div><path></path></g></svg>'
+            + '<math><mrow><font color="red"></font><mspace></mspace></mrow></math>'
+            + '<template><svg><template></template><circle></circle></svg><math><mrow></mrow></math></template>';
+        await checkFragment(
+            input,
+            input.replace('<template></template>', '<template />')
+                .replace('<circle></circle>', '<circle />').replace('<mrow></mrow>', '<mrow />')
+        );
+    });
+
+    it('leaves raw text and SVG or MathML fragment children with no explicit root alone', async () => {
+        const input = '<path></path><mspace></mspace><noscript><svg><path></path></svg></noscript>'
+            + '<svg></svg><math></math><div>tail</div>';
+        await checkFragment(input, input.replace('<svg></svg>', '<svg />').replace('<math></math>', '<math />'));
+
+        for (const [tag, name, namespace] of [['path', 'svg', html.NS.SVG], ['mspace', 'math', html.NS.MATHML]] as const) {
+            const source = `<${tag}></${tag}>`;
+            const context = defaultTreeAdapter.createElement(name, namespace, []);
+            const result = await htmlnano.process(source, options, {});
+            expect(result.html).toBe(source);
+            expect(parseFragment(context, result.html)).toEqual(parseFragment(context, source));
+        }
+    });
+
+    it('honors XML mode and explicit renderer closing styles', async () => {
+        const input = '<svg><path></path></svg><math><mrow></mrow></math>';
+        for (const settings of [{ xmlMode: true }, { closingSingleTag: 'slash' }, { closingSingleTag: 'default' }, { closingSingleTag: 'tag' }]) {
+            await initIdempotent(input, input, options, settings);
+        }
+        await initIdempotent(input, '<svg><path></svg><math><mrow></mrow></math>', options, { singleTags: ['path'] });
+        await initIdempotent(input, '<svg><path /></svg><math><mrow /></math>', options, { closingSingleTag: 'closeAs' });
+    });
+
+    it('composes with HTML end-tag omission on the document output path', async () => {
+        const input = '<!doctype html><html><head></head><body><ul><li>x</li></ul><svg><path></path></svg></body></html>';
+        const { html: output } = await htmlnano.process(input, options, {});
+        expect(output).toBe('<!doctype html><html><head><body><ul><li>x</ul><svg><path /></svg>');
+        expect(parse(output)).toEqual(parse(input));
+    });
+});

@@ -10,6 +10,8 @@ export type PostHTMLTreeLike = [PostHTMLNodeLike] & PostHTML.NodeAPI & {
         quoteStyle?: 0 | 1 | 2 | undefined;
         replaceQuote?: boolean | undefined;
         closingSingleTag?: 'tag' | 'slash' | 'default' | 'closeAs' | undefined;
+        render?: PostHTML.Options['render'];
+        singleTags?: Array<string | RegExp>;
     } | undefined;
 
     render(): string;
@@ -28,7 +30,10 @@ export interface RemoveOptionalTagsOptions {
     /** Retain optional structural start tags while still removing eligible end tags when `false`. */
     removeStartTags?: boolean;
 }
-export type HtmlnanoMinifyCssOptions = object;
+export type HtmlnanoMinifyCssOptions = {
+    /** Experimentally recover some malformed declarations in stylesheets. */
+    recoverSyntaxErrors?: boolean;
+} | object;
 export type HtmlnanoMinifyJsOptions = object;
 export interface HtmlnanoMinifyJsonOptions {
     /** Exact, case-insensitive attribute names; supports any valid JSON value. */

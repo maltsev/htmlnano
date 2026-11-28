@@ -109,7 +109,8 @@ describe('removeOptionalTags', () => {
         const input = '<IFRAME><plaintext></plaintext><ul><li>literal</li></ul></IFRAME>'
             + '<SVG><plaintext></plaintext><ul><li>foreign</li></ul></SVG>'
             + '<ul><li>after</li></ul>';
-        const expected = input.replace('<li>after</li>', '<li>after');
+        const expected = input.replace('<SVG><plaintext></plaintext>', '<SVG><plaintext />')
+            .replace('<li>after</li>', '<li>after');
 
         return init(input, expected, options);
     });

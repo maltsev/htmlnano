@@ -4,6 +4,7 @@ import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optio
 import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLTreeLike } from '../types';
 import type { ExtractorResultDetailed, Options as PurgeCSSOptions } from 'purgecss';
 import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
+import { recoveredStyles } from './helpers/recoverCss';
 
 // These options must be set and shouldn't be overriden to ensure uncss doesn't look at linked stylesheets.
 const uncssOptions = {
@@ -206,9 +207,10 @@ const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
         const toolOptions = tool === 'purgeCSS'
             ? resolvePurgecssOptions(tree, stripToolOption(resolvedOptions))
             : stripToolOption(resolvedOptions);
+        const recoveredNodes = recoveredStyles.get(options);
 
         tree.walk((node) => {
-            if (isStyleNode(node) && isCssStyleType(node)) {
+            if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
                 if (tool === 'purgeCSS') {
                     if (purgecss) {
                         selectors ??= purgeFromHtml(tree);

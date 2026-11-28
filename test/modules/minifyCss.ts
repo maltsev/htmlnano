@@ -1,4 +1,6 @@
 import { expect } from 'expect';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import posthtml from 'posthtml';
 import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
@@ -238,6 +240,75 @@ describe('minifyCss', function () {
             expect(result.html).toContain('Content');
         });
     }
+
+    it('should recover the failed stylesheet in place with the max preset', async () => {
+        const input = readFileSync(join(__dirname, '../fixtures/css-recovery/malformed-declaration.html'), 'utf8');
+        const result = await htmlnano.process(input, {
+            minifyCss: { recoverSyntaxErrors: true },
+            skipConfigLoading: true
+        }, maxPreset);
+
+        expect(result.html).toMatch(/id=before>[\s\S]*id=recover>[\s\S]*id=after>[\s\S]*<template shadowrootmode=open><style id=shadow-style>/);
+        expect(result.html).toContain('--foreground: rgb(0, 128, 0);');
+        expect(result.html).toContain('display: grid;');
+        expect(result.html).not.toContain('--broken name:');
+        expect(result.html).toContain('<style id=after>.probe{padding-left:20px}</style>');
+        expect(result.html).toContain(':host{color:blue}.probe{padding:4px}');
+    });
+
+    for (const pruneFirst of [true, false]) {
+        it(`should keep recovered CSS out of pruning when pruning runs ${pruneFirst ? 'first' : 'last'}`, () => {
+            const minifyCss = { recoverSyntaxErrors: true };
+            const removeUnusedCss = { tool: 'purgeCSS' } as const;
+            const modules = pruneFirst ? { removeUnusedCss, minifyCss } : { minifyCss, removeUnusedCss };
+            return init(
+                '<style>.dynamic {color: green;--bad name: red;} p {color: blue}</style><style>.unused{color:red} p {padding:0px}</style><p>Text</p>',
+                '<style>.dynamic {color: green;} p {color: blue}</style><style>p{padding:0}</style><p>Text</p>',
+                modules
+            );
+        });
+    }
+
+    it('should recover duplicate styles in their own scope and retain CDATA and custom options', () => {
+        const invalid = '.probe {color:#ff0000;--bad name: red;}';
+        const recovered = '.probe {color:#ff0000;}';
+        return init(
+            `<style>${invalid}</style><template><style>${invalid}</style></template><svg><style><![CDATA[${invalid}]]></style></svg><p style="color: #ff0000"></p>`,
+            `<style>${recovered}</style><template><style>${recovered}</style></template><svg><style><![CDATA[${recovered}]]></style></svg><p style="color:#ff0000"></p>`,
+            { minifyCss: { recoverSyntaxErrors: true, preset: ['default', { colormin: false }] } }
+        );
+    });
+
+    it('should retain malformed inline CSS and styles outside the supported declaration shape', async () => {
+        const input = [
+            '<style>p{--bad name: red;} a{color:red;</style>',
+            '<style>p{--bad name: red; content:"{ --name word: red;";}</style>',
+            '<style>@font-face{--bad name: red; font-family: demo;}</style>',
+            '<style>p{--bad name: var(--red);}</style>',
+            '<style>p{color:red;</style>',
+            '<p style="--bad name: red; color: blue"></p>'
+        ].join('');
+        const minifyCss = { recoverSyntaxErrors: true };
+        await init(input, input, { minifyCss });
+
+        const { tree } = await posthtml([]).process(input);
+        const sourceTree = tree as PostHTMLTreeLike;
+        await minifyCssModule.default!(sourceTree, {}, minifyCss);
+        expect(sourceTree.render(sourceTree)).toBe(input);
+    });
+
+    it('should retain the original if raw style closing text would be serialized', async () => {
+        const { tree } = await posthtml([]).process('<style></style>');
+        const sourceTree = tree as PostHTMLTreeLike;
+        const style = sourceTree[0];
+        if (typeof style === 'string') throw new TypeError('Expected a style node');
+        const css = 'p{--bad name: red;content:"</sTyLe >"}';
+        style.content = [css];
+
+        await minifyCssModule.default!(sourceTree, {}, { recoverSyntaxErrors: true });
+
+        expect(style.content).toEqual([css]);
+    });
 
     for (const preset of [undefined, { plugins: [] }]) {
         it(`should preserve separate results for custom plugins and deduplicate identical inputs ${preset ? 'with' : 'without'} a preset`, async () => {

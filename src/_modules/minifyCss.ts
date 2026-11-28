@@ -3,6 +3,7 @@ import type { Result, Root } from 'postcss';
 import type { HtmlnanoModule } from '../types';
 import type { Options as CssnanoOptions } from 'cssnano';
 import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
+import { recoverCss, recoveredStyles } from './helpers/recoverCss';
 
 // cssnano 7 and 8 ship CJS types (`export =`), while cssnano 9 is ESM and exposes
 // the plugin factory as a `default` export. All three are in the peer dependency range.
@@ -19,8 +20,10 @@ const postcssOptions = {
 
 type CssJob = {
     css: string;
-    updates: Array<(css: string) => void>;
+    updates: Array<(css: string, recovered?: boolean) => void>;
 };
+
+type MinifyCssOptions = CssnanoOptions & { recoverSyntaxErrors?: boolean };
 
 type InlineCssExcludedPluginOptions = {
     mergeRules?: false;
@@ -49,8 +52,11 @@ const inlineCssExcludedPlugins = {
 } satisfies InlineCssExcludedPluginOptions;
 
 /** Minify CSS with cssnano */
-const mod: HtmlnanoModule<CssnanoOptions> = {
-    async default(tree, _, cssnanoOptions) {
+const mod: HtmlnanoModule<MinifyCssOptions> = {
+    async default(tree, options, userOptions) {
+        const { recoverSyntaxErrors, ...cssnanoOptions } = userOptions ?? {};
+        const recoveredNodes = recoverSyntaxErrors === true && options.removeUnusedCss ? new WeakSet() : undefined;
+        if (recoveredNodes) recoveredStyles.set(options, recoveredNodes);
         const styleJobs = new Map<string, CssJob>();
         const inlineJobs = new Map<string, CssJob>();
 
@@ -64,8 +70,14 @@ const mod: HtmlnanoModule<CssnanoOptions> = {
                 const css = extractCssFromStyleNode(node);
                 if (css && css.trim() !== '') {
                     const { strippedCss, isCdataWrapped } = stripCssCdata(css);
-                    addCssJob(styleJobs, strippedCss, (minifiedCss) => {
-                        node.content = [wrapCssCdata(minifiedCss, isCdataWrapped)];
+                    addCssJob(styleJobs, strippedCss, (minifiedCss, recovered) => {
+                        const output = wrapCssCdata(minifiedCss, isCdataWrapped);
+                        if (recovered) {
+                            if (Buffer.byteLength(output) >= Buffer.byteLength(css)
+                                || (isCdataWrapped && minifiedCss.includes(']]>'))) return;
+                            recoveredNodes?.add(node);
+                        }
+                        node.content = [output];
                     }, `${isCdataWrapped}:${strippedCss}`);
                 }
             } else if (typeof node.attrs?.style === 'string' && node.attrs.style.trim() !== '') {
@@ -92,8 +104,8 @@ const mod: HtmlnanoModule<CssnanoOptions> = {
         }
 
         await Promise.all([
-            processCssJobs(styleJobs, postcss, cssnano, cssnanoOptions),
-            processCssJobs(inlineJobs, postcss, cssnano, getInlineCssnanoOptions(cssnanoOptions), canBatchInlineCss(cssnanoOptions))
+            processCssJobs(styleJobs, postcss, cssnano, cssnanoOptions, { recoverSyntaxErrors: recoverSyntaxErrors === true }),
+            processCssJobs(inlineJobs, postcss, cssnano, getInlineCssnanoOptions(cssnanoOptions), { batch: canBatchInlineCss(cssnanoOptions) })
         ]);
         return tree;
     }
@@ -144,7 +156,7 @@ export function getInlineCssnanoOptions(cssnanoOptions: CssnanoOptions | undefin
     return cssnanoOptions;
 }
 
-function addCssJob(jobs: Map<string, CssJob>, css: string, update: (css: string) => void, key = css): void {
+function addCssJob(jobs: Map<string, CssJob>, css: string, update: CssJob['updates'][number], key = css): void {
     const job = jobs.get(key);
     if (job) {
         job.updates.push(update);
@@ -167,18 +179,25 @@ async function processCssJobs(
     postcss: typeof import('postcss').default,
     cssnano: Cssnano,
     cssnanoOptions: CssnanoOptions | undefined,
-    batch = false
+    { batch, recoverSyntaxErrors }: { batch?: boolean; recoverSyntaxErrors?: boolean }
 ): Promise<void> {
     if (jobs.size === 0) return;
 
-    // Parse each input before batching or running plugins. Browsers recover
-    // from malformed CSS; leave those nodes unchanged and optimize the rest.
+    // Parse each input before batching or running plugins so a malformed job
+    // cannot affect any other styles.
     const parsedJobs: Array<{ job: CssJob; root: Root }> = [];
     for (const job of jobs.values()) {
         try {
             parsedJobs.push({ job, root: postcss.parse(job.css, postcssOptions) });
         } catch (error) {
             if (!(error instanceof postcss.CssSyntaxError)) throw error;
+            if (recoverSyntaxErrors) {
+                const output = recoverCss(job.css, error, postcss);
+                // CSS strings can be valid CSS and still terminate HTML raw text.
+                if (output !== undefined && !/<\/style(?=[\t\n\f\r />]|$)/i.test(output)) {
+                    job.updates.forEach(update => update(output, true));
+                }
+            }
         }
     }
     if (parsedJobs.length === 0) return;
