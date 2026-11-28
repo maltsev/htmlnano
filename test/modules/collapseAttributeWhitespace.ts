@@ -1,4 +1,6 @@
-import { init } from '../htmlnano.ts';
+import { expect } from 'expect';
+import { init, initIdempotent } from '../htmlnano.ts';
+import htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 
 describe('collapseAttributeWhitespace', () => {
@@ -73,6 +75,62 @@ describe('collapseAttributeWhitespace', () => {
             '<a href="https://example.com" style="display: none">click</a>',
             options
         );
+    });
+
+    context('style whitespace tokens', () => {
+        const styleOptions = {
+            collapseAttributeWhitespace: { style: true },
+            minifyAttributes: { redundantWhitespaces: 'aggressive' as const },
+            minifyCss: false
+        };
+
+        it('should collapse multiline math and custom property values in the max preset', async () => {
+            const input = '<div style="\n --theme:\t  2px  solid  red;\n width:calc(100%\n +\t  2px\n - 1px);   ">x</div><div style="color:red">y</div><div style="--text:&quot;a  b&quot;;   color:  blue;">z</div>';
+            const { html } = await htmlnano.process(input, {
+                skipConfigLoading: true,
+                minifyCss: false,
+                minifyJs: false,
+                minifyJson: false,
+                minifySvg: false,
+                minifyHtmlTemplate: false,
+                removeUnusedCss: false
+            }, htmlnano.presets.max);
+            expect(html).toBe('<div style="--theme: 2px solid red; width:calc(100% + 2px - 1px);">x</div><div style=color:red>y</div><div style="--text:&quot;a  b&quot;; color: blue;">z</div>');
+        });
+
+        it('should preserve strings, comments, URL contents and hex escape terminators', () => {
+            const protectedCss = 'content: \'a  b\\\nc\'; /* a  b */ --image:url(  a\\ b.png  ); --image2:u\\72l(  \'a  b\'  );';
+            const input = `<div style="${protectedCss}   --words:foo\\61\r\n   bar;  --space:   ; --blank:   "></div>`;
+            const expected = `<div style="${protectedCss} --words:foo\\61\r\n bar; --space: ; --blank: "></div>`;
+            return initIdempotent(input, expected, styleOptions);
+        });
+
+        it('should tokenize character references while retaining the spelling of protected text', () => {
+            return initIdempotent(
+                '<div style="  --text: &quot;a  &NotEqualTilde;&#32;b&quot;;&#10;  --words:foo&#92;61&#32;   bar;&#9;  --value:&amp;quot;   😀   "></div>',
+                '<div style="--text: &quot;a  &NotEqualTilde;&#32;b&quot;; --words:foo&#92;61&#32; bar; --value:&amp;quot; 😀"></div>',
+                styleOptions
+            );
+        });
+
+        it('should preserve a backslash escape at the end of a value under aggressive trimming', () => {
+            const input = '<div style="--name:foo\\ "></div>';
+            return initIdempotent(input, input, styleOptions);
+        });
+
+        for (const malformed of [
+            'content: &quot;unclosed  ',
+            'content: \'bad\nstring\';',
+            'color: blue; /* unclosed  ',
+            'background: url(bad  url);',
+            'background: url(  \'unclosed\'  ',
+            '--invalid: \\\n  b'
+        ]) {
+            it(`should preserve malformed CSS ${JSON.stringify(malformed)}`, () => {
+                const input = `<div style="  color:  red;  ${malformed}"></div>`;
+                return init(input, input, styleOptions);
+            });
+        }
     });
 
     for (const whitespaceOptions of [options, { minifyAttributes: { redundantWhitespaces: 'safe' as const } }, {

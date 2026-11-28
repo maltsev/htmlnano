@@ -6,6 +6,7 @@ import safePreset from './safe';
  */
 export default {
     ...safePreset,
+    collapseAttributeWhitespace: { style: true },
     removeRedundantAttributes: true,
     removeXmlLeftovers: true,
     sortAttributes: true,

@@ -1,6 +1,7 @@
 import { decodeHTMLAttribute } from 'entities';
 import { getTagName, isEventHandler } from '../helpers';
-import type { HtmlnanoModule } from '../types';
+import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
+import { collapseStyleWhitespace } from './helpers/collapseStyleWhitespace.js';
 
 export const attributesWithLists = new Map<string, Set<string>>([
     ['class', new Set()],
@@ -279,8 +280,10 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
 }
 
 /** Collapse whitespaces inside list-like attributes (e.g. class, rel) */
-const mod: HtmlnanoModule = {
-    onAttrs() {
+const mod: HtmlnanoModule<Extract<HtmlnanoOptions['collapseAttributeWhitespace'], object>> = {
+    onAttrs(_options, moduleOptions) {
+        const collapseStyle = typeof moduleOptions === 'object' && moduleOptions.style;
+
         return (attrs, node) => {
             const newAttrs = attrs;
 
@@ -305,7 +308,9 @@ const mod: HtmlnanoModule = {
                     return;
                 }
 
-                newAttrs[attrName] = collapseAttributeWhitespace(attrNameLower, attrValue, tagName);
+                newAttrs[attrName] = collapseStyle && attrNameLower === 'style'
+                    ? collapseStyleWhitespace(attrValue)
+                    : collapseAttributeWhitespace(attrNameLower, attrValue, tagName);
             });
 
             return newAttrs;

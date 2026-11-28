@@ -90,7 +90,7 @@ export interface HtmlnanoOptions {
     skipConfigLoading?: boolean;
     configPath?: string;
     skipInternalWarnings?: boolean;
-    collapseAttributeWhitespace?: boolean;
+    collapseAttributeWhitespace?: boolean | { style?: boolean };
     collapseBooleanAttributes?: {
         amphtml?: boolean;
     };

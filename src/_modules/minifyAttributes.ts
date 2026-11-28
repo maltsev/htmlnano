@@ -217,7 +217,7 @@ function minifyAttributeWhitespace(
         return collapsed;
     }
 
-    if (mode === 'aggressive') {
+    if (mode === 'aggressive' && attrName !== 'style') {
         const trimmed = attrValue.trim();
         return trimmed === attrValue ? null : trimmed;
     }
@@ -226,8 +226,10 @@ function minifyAttributeWhitespace(
 }
 
 const mod: HtmlnanoModule<MinifyAttributesOptions> = {
-    onAttrs(_options, moduleOptions) {
+    onAttrs(options, moduleOptions) {
         const normalizedOptions = normalizeOptions(moduleOptions);
+        const collapseOptions = options.collapseAttributeWhitespace;
+        const collapseStyle = typeof collapseOptions === 'object' && collapseOptions.style;
 
         return (attrs, node) => {
             const tagName = getTagName(node) || undefined;
@@ -253,6 +255,7 @@ const mod: HtmlnanoModule<MinifyAttributesOptions> = {
             if (normalizedOptions.redundantWhitespaces) {
                 Object.entries(attrs).forEach(([attrName, attrValue]) => {
                     if (typeof attrValue !== 'string') return;
+                    if (collapseStyle && attrName === 'style') return;
 
                     const minified = minifyAttributeWhitespace(
                         normalizedOptions.redundantWhitespaces,

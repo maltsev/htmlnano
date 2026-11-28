@@ -90,6 +90,7 @@
     "minifier"
   ],
   "dependencies": {
+    "@csstools/css-tokenizer": "^4.0.2",
     "@types/relateurl": "^0.2.33",
     "commander": "^15.0.0",
     "cosmiconfig": "^10.0.0",
