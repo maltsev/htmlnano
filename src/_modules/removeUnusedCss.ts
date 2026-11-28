@@ -1,9 +1,10 @@
 import type PostHTML from 'posthtml';
 import { decodeHTMLAttribute } from 'entities';
 import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLTreeLike } from '../types';
+import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
 import type { ExtractorResultDetailed, Options as PurgeCSSOptions } from 'purgecss';
 import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
+import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
 import { recoveredStyles } from './helpers/recoverCss';
 
 // These options must be set and shouldn't be overriden to ensure uncss doesn't look at linked stylesheets.
@@ -209,26 +210,31 @@ const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
             : stripToolOption(resolvedOptions);
         const recoveredNodes = recoveredStyles.get(options);
 
-        tree.walk((node) => {
-            if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
-                if (tool === 'purgeCSS') {
-                    if (purgecss) {
+        function visit(nodes: PostHTMLNodeLike[]): void {
+            for (const node of nodes) {
+                // The document-level extractors lack the shadow root's selector context.
+                if (!node || typeof node === 'string' || isDeclarativeShadowTemplate(node)) {
+                    continue;
+                }
+                if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
+                    if (tool === 'purgeCSS' && purgecss) {
                         selectors ??= purgeFromHtml(tree);
                         promises.push(processStyleNodePurgeCSS(tree, node, toolOptions, purgecss, selectors)
                             .catch(preserveInvalidCss));
-                    }
-                } else if (tool === 'uncss') {
-                    if (uncss) {
+                    } else if (tool === 'uncss' && uncss) {
                         warnAboutUncss(options);
                         html ??= tree.render(tree);
                         promises.push(processStyleNodeUnCSS(html, node, toolOptions, uncss)
                             .catch(preserveInvalidCss));
                     }
                 }
+                if (Array.isArray(node.content)) {
+                    visit(node.content);
+                }
             }
-            return node;
-        });
+        }
 
+        visit(tree);
         return Promise.all(promises).then(() => tree);
     }
 };

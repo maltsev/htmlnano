@@ -2,6 +2,7 @@ import type PostHTML from 'posthtml';
 import posthtml from 'posthtml';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
 import type { HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
+import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
 
 type NormalizedRule = {
     tag: string;
@@ -42,11 +43,13 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
             minifyHtmlTemplate: false,
             skipConfigLoading: true
         };
+        // The inner pass receives the template contents without the shadow root marker.
+        const shadowRootOptions = { ...innerOptions, removeUnusedCss: false };
 
         const promises: Promise<void>[] = [];
         let inPlaintext = false;
 
-        function visit(nodes: PostHTMLNodeLike[], minify = true): void {
+        function visit(nodes: PostHTMLNodeLike[], minify = true, inShadowRoot = false): void {
             for (const node of nodes) {
                 if (inPlaintext) return;
                 if (!node || typeof node === 'string') continue;
@@ -58,10 +61,11 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                     return;
                 }
 
+                const nodeInShadowRoot = inShadowRoot || isDeclarativeShadowTemplate(node);
                 const attrs = normalizeNodeAttrs(node);
                 if (!minify || !matchesTemplateRule(node, attrs, rules)) {
                     if (!textElements.has(tag) && node.content) {
-                        visit(typeof node.content === 'string' ? [node.content] : node.content, minify);
+                        visit(typeof node.content === 'string' ? [node.content] : node.content, minify, nodeInShadowRoot);
                     }
                     continue;
                 }
@@ -84,10 +88,11 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                     continue;
                 }
 
+                const templateOptions = nodeInShadowRoot ? shadowRootOptions : innerOptions;
                 const promise = (isTextElement
-                    ? processHtml(collectNodeContent(tree, node), innerOptions, {}, { ...tree.options, skipParse: false })
+                    ? processHtml(collectNodeContent(tree, node), templateOptions, {}, { ...tree.options, skipParse: false })
                     // @ts-expect-error -- PostHTML supports trees with skipParse, but its types accept only strings
-                    : posthtml([htmlnano(innerOptions, {})]).process(content, { ...tree.options, skipParse: true }))
+                    : posthtml([htmlnano(templateOptions, {})]).process(content, { ...tree.options, skipParse: true }))
                     .then((result) => {
                         if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
                             return;

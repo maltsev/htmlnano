@@ -162,6 +162,30 @@ describe('removeUnusedCss (uncss)', function () {
     });
 });
 
+describe('removeUnusedCss in declarative shadow roots', () => {
+    const documentCss = '.active{margin:0}';
+    const shadowCss = ':host { display: block; } :host(.active) { color: red; }'
+        + ' ::slotted(.label) { color: blue; } :host(.active) .runtime { color: green; }';
+    const shadowMarkup = `<div class="active"><template shadowrootmode="open"><style>${shadowCss}</style>`
+        + '<slot></slot><div><template shadowrootmode="closed"><style>.runtime{display:block}</style>'
+        + '<span>Nested</span></template></div></template><span class="label">Label</span></div>';
+    const input = `<style>${documentCss}.unused{margin:1px}</style>${shadowMarkup}`;
+
+    it('should prune document CSS and preserve shadow-root CSS', () => {
+        return init(input, `<style>${documentCss}</style>${shadowMarkup}`, { removeUnusedCss: true });
+    });
+
+    it('should preserve and minify shadow-root CSS with the max preset and template pass', async () => {
+        const { html } = await htmlnano.process(input, { skipConfigLoading: true, minifyHtmlTemplate: true }, maxPreset);
+
+        expect(html).toContain(`<style>${documentCss}</style>`);
+        expect(html).not.toContain('.unused');
+        expect(html).toContain('<template shadowrootmode=open><style>:host{display:block}:host(.active){color:red}'
+            + '::slotted(.label){color:blue}:host(.active) .runtime{color:green}</style>');
+        expect(html).toContain('<template shadowrootmode=closed><style>.runtime{display:block}</style>');
+    });
+});
+
 describe('removeUnusedCss (purgeCSS)', function () {
     for (const selector of ['.x / .y', '[style=width:100%]', 'html[lang=&quot;en&quot;]', '<!-- .x', '//.content', '.[grid-area:ffffcdgffifiefdf-fifiefdf]']) {
         it(`should preserve malformed selectors in ${selector} while purging other styles`, () => {

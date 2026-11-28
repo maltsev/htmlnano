@@ -11,3 +11,8 @@ const isolatedScopeTags = new Set(['noscript', 'template']);
 export function isIsolatedScope(node: PostHTMLNodeLike) {
     return isolatedScopeTags.has(getTagName(node));
 }
+
+export function isDeclarativeShadowTemplate(node: PostHTMLNodeLike) {
+    return typeof node !== 'string' && getTagName(node) === 'template'
+        && Object.keys(node.attrs ?? {}).some(name => name.toLowerCase() === 'shadowrootmode');
+}
