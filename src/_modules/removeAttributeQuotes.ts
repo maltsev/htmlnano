@@ -3,7 +3,7 @@
 // See also: https://github.com/maltsev/htmlnano/issues/6#issuecomment-707105334
 
 import type { HtmlnanoModule } from '../types';
-import { canRenderApostrophe } from './helpers/attributeQuoting.js';
+import { escapeAttributeQuotes } from './helpers/attributeQuoting.js';
 
 type RemoveAttributeQuotesOptions = {
     force?: boolean;
@@ -30,17 +30,7 @@ const mod: HtmlnanoModule<RemoveAttributeQuotesOptions> = {
 
             for (const [name, value] of Object.entries(node.attrs)) {
                 if (typeof value !== 'string') continue;
-                let escaped = value;
-
-                // The renderer escapes double quotes by default, but never
-                // apostrophes in single-quoted values (including JSON).
-                if (value.includes('\'') && !canRenderApostrophe(value, quoting)) {
-                    escaped = escaped.replace(/'/g, '&#39;');
-                }
-                if (quoting.replaceQuote === false && quoting.quoteStyle !== 0 && quoting.quoteStyle !== 1) {
-                    escaped = escaped.replace(/"/g, '&quot;');
-                }
-                node.attrs[name] = escaped;
+                node.attrs[name] = escapeAttributeQuotes(value, quoting);
             }
             return node;
         });

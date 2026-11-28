@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import type { Node } from 'posthtml';
 import posthtml from 'posthtml';
 import { decodeHTMLAttribute } from 'entities';
+import { parseSrcset } from 'srcset';
 import htmlnano from '../../dist/index.mjs';
 import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
@@ -162,6 +163,63 @@ describe('minifyUrls', () => {
         );
     });
 
+    it('should shorten equivalent resource URLs with the maximum preset', async () => {
+        const base = 'https://hell.meiert.org/core/html/minifier-test.html';
+        const html = '<img src="https://user:pass@cdn.example:8443/image.png?size=1,2&mode=&format=png"'
+            + ' srcset="https://hell.meiert.org/core/html/local.png 1x, https://cdn.example/image.png?size=2,4 2x, data:image/png;base64,AAAA 3x">'
+            + '<link rel="preload" as="image" imagesrcset="https://cdn.example/small.png?size=4,8 400w, https://cdn.example/large.png?size=8,16 800w">';
+        const { html: minified } = await htmlnano.process(html, { minifyUrls: base }, maxPreset);
+        expect(minified).toContain('src="//user:pass@cdn.example:8443/image.png?size=1,2&mode=&format=png"');
+        expect(minified).toContain('srcset="local.png 1x,//cdn.example/image.png?size=2,4 2x,data:image/png;base64,AAAA 3x"');
+        expect(minified).toContain('imagesrcset="//cdn.example/small.png?size=4,8 400w,//cdn.example/large.png?size=8,16 800w"');
+        expect(Buffer.byteLength(minified)).toBeLessThan(Buffer.byteLength(html));
+
+        async function resolveResources(source: string) {
+            const { tree } = await posthtml().process(source);
+            const [img, link] = tree as Node[];
+            const resolveSet = (value: string) => parseSrcset(decodeHTMLAttribute(value), { strict: true })
+                .map(item => ({ ...item, url: new URL(item.url, base).href }));
+            return {
+                src: new URL(decodeHTMLAttribute(img.attrs!.src as string), base).href,
+                srcset: resolveSet(img.attrs!.srcset as string),
+                imagesrcset: resolveSet(link.attrs!.imagesrcset as string)
+            };
+        }
+
+        expect(await resolveResources(minified)).toEqual(await resolveResources(html));
+    });
+
+    it('should keep resource schemes when the base uses a different scheme', () => {
+        const html = '<img src="https://cdn.example/image.png?size=1,2" '
+            + 'srcset="https://cdn.example/image.png?size=1,2 1x, data:image/png;base64,AAAA 2x">'
+            + '<link rel="preload" imagesrcset="https://cdn.example/image.png?size=1,2 1x">';
+        return Promise.all(['http://example.com/', 'file:///pages/index.html'].map(minifyUrls =>
+            init(html, html, { minifyUrls })));
+    });
+
+    it('should account for quotes and the original attribute spelling', () => {
+        return Promise.all([
+            init(
+                '<img src="https://cdn.example/image.png"><img src="https://cdn.example/image.png?size=1,2">',
+                '<img src=//cdn.example/image.png><img src="//cdn.example/image.png?size=1,2">',
+                { minifyUrls: 'https://example.com/', removeAttributeQuotes: true }
+            ),
+            init(
+                '<img src="https://cdn.example/image.png?a=1&b=2&c=3">',
+                '<img src="https://cdn.example/image.png?a=1&b=2&c=3">',
+                { minifyUrls: 'https://example.com/' }
+            )
+        ]);
+    });
+
+    it('should keep srcset URL tokens from becoming candidate separators', () => {
+        return init(
+            '<img srcset="https://example.com/foo/,image.png 1x, https://example.com/foo/other.png 2x">',
+            '<img srcset="//example.com/foo/,image.png 1x, other.png 2x">',
+            { minifyUrls: 'https://example.com/foo/' }
+        );
+    });
+
     it('should strip the default port for the matching scheme', () => {
         return Promise.all([
             init(
@@ -282,7 +340,8 @@ describe('minifyUrls', () => {
     });
 
     it('should preserve URLs when a document supplies its own base', () => {
-        const html = '<a href="https://example.com/foo/a">link</a><base href="https://other.com/"><img src="https://example.com/foo/b">';
+        const html = '<a href="https://example.com/foo/a">link</a><base href="http://other.com/">'
+            + '<img src="https://cdn.example/b?size=1,2" srcset="https://cdn.example/b?size=2,4 2x">';
         return init(html, html, { minifyUrls: 'https://example.com/foo/' });
     });
 
@@ -371,7 +430,7 @@ describe('minifyUrls', () => {
             ),
             init(
                 '<iframe src="https://example.com/foo/page.html"></iframe>',
-                '<iframe src="https://example.com/foo/page.html"></iframe>',
+                '<iframe src="//example.com/foo/page.html"></iframe>',
                 { minifyUrls: 'https://example.com/foo/page.html' }
             )
         ]);

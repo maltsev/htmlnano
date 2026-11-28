@@ -182,7 +182,7 @@ const runContexts = new WeakMap<object, {
 }>();
 
 /** PostHTML may parse raw-text content as elements that the browser never sees. */
-function collectProtectedNodes(content: PostHTMLNodeLike[]): WeakMap<object, 'content' | 'all'> {
+export function collectProtectedNodes(content: PostHTMLNodeLike[]): WeakMap<object, 'content' | 'all'> {
     const protectedNodes = new WeakMap<object, 'content' | 'all'>();
     let inPlaintext = false;
 
@@ -404,6 +404,14 @@ function decodeAttributeValue(
     return decoded;
 }
 
+export function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterReferencesOptions | boolean) {
+    const decodeAll = typeof moduleOptions === 'object' && moduleOptions.decodeAll === true;
+    const withApostrophe: DecodeContext = { decodeAll, inAttribute: true, forbidden: forbiddenInAttribute };
+    const withoutApostrophe: DecodeContext = { decodeAll, inAttribute: true, forbidden: forbiddenInAttributeWithApostrophe };
+    return (value: string, quoting: RenderQuotingOptions) =>
+        decodeAttributeValue(value, quoting, withApostrophe, withoutApostrophe);
+}
+
 const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
     default: function minifyCharacterReferences(tree, options) {
         runContexts.set(options, {
@@ -441,17 +449,7 @@ const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
     },
 
     onAttrs(options, moduleOptions) {
-        const decodeAll = moduleOptions?.decodeAll === true;
-        const withApostrophe: DecodeContext = {
-            decodeAll,
-            inAttribute: true,
-            forbidden: forbiddenInAttribute
-        };
-        const withoutApostrophe: DecodeContext = {
-            decodeAll,
-            inAttribute: true,
-            forbidden: forbiddenInAttributeWithApostrophe
-        };
+        const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions);
 
         return (attrs, node) => {
             const runContext = runContexts.get(options);
@@ -460,7 +458,7 @@ const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
             const newAttrs: Record<string, string | boolean | void> = {};
             for (const [name, value] of Object.entries(attrs)) {
                 newAttrs[name] = typeof value === 'string'
-                    ? decodeAttributeValue(value, quoting, withApostrophe, withoutApostrophe)
+                    ? minifyAttributeReferences(value, quoting)
                     : value;
             }
             return newAttrs;

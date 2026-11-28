@@ -1,9 +1,12 @@
 import type RelateUrl from 'relateurl';
 import type PostHTML from 'posthtml';
 import { decodeHTMLAttribute } from 'entities';
+import { Buffer } from 'node:buffer';
 import { getTagName, optionalImport } from '../helpers';
 import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
 import { isSrcsetAttribute, parseSrcset } from './collapseAttributeWhitespace.js';
+import { escapeAttributeQuotes } from './helpers/attributeQuoting.js';
+import { collectProtectedNodes, createAttributeReferenceMinifier } from './minifyCharacterReferences.js';
 
 const tagsHasHrefAttributes = new Set([
     'a',
@@ -102,7 +105,22 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
 
         // Keep the instance local to this run and retain explicit index resources.
         const relateUrlInstance = RelateUrl ? new RelateUrl(urlBase, { removeDirectoryIndexes: false }) : null;
+        const base = URL.parse(urlBase);
         const decoded = tree.options?.decodeEntities === true;
+        const unquote = !tree.options?.xmlMode && options.removeAttributeQuotes;
+        const quoting = { ...tree.options };
+        const minifyAttributeReferences = options.minifyCharacterReferences
+            ? createAttributeReferenceMinifier(options.minifyCharacterReferences)
+            : undefined;
+        if (unquote) {
+            if (typeof unquote === 'object' && unquote.force) quoting.quoteAllAttributes = false;
+            quoting.quoteAllAttributes ??= false;
+        }
+
+        function encodeUrlAttribute(value: string) {
+            return escapeAttributeQuotes(value.replace(/&/g, '&amp;'), quoting);
+        }
+
         let hasBaseHref = false;
         tree.walk((node) => {
             if (getTagName(node) === 'base' && node.attrs
@@ -112,6 +130,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
             return node;
         });
 
+        const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
         tree.walk((node) => {
             if (!node.attrs) return node;
 
@@ -124,6 +143,20 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
             // Prevent link[rel=canonical] being processed
             // Can't be excluded by isUriTypeAttribute()
             if (isLinkRelCanonical(node)) return node;
+
+            function attributeSize(value: string) {
+                // Measure the attribute after character reference and quote handling.
+                if (minifyAttributeReferences && protectedNodes?.get(node) !== 'all') {
+                    value = minifyAttributeReferences(value, quoting);
+                }
+                const escaped = unquote ? escapeAttributeQuotes(value, quoting) : value;
+                const probe = { ...node, tag: 'div', attrs: { value: escaped }, content: [] };
+                return Buffer.byteLength(tree.render(probe, quoting));
+            }
+
+            function urlSize(value: string) {
+                return attributeSize(encodeUrlAttribute(value));
+            }
 
             for (const [attrName, attrValue] of Object.entries(node.attrs)) {
                 const attrNameLower = attrName.toLowerCase();
@@ -138,9 +171,15 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                         continue;
                     }
 
-                    if (relateUrlInstance) {
-                        const related = relateUrlValue(relateUrlInstance, value, urlBase);
-                        if (related !== value) node.attrs[attrName] = related.replace(/&/g, '&amp;');
+                    if (relateUrlInstance && base) {
+                        const resource = attrNameLower === 'src';
+                        const related = relateUrlValue(relateUrlInstance, value, base, resource ? urlSize : undefined);
+                        if (related !== value) {
+                            const encoded = resource ? encodeUrlAttribute(related) : related.replace(/&/g, '&amp;');
+                            if (!resource || attributeSize(encoded) < attributeSize(attrValue)) {
+                                node.attrs[attrName] = encoded;
+                            }
+                        }
                     }
 
                     continue;
@@ -161,11 +200,22 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                                 continue;
                             }
 
+                            const quoted = candidates.length > 1 || candidates[0].descriptors.length > 0;
+                            function candidateSize(url: string) {
+                                // A URL token cannot introduce separators or descriptors.
+                                if (/^,|,$|[\t\n\f\r ]/.test(url)) return Infinity;
+                                return urlSize(quoted ? url + ' 1x' : url);
+                            }
                             const related = srcset.stringifySrcset(parsedSrcset.map(item => ({
                                 ...item,
-                                url: relateUrlInstance ? relateUrlValue(relateUrlInstance, item.url, urlBase) : item.url
+                                url: relateUrlInstance && base
+                                    ? relateUrlValue(relateUrlInstance, item.url, base, candidateSize)
+                                    : item.url
                             })));
-                            if (related !== value) node.attrs[attrName] = related.replace(/&/g, '&amp;');
+                            if (related !== value) {
+                                const encoded = encodeUrlAttribute(related);
+                                if (attributeSize(encoded) < attributeSize(attrValue)) node.attrs[attrName] = encoded;
+                            }
                         } catch {
                             // Invalid srcset values are left unchanged.
                         }
@@ -204,29 +254,47 @@ function getJavaScriptUrlMatch(url: string): JavaScriptUrlMatch | null {
     };
 }
 
-function relateUrlValue(relateUrl: RelateUrl, value: string, base: string) {
+function relateUrlValue(relateUrl: RelateUrl, value: string, base: URL, getSize?: (value: string) => number) {
     if (!value.trim() || /^[\t\n\f\r ]*[#?]/.test(value)) return value;
 
-    try {
-        const original = new URL(value, base);
-        if (original.protocol !== 'http:' && original.protocol !== 'https:') return value;
+    const original = URL.parse(value, base);
+    if (!original || (original.protocol !== 'http:' && original.protocol !== 'https:')) return value;
 
-        let related = relateUrl.relate(value);
+    let related = value;
+    try {
         // Empty src/srcset URLs have special behavior before URL resolution.
         // Use an explicit directory reference if it still resolves identically.
-        if (!related) related = './';
+        related = relateUrl.relate(value) || './';
         // A colon in the first path segment becomes a scheme after shortening.
         // In particular, /javascript:... must never become executable code.
         if (/^[a-z][a-z0-9+.-]*:/i.test(related) && !/^https?:/i.test(related)) {
             related = './' + related;
         }
-
-        // relateurl uses a legacy URL parser and can change queries, repeated
-        // slashes, or URL delimiters. Only accept a browser-equivalent result.
-        return new URL(related, base).href === original.href ? related : value;
     } catch {
-        return value;
+        // The legacy parser can fail even when the browser accepts the URL.
     }
+
+    // The legacy parser can change queries, repeated slashes, or URL delimiters.
+    if (!getSize) return URL.parse(related, base)?.href === original.href ? related : value;
+
+    const candidates = [related];
+    if (original.protocol === base.protocol) {
+        // Keep the original path and query spelling, including literal commas.
+        candidates.push(value.replace(/^[\t\n\f\r ]*https?:(?=\/\/)/i, ''));
+    }
+
+    let shortest = value;
+    let shortestSize: number | undefined;
+    for (const candidate of candidates) {
+        if (candidate === value || URL.parse(candidate, base)?.href !== original.href) continue;
+        shortestSize ??= getSize(value);
+        const size = getSize(candidate);
+        if (size < shortestSize) {
+            shortest = candidate;
+            shortestSize = size;
+        }
+    }
+    return shortest;
 }
 
 function minifyJavaScriptUrl(

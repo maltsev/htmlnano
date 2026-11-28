@@ -24,3 +24,14 @@ export function canRenderApostrophe(value: string, quoting: RenderQuotingOptions
     }
     return !isJsonLikeValue(value);
 }
+
+/** Escape delimiters that posthtml-render does not escape for this quote style. */
+export function escapeAttributeQuotes(value: string, quoting: RenderQuotingOptions): string {
+    if (value.includes('\'') && !canRenderApostrophe(value, quoting)) {
+        value = value.replace(/'/g, '&#39;');
+    }
+    if (quoting.replaceQuote === false && quoting.quoteStyle !== 0 && quoting.quoteStyle !== 1) {
+        value = value.replace(/"/g, '&quot;');
+    }
+    return value;
+}
