@@ -46,6 +46,7 @@ htmlnano.process(html, {
 - Hash-only (`#...`) and query-only (`?...`) URLs are left untouched. Identifier attributes such as `usemap` and `script[for]` are never treated as URLs.
 - A default port matching the scheme is stripped (`https://example.com:443/x` → `https://example.com/x`, `http://example.com:80/x` → `http://example.com/x`). A mismatched port is kept (e.g. `:443` is not removed for `http`, nor `:8443` for `https`).
 - URL destinations are preserved, including explicit `index.html` resources and query/fragment delimiters. Rewrites that change the browser-resolved URL are skipped.
+- For `src`, `srcset`, and `imagesrcset`, same-scheme URLs can use a shorter `//host/path` spelling when it resolves to the same URL with the configured base.
 - Documents containing `<base href>` are left unchanged because their base can override the configured URL.
 - Canonical links are never rewritten; `canonical` is recognized as a case-insensitive token in `rel`.
 - `srcset` (including on `<source>`) and `imagesrcset` are processed when `srcset` is installed; invalid strings or inputs the dependency cannot tokenize faithfully are left unchanged. Resource URLs are never shortened to empty strings.

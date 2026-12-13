@@ -14,7 +14,7 @@ Skipped nodes:
 Notes:
 
 - Identical CSS is minified once per document. Processors are initialized only for CSS that needs minification.
-- CSS that PostCSS cannot parse, or whose selectors cssnano cannot parse, is preserved in its original style node or attribute. Other CSS is still minified. Configuration and other plugin errors continue to throw.
+- By default, CSS that PostCSS cannot parse, or whose selectors cssnano cannot parse, is preserved in its original style node or attribute. Other CSS is still minified. Configuration and other plugin errors continue to throw.
 - With the built-in `default` preset and no custom options, distinct inline declaration lists are processed
   together as independent PostCSS roots, sharing plugin setup without merging styles. Custom presets,
   plugin lists, and per-plugin options retain separate processing.
@@ -54,6 +54,14 @@ htmlnano.process(html, {
     }
 });
 ```
+
+##### Experimental syntax recovery
+
+Set `minifyCss: { recoverSyntaxErrors: true }` to try dropping malformed declarations such as
+`--theme font: 18px sans-serif` from a `<style>` stylesheet that PostCSS rejects.
+Recovery preserves the surviving CSS verbatim and keeps the original if the repair fails
+validation or saves no bytes. Recovered stylesheets are skipped by `removeUnusedCss`.
+The option is off in every preset, including `max`.
 
 ##### The `advanced` preset
 

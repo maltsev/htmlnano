@@ -2,6 +2,7 @@
 
 Removes unused CSS inside `<style>` tags with either [uncss](https://github.com/uncss/uncss) or [PurgeCSS](https://github.com/FullHuman/purgecss).
 PurgeCSS is the default and only extracts selectors from the HTML as strings.
+Styles inside declarative shadow roots are skipped by `removeUnusedCss` and can still be minified by `minifyCss`.
 
 **Security warning:** the `tool: 'uncss'` option renders the HTML you are minifying in a real DOM ([jsdom](https://github.com/jsdom/jsdom)) **with script execution enabled**, which means any `<script>` in that HTML runs inside your build process.
 uncss is also abandoned, and installing it pulls a chain of known-vulnerable dependencies into your project.

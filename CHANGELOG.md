@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [3.8.0] - 2026-12-13
+
+### Changed
+
+* Collapse CSS whitespace in `style` attributes.
+* Self-close empty SVG and MathML elements.
+* Shorten resource URLs when a shorter form resolves to the same resource.
+
+### Fixed
+
+* Fix `<textarea>` parsing in the JavaScript API and CLI [#480].
+* Preserve CSS in declarative shadow roots.
+
 ## [3.7.0] - 2026-11-13
 
 ### Added
@@ -563,6 +576,7 @@ Otherwise, you have to adapt the config according to the new [PurgeCSS@3](https:
 
 * Remove attributes that contains only white spaces.
 
+[3.8.0]: https://github.com/maltsev/htmlnano/compare/3.7.0...3.8.0
 [3.7.0]: https://github.com/maltsev/htmlnano/compare/3.6.1...3.7.0
 [3.6.1]: https://github.com/maltsev/htmlnano/compare/3.6.0...3.6.1
 [3.6.0]: https://github.com/maltsev/htmlnano/compare/3.5.1...3.6.0
@@ -613,6 +627,7 @@ Otherwise, you have to adapt the config according to the new [PurgeCSS@3](https:
 [0.1.2]: https://github.com/maltsev/htmlnano/compare/0.1.1...0.1.2
 [0.1.1]: https://github.com/maltsev/htmlnano/compare/0.1.0...0.1.1
 
+[#480]: https://github.com/maltsev/htmlnano/issues/480
 [#465]: https://github.com/maltsev/htmlnano/issues/465
 [#464]: https://github.com/maltsev/htmlnano/issues/464
 [#463]: https://github.com/maltsev/htmlnano/issues/463

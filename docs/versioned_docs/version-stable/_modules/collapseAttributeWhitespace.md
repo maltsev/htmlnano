@@ -14,6 +14,11 @@ browser behavior. For `style` values containing quotes or backslashes (including
 ones), only leading ASCII whitespace is removed; trailing whitespace might belong to
 a CSS string or escape.
 
+Set `collapseAttributeWhitespace: { style: true }` to also collapse CSS whitespace
+tokens in inline `style` attributes. The `max` preset enables this option even
+with `minifyCss: false`. The pass preserves whitespace inside strings, comments,
+URLs and escapes, and keeps the original value on tokenization errors.
+
 #### Example
 
 Source:
