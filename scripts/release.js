@@ -9,7 +9,7 @@ const process = require('node:process');
 
 const RELEASE_TYPES = new Set(['major', 'minor', 'patch']);
 const OPENAI_API_URL = 'https://api.openai.com/v1/responses';
-const OPENAI_MODEL = 'gpt-5.6-sol';
+const OPENAI_MODEL = 'gpt-6.2-sol';
 const GITHUB_FALLBACK_REPOSITORY_URL = 'https://github.com/maltsev/htmlnano';
 const BENCHMARK_REPOSITORY_URL = 'https://github.com/maltsev/html-minifiers-benchmark';
 const BENCHMARK_README_URL = 'https://raw.githubusercontent.com/maltsev/html-minifiers-benchmark/master/README.md';
