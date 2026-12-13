@@ -148,6 +148,8 @@ export default tseslint.config(
         rules: {
             'linebreak-style': [2, 'unix'],
             camelcase: [2, { properties: 'always' }],
+            '@stylistic/list-style': 'off',
+            '@stylistic/operator-linebreak': ['error', 'before', { overrides: { '=': 'before' } }],
             '@stylistic/no-mixed-operators': 'off', // TODO: temporary disable during migration
             // enforce spacing before and after
             // https://eslint.style/rules/js/comma-spacing
