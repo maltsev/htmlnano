@@ -1,4 +1,4 @@
-import { walk } from '../tree.js';
+import { walkElements } from '../tree.js';
 import { getTagName } from '../helpers';
 import type { HtmlAttributes, HtmlnanoModule } from '../types';
 import { decodeHTMLAttribute } from 'entities';
@@ -33,16 +33,15 @@ function normalizeLanguage(value: AttrValue, alreadyDecoded: boolean): string | 
 }
 
 /** Removes XHTML/XML leftovers that are meaningless in HTML documents */
-export const removeXmlLeftoversModule: HtmlnanoModule = {
-    onTree: function removeXmlLeftovers(tree, { parserOptions }) {
+export const removeXmlLeftoversModule: HtmlnanoModule = (_settings, { parserOptions }) => ({
+    run(tree) {
         // XML namespace declarations and xml:lang remain significant in XML mode.
-        if (parserOptions.xmlMode) return tree;
+        if (parserOptions.xmlMode) return;
 
         const alreadyDecoded = parserOptions.decodeEntities === true;
         // A tree pass preserves unrelated attribute names and case variants of
-        // duplicates, which the shared onAttrs walk would otherwise fold together.
-        walk(tree, (node) => {
-            if (node.type !== 'element') return node;
+        // duplicates, which the shared element walk would otherwise fold together.
+        walkElements(tree, (node) => {
             const attrsRecord = node.attrs;
 
             // Remove xmlns="http://www.w3.org/1999/xhtml" from <html>.
@@ -69,10 +68,6 @@ export const removeXmlLeftoversModule: HtmlnanoModule = {
                     }
                 }
             }
-
-            return node;
         });
-
-        return tree;
     }
-};
+});

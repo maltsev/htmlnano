@@ -280,13 +280,12 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
 }
 
 /** Collapse whitespaces inside list-like attributes (e.g. class, rel) */
-export const collapseAttributeWhitespaceModule: HtmlnanoModule<Extract<HtmlnanoOptions['collapseAttributeWhitespace'], object>> = {
-    onAttrs(_options, moduleOptions) {
-        const collapseStyle = typeof moduleOptions === 'object' && moduleOptions.style;
+export const collapseAttributeWhitespaceModule: HtmlnanoModule<NonNullable<HtmlnanoOptions['collapseAttributeWhitespace']>> = function createCollapseAttributeWhitespace(moduleOptions) {
+    const collapseStyle = typeof moduleOptions === 'object' && moduleOptions.style;
 
-        return (attrs, node) => {
-            const newAttrs = attrs;
-
+    return {
+        visit(node) {
+            const { attrs } = node;
             const tagName = getTagName(node) || undefined;
 
             Object.entries(attrs).forEach(([attrName, attrValue]) => {
@@ -302,18 +301,16 @@ export const collapseAttributeWhitespaceModule: HtmlnanoModule<Extract<HtmlnanoO
 
                     const candidates = parseSrcset(attrValue);
                     if (candidates) {
-                        newAttrs[attrName] = stringifySrcset(candidates);
+                        attrs[attrName] = stringifySrcset(candidates);
                     }
 
                     return;
                 }
 
-                newAttrs[attrName] = collapseStyle && attrNameLower === 'style'
+                attrs[attrName] = collapseStyle && attrNameLower === 'style'
                     ? collapseStyleWhitespace(attrValue)
                     : collapseAttributeWhitespace(attrNameLower, attrValue, tagName);
             });
-
-            return newAttrs;
-        };
-    }
+        }
+    };
 };

@@ -237,10 +237,8 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
 }
 
 /* Merge multiple <style> into one */
-export const mergeStylesModule: HtmlnanoModule = {
-    onTree(tree) {
+export const mergeStylesModule: HtmlnanoModule = () => ({
+    run(tree) {
         mergeStylesInScope(tree, { key: null, node: null });
-
-        return tree;
     }
-};
+});

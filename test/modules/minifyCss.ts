@@ -103,7 +103,7 @@ describe('minifyCss', function () {
         const html = styles.map(style => `<div style='${style}'></div>`).join('');
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
         // An explicit per-plugin options object retains separate processing.
-        await minifyCssModule.onTree!(sourceTree, createContext(), { options: {} });
+        await minifyCssModule({ options: {} }, createContext()).run!(sourceTree);
 
         await init(html, htmlnano.render(sourceTree), options);
     });
@@ -119,7 +119,7 @@ describe('minifyCss', function () {
     it('should process nested inline rules separately', async () => {
         const html = '<div style="color: #ff0000; @media print { color: #0000ff; }"></div><div style="margin: 10px 10px 10px 10px"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
-        await minifyCssModule.onTree!(sourceTree, createContext(), { options: {} });
+        await minifyCssModule({ options: {} }, createContext()).run!(sourceTree);
 
         await init(html, htmlnano.render(sourceTree), options);
     });
@@ -252,7 +252,7 @@ describe('minifyCss', function () {
         await init(input, input, { minifyCss });
 
         const { tree: sourceTree } = await htmlnano.process(input, {}, {});
-        await minifyCssModule.onTree!(sourceTree, createContext(), minifyCss);
+        await minifyCssModule(minifyCss, createContext()).run!(sourceTree);
         expect(htmlnano.render(sourceTree)).toBe(input);
     });
 
@@ -263,7 +263,7 @@ describe('minifyCss', function () {
         const css = 'p{--bad name: red;content:"</sTyLe >"}';
         style.children = [{ type: 'text', value: css }];
 
-        await minifyCssModule.onTree!(sourceTree, createContext(), { recoverSyntaxErrors: true });
+        await minifyCssModule({ recoverSyntaxErrors: true }, createContext()).run!(sourceTree);
 
         expect(style.children).toEqual([{ type: 'text', value: css }]);
     });
@@ -396,16 +396,16 @@ describe('minifyCss', function () {
         const html = '<style>   </style><div style=""></div><div integrity="example" style="color: #ff0000"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
-        const result = await minifyCssModule.onTree!(sourceTree, createContext(), {});
+        await minifyCssModule({}, createContext()).run!(sourceTree);
 
-        expect(htmlnano.render(result)).toBe(html);
+        expect(htmlnano.render(sourceTree)).toBe(html);
     });
 
     it('should process style nodes and style attributes in source module execution', async () => {
         const html = '<style>h1 { color: #ff0000; margin: 10px 10px 10px 10px; }</style><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #0000ff"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
-        await minifyCssModule.onTree!(sourceTree, createContext(), {});
+        await minifyCssModule({}, createContext()).run!(sourceTree);
 
         expect(htmlnano.render(sourceTree)).toBe('<style>h1{color:red;margin:10px}</style><div style="color:red;margin:10px"></div><div style="color:red;margin:10px"></div><div style="color:#00f"></div>');
     });

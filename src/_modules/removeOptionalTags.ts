@@ -501,7 +501,6 @@ function isNoQuirksDocument(tree: HtmlTree) {
 
 function removeOptionalTags(
     tree: HtmlTree,
-    _options: unknown,
     moduleOptions: Partial<RemoveOptionalTagsConfig>
 ) {
     const normalizedOptions = normalizeOptions(moduleOptions);
@@ -516,12 +515,12 @@ function removeOptionalTags(
     // Removing either tag can join text into markup or extend an unfinished
     // character reference. Escape just the preceding unfinished suffix.
     escapeJoinedText(tree, { previousText: null, inPlaintext: false });
-
-    return tree;
 }
 
 // Specification https://html.spec.whatwg.org/multipage/syntax.html#optional-tags
 /** Remove optional tag in the DOM */
-export const removeOptionalTagsModule: HtmlnanoModule<RemoveOptionalTagsConfig> = {
-    onTree: removeOptionalTags
-};
+export const removeOptionalTagsModule: HtmlnanoModule<RemoveOptionalTagsConfig> = moduleOptions => ({
+    run(tree) {
+        return removeOptionalTags(tree, moduleOptions);
+    }
+});

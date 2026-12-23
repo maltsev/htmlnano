@@ -3,7 +3,11 @@
 By default the modules should only perform safe transforms, see the module documentation below for details.
 You can disable modules by passing `false` as option, and enable them by passing `true`.
 
-The order in which the modules are documented is also the order in which they are applied.
+Configuration key order does not affect execution. Whole-tree transforms run
+in sequence, ending with CSS analysis and custom plugins. Element visitors
+then share one traversal, processing attributes before content. Finally,
+htmlnano decides which tags to omit, prepares attribute quotes and checks
+foreign elements for self-closing syntax before rendering.
 
 ## Attributes
 

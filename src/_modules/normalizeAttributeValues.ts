@@ -138,38 +138,33 @@ function normalizeCase(attrName: string, attrValue: string, tagName?: string): s
     return value;
 }
 
-export const normalizeAttributeValuesModule: HtmlnanoModule = {
-    onAttrs() {
-        return (attrs, node) => {
-            const newAttrs = attrs;
-
-            Object.entries(attrs).forEach(([attrName, attrValue]) => {
-                let newAttrValue = attrValue;
-                const hasCaseInsensitive = Object.hasOwnProperty.call(caseInsensitiveAttributes, attrName)
-                    && (
-                        caseInsensitiveAttributes[attrName] === null
-                        || caseInsensitiveAttributes[attrName].includes(node.tag)
-                    );
-                const hasInvalidValueDefault = Object.hasOwnProperty.call(invalidValueDefault, attrName);
-                const invalidMeta = hasInvalidValueDefault ? invalidValueDefault[attrName] : undefined;
-                const appliesInvalidValueDefault = Boolean(
-                    invalidMeta
-                    && (invalidMeta.tag === null || invalidMeta.tag.includes(node.tag))
+export const normalizeAttributeValuesModule: HtmlnanoModule = () => ({
+    visit(node) {
+        const { attrs } = node;
+        Object.entries(attrs).forEach(([attrName, attrValue]) => {
+            let newAttrValue = attrValue;
+            const hasCaseInsensitive = Object.hasOwnProperty.call(caseInsensitiveAttributes, attrName)
+                && (
+                    caseInsensitiveAttributes[attrName] === null
+                    || caseInsensitiveAttributes[attrName].includes(node.tag)
                 );
+            const hasInvalidValueDefault = Object.hasOwnProperty.call(invalidValueDefault, attrName);
+            const invalidMeta = hasInvalidValueDefault ? invalidValueDefault[attrName] : undefined;
+            const appliesInvalidValueDefault = Boolean(
+                invalidMeta
+                && (invalidMeta.tag === null || invalidMeta.tag.includes(node.tag))
+            );
 
-                if (appliesInvalidValueDefault && invalidMeta) {
-                    // Enumerated keywords match the decoded value exactly, with
-                    // ASCII case folding. Whitespace must not make invalid values valid.
-                    const value = asciiLowercase(typeof attrValue === 'string' ? decodeHTMLAttribute(attrValue) : '');
-                    newAttrValue = invalidMeta.valid.includes(value) ? value : invalidMeta.default;
-                } else if (typeof attrValue === 'string' && hasCaseInsensitive) {
-                    newAttrValue = normalizeCase(attrName, attrValue, node.tag);
-                }
+            if (appliesInvalidValueDefault && invalidMeta) {
+                // Enumerated keywords match the decoded value exactly, with
+                // ASCII case folding. Whitespace must not make invalid values valid.
+                const value = asciiLowercase(typeof attrValue === 'string' ? decodeHTMLAttribute(attrValue) : '');
+                newAttrValue = invalidMeta.valid.includes(value) ? value : invalidMeta.default;
+            } else if (typeof attrValue === 'string' && hasCaseInsensitive) {
+                newAttrValue = normalizeCase(attrName, attrValue, node.tag);
+            }
 
-                newAttrs[attrName] = newAttrValue;
-            });
-
-            return newAttrs;
-        };
+            attrs[attrName] = newAttrValue;
+        });
     }
-};
+});

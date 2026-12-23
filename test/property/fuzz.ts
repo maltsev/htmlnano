@@ -230,8 +230,8 @@ describe('[property] htmlnano fuzz', () => {
             });
 
             // NOTE: The `max` preset is NOT strictly idempotent in a single
-            // pass. `removeEmptyAttributes` runs in the walk phase (onAttrs),
-            // which is AFTER `removeEmptyElements` (a `default` module) has
+            // pass. `removeEmptyAttributes` runs in the shared walk,
+            // which is AFTER `removeEmptyElements` has
             // already decided which elements to keep. So `<div class=""></div>`
             // only loses its (now-empty) attribute in pass 1, and is not
             // recognized as empty and removed until pass 2. This is a

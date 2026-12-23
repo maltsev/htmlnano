@@ -24,11 +24,11 @@ export const defaultRules: HtmlnanoTemplateRule[] = [
     { tag: 'template' }
 ];
 
-export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
-    async onTree(tree, { options, parserOptions, renderOptions }, moduleOptions) {
+export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions> = (moduleOptions, { options, parserOptions, renderOptions }) => ({
+    async run(tree) {
         const rules = resolveTemplateRules(moduleOptions);
         if (!rules.length) {
-            return tree;
+            return;
         }
 
         const innerOptions: HtmlnanoOptions = {
@@ -102,9 +102,9 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
 
         visit(tree);
 
-        return Promise.all(promises).then(() => tree);
+        await Promise.all(promises);
     }
-};
+});
 
 function hasUnsafeTextContent(tag: string, html: string): boolean {
     // Text-only elements ignore HTML attribute quotes. Decoding a reference

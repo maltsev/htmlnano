@@ -1,5 +1,5 @@
 import { render } from '../render.js';
-import { walk } from '../tree.js';
+import { walkElements } from '../tree.js';
 import { getTagName, optionalImport } from '../helpers';
 import { decodeHTMLStrict, decodeXML } from 'entities';
 import type { HtmlnanoModule, HtmlNode } from '../types';
@@ -26,24 +26,24 @@ const htmlBreakoutTags = new Set([
 ]);
 
 /** Minify SVG with SVGO */
-export const minifySvgModule: HtmlnanoModule<SvgoConfig> = {
-    async onTree(tree, { options }, svgoOptions) {
+export const minifySvgModule: HtmlnanoModule<SvgoConfig | boolean> = (svgoOptions, { options }) => ({
+    async run(tree) {
         const svgo = await optionalImport<typeof import('svgo')>('svgo', 'minifySvg', options.skipInternalWarnings);
 
-        if (!svgo) return tree;
+        if (!svgo) return;
 
         const resolvedSvgoOptions = resolveSvgoOptions(svgoOptions);
         const svgoOptionsWithDefaults = applySvgoDefaults(resolvedSvgoOptions);
 
-        walk(tree, (node) => {
-            if (node.type !== 'element' || node.tag !== 'svg') return node;
+        walkElements(tree, (node) => {
+            if (node.tag !== 'svg') return;
 
             // SVGO parses/serializes XML, which can corrupt embedded HTML and
             // turn escaped raw-text content into executable markup.
-            if (containsHtmlContent(node)) return node;
+            if (containsHtmlContent(node)) return;
 
             const svgStr = render(node, { closingSingleTag: 'slash', quoteAllAttributes: true });
-            if (hasUnsafeNumericReferences(svgStr)) return node;
+            if (hasUnsafeNumericReferences(svgStr)) return;
 
             try {
                 const result = svgo.optimize(svgStr, svgoOptionsWithDefaults);
@@ -69,13 +69,11 @@ export const minifySvgModule: HtmlnanoModule<SvgoConfig> = {
                     return { type: 'raw', value: fallbackSvgStr };
                 }
                 // We return the node as-is
-                return node;
+                return;
             }
         });
-
-        return tree;
     }
-};
+});
 
 function hasUnsafeNumericReferences(svg: string): boolean {
     for (const [reference] of svg.matchAll(/&#(?:[xX][\da-fA-F]+|\d+);/g)) {
@@ -106,7 +104,7 @@ function containsHtmlContent(node: HtmlNode): boolean {
     return content.some(containsHtmlContent);
 }
 
-function resolveSvgoOptions(svgoOptions: SvgoConfig | true | null | undefined): SvgoConfig {
+function resolveSvgoOptions(svgoOptions: SvgoConfig | boolean | null | undefined): SvgoConfig {
     if (!svgoOptions || svgoOptions === true) {
         return {};
     }

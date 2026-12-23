@@ -222,11 +222,10 @@ function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPl
     return result;
 }
 
-export const removeEmptyElementsModule: HtmlnanoModule<RemoveEmptyElementsConfig> = {
-    onTree(tree, _options, moduleOptions) {
+export const removeEmptyElementsModule: HtmlnanoModule<RemoveEmptyElementsConfig> = moduleOptions => ({
+    run(tree) {
         const normalizedOptions = normalizeOptions(moduleOptions);
         const pruned = pruneNodes(tree, normalizedOptions, { inPlaintext: false });
         tree.splice(0, tree.length, ...pruned);
-        return tree;
     }
-};
+});

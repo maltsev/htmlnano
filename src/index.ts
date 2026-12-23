@@ -1,5 +1,5 @@
 import { createContext } from './context.js';
-import { walk } from './tree.js';
+import { walkElements } from './tree.js';
 import { render } from './render.js';
 import { parser } from './parser.js';
 import { cosmiconfigSync } from 'cosmiconfig';
@@ -7,7 +7,7 @@ import { hasOwn } from './helpers.js';
 import safePreset from './presets/safe.js';
 import ampSafePreset from './presets/ampSafe.js';
 import maxPreset from './presets/max.js';
-import type { HtmlnanoModule, HtmlnanoModuleAttrsHandler, HtmlnanoModuleContentHandler, HtmlnanoModuleNodeHandler, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessingContext, ProcessOptions, HtmlInput, HtmlTree } from './types';
+import type { HtmlnanoModule, ModuleInstance, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessingContext, ProcessOptions, HtmlInput, HtmlTree } from './types';
 import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
 import * as modules from './_modules/index.js';
 
@@ -17,15 +17,6 @@ export { parser, render };
 export { walk, walkElements } from './tree.js';
 export type { ParserOptions } from './parser.js';
 export type { RenderOptions } from './render.js';
-
-/**
- * Maps each module name to its own option type, derived from HtmlnanoOptions.
- * Used to type the per-module options passed to module hooks, so consumers of
- * HtmlnanoOptions keep full IntelliSense for each module's options.
- */
-type ModuleOptions = {
-    [Key in keyof HtmlnanoOptions]-?: NonNullable<HtmlnanoOptions[Key]>;
-};
 
 export const presets: HtmlnanoPredefinedPresets = {
     safe: safePreset,
@@ -58,18 +49,30 @@ export function loadConfig(
     ];
 }
 
-/**
- * Modules that must see the final tree, after every other module (including the
- * `onAttrs`/`onContent`/`onNode` walk) is done with it.
- *
- * `removeOptionalTags` decides what may be dropped from the markup based on the
- * exact shape of the tree, so it has to look at the tree nobody will touch
- * anymore. Earlier passes can enable omissions by removing attributes.
- *
- * `removeAttributeQuotes` escapes delimiters in the final attribute values.
- * Running it earlier would miss quotes introduced by other minifiers.
- */
-const finalPassModules = new Set<string>(['removeAttributeQuotes', 'removeOptionalTags']);
+type ModuleName = keyof typeof modules;
+type ModuleRegistry = {
+    [K in ModuleName]: HtmlnanoModule<NonNullable<HtmlnanoOptions[K]>>;
+};
+
+// The order here governs both tree passes and the subsequent shared walk.
+// Attribute visitors precede character references and JSON script content.
+const transformOrder = [
+    'normalizeAttributeValues', 'removeEmptyAttributes', 'collapseAttributeWhitespace',
+    'removeRedundantAttributes', 'removeXmlLeftovers', 'collapseBooleanAttributes',
+    'deduplicateAttributeValues', 'minifyAttributes', 'minifyUrls', 'sortAttributes',
+    'sortAttributesWithLists', 'collapseWhitespace', 'minifyCharacterReferences',
+    'removeComments', 'removeEmptyElements', 'minifyConditionalComments', 'normalizeDoctype',
+    'mergeStyles', 'mergeScripts', 'minifyCss', 'minifyHtmlTemplate', 'minifyJs',
+    'minifyJson', 'minifySvg', 'removeUnusedCss', 'custom'
+] as const satisfies readonly ModuleName[];
+
+const finalizationOrder = ['removeOptionalTags', 'removeAttributeQuotes'] as const satisfies readonly ModuleName[];
+
+function createModule<K extends ModuleName>(name: K, context: ProcessingContext): ModuleInstance | undefined {
+    const settings = context.options[name];
+    const registry: ModuleRegistry = modules;
+    return settings ? registry[name](settings, context) : undefined;
+}
 
 const optionalDependencies = {
     minifyCss: ['cssnano', 'postcss'],
@@ -104,98 +107,38 @@ function createProcessor(optionsRun?: HtmlnanoOptions, presetRun?: HtmlnanoPrese
 
 async function minifyTree(tree: HtmlTree, context: ProcessingContext): Promise<HtmlTree> {
     const { options } = context;
-    const nodeHandlers: HtmlnanoModuleNodeHandler[] = [];
-    const attrsHandlers: HtmlnanoModuleAttrsHandler[] = [];
-    const contentsHandlers: HtmlnanoModuleContentHandler[] = [];
-    const finalPasses: Array<(tree: HtmlTree) => Promise<HtmlTree>> = [];
-
-    let promise = Promise.resolve(tree);
-
-    for (const [moduleName, moduleOptions] of Object.entries(options)) {
-        if (moduleName === 'skipInternalWarnings') {
-            continue;
-        }
-        if (!moduleOptions) {
-            // The module is disabled
-            continue;
-        }
-
-        if (!hasOwn(modules, moduleName)) {
-            throw new Error('Module "' + moduleName + '" is not defined');
-        }
-
-        const mod: HtmlnanoModule = modules[moduleName as keyof typeof modules];
-
-        // `moduleName` is a validated module key (see the `modules` check
-        // above), so the corresponding option value is typed by HtmlnanoOptions.
-        const typedModuleOptions = moduleOptions as ModuleOptions[keyof typeof modules];
-
-        if (mod.onAttrs) {
-            attrsHandlers.push(mod.onAttrs(context, typedModuleOptions));
-        }
-        if (mod.onContent) {
-            contentsHandlers.push(mod.onContent(context, typedModuleOptions));
-        }
-        if (mod.onNode) {
-            nodeHandlers.push(mod.onNode(context, typedModuleOptions));
-        }
-        const { onTree } = mod;
-        if (onTree) {
-            const runModule = async (tree: HtmlTree) => onTree(tree, context, typedModuleOptions);
-
-            if (finalPassModules.has(moduleName)) {
-                finalPasses.push(runModule);
-            } else {
-                promise = promise.then(runModule);
-            }
+    for (const [name, value] of Object.entries(options)) {
+        if (value && name !== 'skipInternalWarnings' && !hasOwn(modules, name)) {
+            throw new Error('Module "' + name + '" is not defined');
         }
     }
 
-    const runFinalPasses = async (tree: HtmlTree) => {
-        for (const runModule of finalPasses) {
-            tree = await runModule(tree);
-        }
-        if (options.removeOptionalTags) await selfCloseForeignElements(tree, context);
-        return tree;
-    };
-
-    if (attrsHandlers.length + contentsHandlers.length + nodeHandlers.length === 0) {
-        return promise.then(runFinalPasses);
+    const visitors: NonNullable<ModuleInstance['visit']>[] = [];
+    for (const name of transformOrder) {
+        const instance = createModule(name, context);
+        if (instance?.run) tree = await instance.run(tree) ?? tree;
+        if (instance?.visit) visitors.push(instance.visit);
     }
 
-    return promise.then((tree) => {
-        walk(tree, (node) => {
-            if (node.type === 'element') {
-                const entries = Object.entries(node.attrs);
-                if (entries.length) {
-                    // Convert all attrs' key to lower case
-                    let newAttrsObj = Object.fromEntries(entries
-                        .map(([name, value]) => [name.toLowerCase(), value] as const));
-
-                    for (const handler of attrsHandlers) {
-                        newAttrsObj = handler(newAttrsObj, node);
-                    }
-
-                    node.attrs = newAttrsObj;
-                }
-
-                if (node.children.length) {
-                    for (const handler of contentsHandlers) {
-                        const result = handler(node.children, node);
-                        node.children = Array.isArray(result) ? result : [result];
-                    }
-                }
+    if (visitors.length) {
+        walkElements(tree, (element) => {
+            // Avoid rebuilding the common case of already lowercase attributes.
+            const { attrs } = element;
+            if (Object.keys(attrs).some(name => name !== name.toLowerCase())) {
+                element.attrs = Object.fromEntries(Object.entries(attrs).map(([name, value]) => [name.toLowerCase(), value]));
             }
-
-            for (const handler of nodeHandlers) {
-                node = handler(node);
-            }
-
-            return node;
+            for (const visit of visitors) visit(element);
         });
+    }
 
-        return tree;
-    }).then(runFinalPasses);
+    // CSS analysis and custom replacements must see explicit tags. Decide
+    // omissions on the final structure and escape final values before rendering.
+    for (const name of finalizationOrder) {
+        const instance = createModule(name, context);
+        if (instance?.run) tree = await instance.run(tree) ?? tree;
+    }
+    if (options.removeOptionalTags) await selfCloseForeignElements(tree, context);
+    return tree;
 }
 
 export function getRequiredOptionalDependencies(optionsRun: HtmlnanoOptions, presetRun: HtmlnanoPreset) {

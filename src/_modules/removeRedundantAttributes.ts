@@ -154,8 +154,8 @@ const missingValueDefaultAttributes: Record<string, Record<string, string | ((at
 const tagsHaveMissingValueDefaultAttributes = new Set(Object.keys(missingValueDefaultAttributes));
 
 /** Removes redundant attributes */
-export const removeRedundantAttributesModule: HtmlnanoModule = {
-    onTree(tree) {
+export const removeRedundantAttributesModule: HtmlnanoModule = () => ({
+    run(tree) {
         walkElements(tree, (node, parent) => {
             // The missing type defaults to Auto, which is a submit button only
             // outside select and when neither command attribute is present.
@@ -168,36 +168,30 @@ export const removeRedundantAttributesModule: HtmlnanoModule = {
                 }
             }
         });
-        return tree;
     },
-    onAttrs() {
-        return (attrs, node) => {
-            const newAttrs = attrs;
-            const attrsRecord = attrs;
+    visit(node) {
+        const { attrs } = node;
 
-            if (tagsHaveMissingValueDefaultAttributes.has(node.tag)) {
-                const tagRedundantAttributes = missingValueDefaultAttributes[node.tag];
+        if (tagsHaveMissingValueDefaultAttributes.has(node.tag)) {
+            const tagRedundantAttributes = missingValueDefaultAttributes[node.tag];
 
-                for (const redundantAttributeName of Object.keys(tagRedundantAttributes)) {
-                    const tagRedundantAttributeValue = tagRedundantAttributes[redundantAttributeName];
-                    let isRemove = false;
+            for (const redundantAttributeName of Object.keys(tagRedundantAttributes)) {
+                const tagRedundantAttributeValue = tagRedundantAttributes[redundantAttributeName];
+                let isRemove = false;
 
-                    const attrEntry = findAttrEntry(attrsRecord, redundantAttributeName);
+                const attrEntry = findAttrEntry(attrs, redundantAttributeName);
 
-                    if (typeof tagRedundantAttributeValue === 'function') {
-                        isRemove = tagRedundantAttributeValue(attrsRecord);
-                    } else if (attrEntry) {
-                        const normalizedValue = normalizeAttrValue(attrEntry.value);
-                        isRemove = normalizedValue !== null && normalizedValue === tagRedundantAttributeValue;
-                    }
+                if (typeof tagRedundantAttributeValue === 'function') {
+                    isRemove = tagRedundantAttributeValue(attrs);
+                } else if (attrEntry) {
+                    const normalizedValue = normalizeAttrValue(attrEntry.value);
+                    isRemove = normalizedValue !== null && normalizedValue === tagRedundantAttributeValue;
+                }
 
-                    if (isRemove && attrEntry) {
-                        delete newAttrs[attrEntry.name];
-                    }
+                if (isRemove && attrEntry) {
+                    delete attrs[attrEntry.name];
                 }
             }
-
-            return newAttrs;
-        };
+        }
     }
-};
+});

@@ -3,7 +3,7 @@ import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
-import type { ExtractorResultDetailed, Options as PurgeCSSOptions } from 'purgecss';
+import type { ExtractorResultDetailed, UserDefinedOptions as PurgeCSSOptions } from 'purgecss';
 import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
 import type { ParserOptions } from '../parser.js';
@@ -152,30 +152,26 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
     return userOptions;
 }
 
-interface RemoveUnusedCssOptions {
-    tool?: 'purgeCSS' | 'uncss';
-    [key: string]: unknown;
-}
-
 /** Remove unused CSS */
-export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
-    async onTree(tree, { options, state, parserOptions, renderOptions }, userOptions) {
+export const removeUnusedCssModule: HtmlnanoModule<NonNullable<HtmlnanoOptions['removeUnusedCss']>> = (userOptions, { options, state, parserOptions, renderOptions }) => ({
+    async run(tree) {
         const promises: Promise<void>[] = [];
         const emptyStyles = new Set<HtmlNode>();
 
         let html: string;
         let selectors: ExtractorResultDetailed;
 
-        const resolvedOptions = resolveUserOptions(userOptions);
-        const tool = resolvedOptions.tool ?? 'purgeCSS';
+        const settings = typeof userOptions === 'object' ? userOptions : {};
+        const tool = settings.tool ?? 'purgeCSS';
         const purgecss = tool === 'purgeCSS' && await optionalImport<typeof import('purgecss')>('purgecss');
         const uncss = tool === 'uncss' && await optionalImport<Uncss>('uncss');
 
-        if (!purgecss && !uncss) return tree;
+        if (!purgecss && !uncss) return;
 
-        const toolOptions = tool === 'purgeCSS'
-            ? resolvePurgecssOptions(tree, stripToolOption(resolvedOptions))
-            : stripToolOption(resolvedOptions);
+        const purgeOptions = settings.tool === 'purgeCSS'
+            ? resolvePurgecssOptions(tree, stripToolOption(settings))
+            : {};
+        const uncssSettings = uncss ? stripToolOption(settings) : {};
         const recoveredNodes = state.recoveredStyles;
 
         function processStyle(node: HtmlElementNode) {
@@ -184,10 +180,10 @@ export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
             let result: Promise<string>;
             if (purgecss) {
                 selectors ??= purgeFromHtml(tree, parserOptions);
-                result = runPurgecss(html, strippedCss, toolOptions, purgecss, selectors);
+                result = runPurgecss(html, strippedCss, purgeOptions, purgecss, selectors);
             } else if (uncss) {
                 warnAboutUncss(options);
-                result = runUncss(html, strippedCss, toolOptions, uncss);
+                result = runUncss(html, strippedCss, uncssSettings, uncss);
             } else {
                 return;
             }
@@ -208,9 +204,8 @@ export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
         });
         await Promise.all(promises);
         if (emptyStyles.size) walkElements(tree, node => emptyStyles.has(node) ? null : undefined);
-        return tree;
     }
-};
+});
 
 function preserveInvalidCss(error: unknown): void {
     // Both tools report malformed stylesheets as CssSyntaxError.
@@ -222,14 +217,7 @@ function preserveInvalidCss(error: unknown): void {
     throw error;
 }
 
-function resolveUserOptions(userOptions: RemoveUnusedCssOptions | true | null | undefined) {
-    if (userOptions && typeof userOptions === 'object') {
-        return userOptions;
-    }
-    return {};
-}
-
-function stripToolOption(options: RemoveUnusedCssOptions) {
+function stripToolOption<T extends { tool?: string }>(options: T) {
     const { tool: _tool, ...rest } = options;
     return rest;
 }

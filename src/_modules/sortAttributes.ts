@@ -1,4 +1,4 @@
-import { walk } from '../tree.js';
+import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types.js';
 import { resolveSortType } from './helpers/sortAttributesShared.js';
 
@@ -48,8 +48,8 @@ class AttributeTokenChain {
 }
 
 /** Sort attributes */
-export const sortAttributesModule: HtmlnanoModule<boolean | SortAttributesOption> = {
-    onTree(tree, options, moduleOptions) {
+export const sortAttributesModule: HtmlnanoModule<boolean | SortAttributesOption> = moduleOptions => ({
+    run(tree) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
@@ -59,55 +59,30 @@ export const sortAttributesModule: HtmlnanoModule<boolean | SortAttributesOption
         if (sortType === 'frequency') {
             return sortAttributesByFrequency(tree);
         }
-
-        // Invalid configuration
-        return tree;
     }
-};
+});
 
 function sortAttributesInAlphabeticalOrder(tree: HtmlTree) {
-    walk(tree, (node) => {
-        if (node.type !== 'element') {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         // Case variants must compare equally: HTML keeps the first duplicate.
         node.attrs = Object.fromEntries(
             Object.entries(node.attrs).sort(([attrA], [attrB]) =>
                 attrA.toLowerCase().localeCompare(attrB.toLowerCase())
             )
         );
-
-        return node;
     });
-
-    return tree;
 }
 
 function sortAttributesByFrequency(tree: HtmlTree) {
     const tokenchain = new AttributeTokenChain();
 
     // Traverse through tree to get frequency
-    walk(tree, (node) => {
-        if (node.type !== 'element') {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         tokenchain.addFromNodeAttrs(node.attrs);
-
-        return node;
     });
 
     // Traverse through tree again, this time sort the attributes
-    walk(tree, (node) => {
-        if (node.type !== 'element') {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         node.attrs = tokenchain.sortFromNodeAttrs(node.attrs);
-
-        return node;
     });
-
-    return tree;
 }

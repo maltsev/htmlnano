@@ -119,9 +119,9 @@ describe('htmlnano tree', () => {
 
     it('keeps custom raw markup opaque while transforming adjacent text', async () => {
         const value = '<svg><text>  &copy;  </text></svg>';
-        const result = await htmlnano.process('<p>&copy;   <icon></icon>   end</p>', {
+        const result = await htmlnano.process('<p>&copy;   <span></span>   end</p>', {
             custom(tree) {
-                htmlnano.walk(tree, node => node.type === 'element' && node.tag === 'icon'
+                htmlnano.walk(tree, node => node.type === 'element' && node.tag === 'span'
                     ? { type: 'raw', value }
                     : node);
                 return tree;

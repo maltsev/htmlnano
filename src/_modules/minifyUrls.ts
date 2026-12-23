@@ -1,5 +1,5 @@
 import { render } from '../render.js';
-import { walk } from '../tree.js';
+import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
 import type RelateUrl from 'relateurl';
 import { decodeHTMLAttribute } from 'entities';
@@ -91,14 +91,13 @@ const isLinkRelCanonical = (node: HtmlElementNode) => {
 const JAVASCRIPT_URL_PROTOCOL = 'javascript:';
 
 /** Convert absolute url into relative url */
-export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
-    async onTree(tree, { options, parserOptions, renderOptions }, moduleOptions) {
+export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (moduleOptions, { options, parserOptions, renderOptions }) => ({
+    async run(tree) {
         const promises: Promise<unknown>[] = [];
 
         const urlBase = processModuleOptions(moduleOptions);
 
-        // Invalid configuration, return tree directly
-        if (!urlBase) return tree;
+        if (!urlBase) return;
 
         const RelateUrl = await optionalImport<typeof import('relateurl')>('relateurl', 'minifyUrls', options.skipInternalWarnings);
         const srcset = await optionalImport<typeof import('srcset')>('srcset', 'minifyUrls', options.skipInternalWarnings);
@@ -123,28 +122,24 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
         }
 
         let hasBaseHref = false;
-        walk(tree, (node) => {
-            if (node.type !== 'element') return node;
+        walkElements(tree, (node) => {
             if (getTagName(node) === 'base'
                 && Object.keys(node.attrs).some(name => name.toLowerCase() === 'href')) {
                 hasBaseHref = true;
             }
-            return node;
         });
 
         const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
-        walk(tree, (node) => {
-            if (node.type !== 'element') return node;
-
+        walkElements(tree, (node) => {
             const tag = getTagName(node);
-            if (!tag) return node;
+            if (!tag) return;
             // A document's <base> can override the configured URL. Preserve its
             // URLs rather than resolving against the wrong base (including <base> itself).
-            if (hasBaseHref) return node;
+            if (hasBaseHref) return;
 
             // Prevent link[rel=canonical] being processed
             // Can't be excluded by isUriTypeAttribute()
-            if (isLinkRelCanonical(node)) return node;
+            if (isLinkRelCanonical(node)) return;
 
             const element = node;
             function attributeSize(value: string) {
@@ -227,14 +222,11 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                     continue;
                 }
             }
-
-            return node;
         });
 
-        if (promises.length > 0) return Promise.all(promises).then(() => tree);
-        return Promise.resolve(tree);
+        await Promise.all(promises);
     }
-};
+});
 
 type JavaScriptUrlMatch = {
     leadingWhitespace: string;

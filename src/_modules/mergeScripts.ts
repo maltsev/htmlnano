@@ -126,9 +126,8 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
 }
 
 /* Merge multiple <script> into one */
-export const mergeScriptsModule: HtmlnanoModule = {
-    onTree(tree) {
+export const mergeScriptsModule: HtmlnanoModule = () => ({
+    run(tree) {
         mergeScriptsInScope(tree);
-        return tree;
     }
-};
+});

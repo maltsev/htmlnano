@@ -217,27 +217,15 @@ export type HtmlnanoOptionsConfigFile = Omit<HtmlnanoOptions, 'skipConfigLoading
     preset?: HtmlnanoPredefinedPreset;
 };
 
-export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions, context: ProcessingContext) => HtmlTree | Promise<HtmlTree>;
-export type HtmlnanoModuleAttrsHandler = (attrs: HtmlAttributes, node: HtmlElementNode) => HtmlAttributes;
-export type HtmlnanoModuleContentHandler = (content: Array<HtmlNode>, node: HtmlElementNode) => MaybeArray<HtmlNode>;
-export type HtmlnanoModuleNodeHandler = (node: HtmlNode) => HtmlNode;
+type TreeResult = void | HtmlTree;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- match any functions deliberately
-type OptionalOptions<T> = T extends boolean | string | Function | number | null | undefined
-    ? T
-    : T extends Array<infer Item>
-        ? Array<Item>
-        : T extends object
-            ? Partial<T>
-            : T;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- module options default to any
-export type HtmlnanoModule<Options = any> = {
-    onAttrs?: (context: ProcessingContext, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleAttrsHandler;
-    onContent?: (context: ProcessingContext, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleContentHandler;
-    onNode?: (context: ProcessingContext, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleNodeHandler;
-    onTree?: (
-        tree: HtmlTree,
-        context: ProcessingContext,
-        moduleOptions: OptionalOptions<Options>
-    ) => HtmlTree | Promise<HtmlTree>;
-};
+export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions, context: ProcessingContext) => TreeResult | Promise<TreeResult>;
+
+export interface ModuleInstance {
+    /** Mutate the tree in place or supply a replacement for subsequent passes. */
+    run?: (tree: HtmlTree) => TreeResult | Promise<TreeResult>;
+    /** Synchronous, in-place work during the shared pre-order traversal. */
+    visit?: (element: HtmlElement) => undefined;
+}
+
+export type HtmlnanoModule<Options = boolean> = (settings: Options, context: ProcessingContext) => ModuleInstance;

@@ -20,11 +20,11 @@ function minifyJson(content: string): string | null {
     }
 }
 
-export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
-    onTree(tree, { parserOptions, renderOptions }, moduleOptions) {
+export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = (moduleOptions, { parserOptions, renderOptions }) => ({
+    run(tree) {
         const attributes = typeof moduleOptions === 'object' ? moduleOptions.attributes : undefined;
         const autoDetect = typeof moduleOptions === 'object' && moduleOptions.autoDetect === true;
-        if ((!attributes?.length && !autoDetect) || parserOptions.xmlMode) return tree;
+        if ((!attributes?.length && !autoDetect) || parserOptions.xmlMode) return;
 
         const attributeNames = new Set((attributes ?? []).map(name => name.toLowerCase()));
 
@@ -60,33 +60,30 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
             }
             return encoded;
         });
-        return tree;
     },
-    onContent() {
-        return (content, node) => {
-            if (getTagName(node) !== 'script') {
-                return content;
+    visit(node) {
+        const content = node.children;
+        if (!content.length) return;
+        if (getTagName(node) !== 'script') {
+            return;
+        }
+
+        // Skip SRI, reasons are documented in "minifyJs" module
+        if ('integrity' in node.attrs) {
+            return;
+        }
+
+        const nodeType = typeof node.attrs.type === 'string'
+            ? normalizeMimeType(node.attrs.type)
+            : undefined;
+
+        if (nodeType && rNodeAttrsTypeJson.test(nodeType)) {
+            if (!content.every(child => child.type === 'text')) return;
+            const minified = minifyJson(content.map(child => child.value).join(''));
+            if (minified !== null) {
+                // Prevent script breakout and comment/double-escaped states.
+                node.children = [{ type: 'text', value: minified.replace(/</g, '\\u003C') }];
             }
-
-            // Skip SRI, reasons are documented in "minifyJs" module
-            if ('integrity' in node.attrs) {
-                return content;
-            }
-
-            const nodeType = typeof node.attrs.type === 'string'
-                ? normalizeMimeType(node.attrs.type)
-                : undefined;
-
-            if (nodeType && rNodeAttrsTypeJson.test(nodeType)) {
-                if (!content.every(child => child.type === 'text')) return content;
-                const minified = minifyJson(content.map(child => child.value).join(''));
-                if (minified !== null) {
-                    // Prevent script breakout and comment/double-escaped states.
-                    return [{ type: 'text', value: minified.replace(/</g, '\\u003C') }];
-                }
-            }
-
-            return content;
-        };
+        }
     }
-};
+});

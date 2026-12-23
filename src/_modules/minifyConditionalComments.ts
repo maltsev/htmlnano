@@ -13,7 +13,7 @@ const textElements = new Set([
     'noembed', 'noframes', 'noscript'
 ]);
 
-async function minifyConditionalComments(tree: HtmlTree, context: ProcessingContext): Promise<HtmlTree> {
+async function minifyConditionalComments(tree: HtmlTree, context: ProcessingContext): Promise<void> {
     let inPlaintext = false;
 
     async function visit(nodes: HtmlNode[]): Promise<void> {
@@ -43,13 +43,14 @@ async function minifyConditionalComments(tree: HtmlTree, context: ProcessingCont
     }
 
     await visit(tree);
-    return tree;
 }
 
 /** Minify content inside conditional comments */
-export const minifyConditionalCommentsModule: HtmlnanoModule = {
-    onTree: minifyConditionalComments
-};
+export const minifyConditionalCommentsModule: HtmlnanoModule = (_settings, context) => ({
+    run(tree) {
+        return minifyConditionalComments(tree, context);
+    }
+});
 
 function hasHtmlOpeningWithoutClosing(content: string) {
     return /<html\b/i.test(content) && !/<\/html>/i.test(content);

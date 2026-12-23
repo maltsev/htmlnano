@@ -402,41 +402,29 @@ export function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterR
         decodeAttributeValue(value, quoting, withApostrophe, withoutApostrophe);
 }
 
-export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
-    onTree: function minifyCharacterReferences(tree, { state }) {
-        state.protectedNodes = collectProtectedNodes(tree);
-        return tree;
-    },
+export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions | boolean> = function minifyCharacterReferences(moduleOptions, { state, renderOptions }) {
+    const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions);
+    const context: DecodeContext = {
+        decodeAll: typeof moduleOptions === 'object' && moduleOptions.decodeAll === true,
+        inAttribute: false,
+        forbidden: forbiddenInText
+    };
 
-    onContent({ state }, moduleOptions) {
-        const context: DecodeContext = {
-            decodeAll: moduleOptions?.decodeAll === true,
-            inAttribute: false,
-            forbidden: forbiddenInText
-        };
-
-        return (content, node) => {
-            if (state.protectedNodes?.has(node)
-                || rawTextElements.has(getTagName(node))) {
-                return content;
+    return {
+        run(tree) {
+            state.protectedNodes = collectProtectedNodes(tree);
+        },
+        visit(node) {
+            const protection = state.protectedNodes?.get(node);
+            if (protection === 'all') return;
+            for (const [name, value] of Object.entries(node.attrs)) {
+                if (typeof value === 'string') node.attrs[name] = minifyAttributeReferences(value, renderOptions);
             }
 
-            for (const child of content) {
+            if (protection || !node.children.length || rawTextElements.has(getTagName(node))) return;
+            for (const child of node.children) {
                 if (child.type === 'text') child.value = decodeReferences(child.value, context);
             }
-            return content;
-        };
-    },
-
-    onAttrs({ state, renderOptions }, moduleOptions) {
-        const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions);
-
-        return (attrs, node) => {
-            if (state.protectedNodes?.get(node) === 'all') return attrs;
-            for (const [name, value] of Object.entries(attrs)) {
-                if (typeof value === 'string') attrs[name] = minifyAttributeReferences(value, renderOptions);
-            }
-            return attrs;
-        };
-    }
+        }
+    };
 };

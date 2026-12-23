@@ -9,11 +9,12 @@ import { getScriptType } from './helpers/getScriptType.js';
 import type { MinifyOptions } from 'terser';
 
 /** Minify JS with Terser */
-export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
-    async onTree(tree, { options, parserOptions, renderOptions }, terserOptions) {
+export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings, { options, parserOptions, renderOptions }) => ({
+    async run(tree) {
+        const terserOptions = typeof settings === 'object' ? settings : {};
         const terser = await optionalImport<typeof import('terser')>('terser', 'minifyJs', options.skipInternalWarnings);
 
-        if (!terser) return tree;
+        if (!terser) return;
 
         const promises: Promise<void>[] = [];
         const svgParents = new WeakSet<HtmlElementNode>();
@@ -60,12 +61,10 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
             }
         });
 
-        return Promise.all(promises).then(() => {
-            applySmartQuoteOptions(tree, renderOptions);
-            return tree;
-        });
+        await Promise.all(promises);
+        applySmartQuoteOptions(tree, renderOptions);
     }
-};
+});
 
 function normalizeScriptAttrs(attrs: HtmlAttributes, decoded: boolean) {
     const normalized = Object.create(null) as HtmlAttributes;

@@ -31,7 +31,11 @@ const options = {
 ```
 
 A custom module receives the plain node array, the resolved htmlnano options,
-and a processing context. Return the modified array or a replacement array.
+and a processing context. You can mutate the array in place and return nothing,
+or return a replacement array. Plugins run in list order after the built-in
+whole-tree transforms and before the shared element traversal and optional-tag
+decisions. To transform input before all built-ins, pass an edited tree to
+`process` or `createMinifier`’s returned function.
 The third argument provides `context.parserOptions` and `context.renderOptions`
 for this invocation. For example, set `context.renderOptions.quoteStyle = 1`
 to request single quotes when `process` renders the result. Nested template

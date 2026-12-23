@@ -237,21 +237,9 @@ describe('[fixture corpus]', () => {
                     });
                 }
 
-                // Minification must reach a fixed point.
-                //
-                // For `safe`/`ampSafe` this happens in a single extra pass. The
-                // `max` preset is NOT strictly idempotent in one pass, because
-                // some modules run in the walk phase (`onAttrs`) AFTER the
-                // `default`-module chain has already made its decisions. For
-                // example `removeXmlLeftovers` (onAttrs) strips
-                // `xmlns="…/xhtml"` from `<html>` only after `removeOptionalTags`
-                // (a `default` module) has already looked at the still-attributed
-                // `<html>` and kept it; the now-bare `<html>` is not dropped until
-                // the next pass. This is a bounded-convergence quirk (the same
-                // class as removeEmptyAttributes-after-removeEmptyElements, see
-                // test/property/fuzz.ts), not an oscillation. We assert a fixed
-                // point is reached within a small bounded number of passes, which
-                // still catches genuine non-terminating / oscillating bugs.
+                // In max, the shared walk can remove attributes after the
+                // empty-element pass. Allow a bounded number of extra passes
+                // to reach a fixed point while still catching oscillation.
                 it(`idempotent ${fixture}`, () => {
                     if (presetName === 'max') {
                         const MAX_PASSES = 5;

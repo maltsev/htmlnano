@@ -79,52 +79,48 @@ const whitespaceOnlyAttrs = new Set([
 // Checkbox/radio default to "on"; submit/reset buttons have default labels.
 const inputTypesWithValueDefaults = new Set(['checkbox', 'radio', 'submit', 'reset']);
 
-export const removeEmptyAttributesModule: HtmlnanoModule = {
-    onAttrs() {
-        return (attrs, node) => {
-            const newAttrs = { ...attrs };
-            const tagName = getTagName(node);
-            Object.entries(attrs).forEach(([attrName, attrValue]) => {
-                const normalizedAttrName = attrName.toLowerCase();
-                // <bdi> defaults to auto only when dir is absent. A script's
-                // empty type overrides legacy language; whitespace-only type
-                // disables script/style processing and must always be kept.
-                if (
-                    (normalizedAttrName === 'dir' && tagName === 'bdi')
-                    || (normalizedAttrName === 'type' && tagName === 'script' && hasOwn(attrs, 'language'))
-                    || (normalizedAttrName === 'dropzone' && tagName.includes('-'))
-                ) return;
+export const removeEmptyAttributesModule: HtmlnanoModule = () => ({
+    visit(node) {
+        const { attrs } = node;
+        const tagName = getTagName(node);
+        Object.entries(attrs).forEach(([attrName, attrValue]) => {
+            const normalizedAttrName = attrName.toLowerCase();
+            // <bdi> defaults to auto only when dir is absent. A script's
+            // empty type overrides legacy language; whitespace-only type
+            // disables script/style processing and must always be kept.
+            if (
+                (normalizedAttrName === 'dir' && tagName === 'bdi')
+                || (normalizedAttrName === 'type' && tagName === 'script' && hasOwn(attrs, 'language'))
+                || (normalizedAttrName === 'dropzone' && tagName.includes('-'))
+            ) return;
 
-                if (
-                    normalizedAttrName === 'value'
-                    && tagName === 'input'
-                    && typeof attrs.type === 'string'
-                    && inputTypesWithValueDefaults.has(decodeHTMLAttribute(attrs.type).toLowerCase())
-                ) return;
+            if (
+                normalizedAttrName === 'value'
+                && tagName === 'input'
+                && typeof attrs.type === 'string'
+                && inputTypesWithValueDefaults.has(decodeHTMLAttribute(attrs.type).toLowerCase())
+            ) return;
 
-                const safeAttr = hasOwn(safeToRemoveAttrs, normalizedAttrName)
-                    ? safeToRemoveAttrs[normalizedAttrName]
-                    : undefined;
-                const eventHandler = isEventHandler(attrName, tagName);
+            const safeAttr = hasOwn(safeToRemoveAttrs, normalizedAttrName)
+                ? safeToRemoveAttrs[normalizedAttrName]
+                : undefined;
+            const eventHandler = isEventHandler(attrName, tagName);
+            if (
+                eventHandler
+                || (
+                    safeAttr !== undefined
+                    && (safeAttr === null || (tagName && safeAttr.includes(tagName)))
+                )
+            ) {
                 if (
-                    eventHandler
-                    || (
-                        safeAttr !== undefined
-                        && (safeAttr === null || (tagName && safeAttr.includes(tagName)))
-                    )
+                    attrValue === true
+                    || attrValue === ''
+                    || (eventHandler && attrValue.trim() === '')
+                    || (whitespaceOnlyAttrs.has(normalizedAttrName) && /^[\t\n\f\r ]*$/.test(attrValue))
                 ) {
-                    if (
-                        attrValue === true
-                        || attrValue === ''
-                        || (eventHandler && attrValue.trim() === '')
-                        || (whitespaceOnlyAttrs.has(normalizedAttrName) && /^[\t\n\f\r ]*$/.test(attrValue))
-                    ) {
-                        delete newAttrs[attrName];
-                    }
+                    delete attrs[attrName];
                 }
-            });
-
-            return newAttrs;
-        };
+            }
+        });
     }
-};
+});

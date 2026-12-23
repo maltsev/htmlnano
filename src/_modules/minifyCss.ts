@@ -1,4 +1,4 @@
-import { walk } from '../tree';
+import { walkElements } from '../tree';
 import { extractCssFromStyleNode, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { Root } from 'postcss';
 import type { HtmlnanoModule } from '../types';
@@ -22,19 +22,18 @@ type CssJob = {
 type MinifyCssOptions = CssnanoOptions & { recoverSyntaxErrors?: boolean };
 
 /** Minify CSS with cssnano */
-export const minifyCssModule: HtmlnanoModule<MinifyCssOptions> = {
-    async onTree(tree, { options, state }, userOptions) {
-        const { recoverSyntaxErrors, ...cssnanoOptions } = (userOptions ?? {}) as MinifyCssOptions;
+export const minifyCssModule: HtmlnanoModule<MinifyCssOptions | boolean> = (userOptions, { options, state }) => ({
+    async run(tree) {
+        const { recoverSyntaxErrors, ...cssnanoOptions } = typeof userOptions === 'object' ? userOptions : {};
         const recoveredNodes = recoverSyntaxErrors === true && options.removeUnusedCss ? new WeakSet() : undefined;
         if (recoveredNodes) state.recoveredStyles = recoveredNodes;
         const styleJobs = new Map<string, CssJob>();
         const inlineJobs = new Map<string, CssJob>();
 
-        walk(tree, (node) => {
-            if (node.type !== 'element') return node;
+        walkElements(tree, (node) => {
             // Skip SRI, reasons are documented in "minifyJs" module
             if ('integrity' in node.attrs) {
-                return node;
+                return;
             }
 
             if (isStyleNode(node) && isCssStyleType(node)) {
@@ -57,12 +56,10 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions> = {
                     node.attrs.style = minifiedCss.substring(2, minifiedCss.length - 1);
                 });
             }
-
-            return node;
         });
 
         if (styleJobs.size === 0 && inlineJobs.size === 0) {
-            return tree;
+            return;
         }
 
         const [cssnano, postcss] = await Promise.all([
@@ -71,16 +68,15 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions> = {
         ]);
 
         if (!cssnano || !postcss) {
-            return tree;
+            return;
         }
 
         await Promise.all([
             processCssJobs(styleJobs, postcss, cssnano, cssnanoOptions, { recoverSyntaxErrors: recoverSyntaxErrors === true }),
             processCssJobs(inlineJobs, postcss, cssnano, cssnanoOptions, { inline: true })
         ]);
-        return tree;
     }
-};
+});
 
 function getInlineCssnanoOptions(config: CssnanoOptions): CssnanoOptions {
     // cssnano rejects inline overrides alongside a configuration file.

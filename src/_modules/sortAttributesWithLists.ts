@@ -1,5 +1,5 @@
 import type { RenderOptions } from '../render.js';
-import { walk } from '../tree.js';
+import { walkElements } from '../tree.js';
 import { getTagName } from '../helpers';
 // class, rel, ping
 import { decodeHTMLAttribute } from 'entities';
@@ -69,8 +69,8 @@ class ListAttributeTokenChain {
 }
 
 /** Sort values inside list-like attributes (e.g. class, rel) */
-export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttributesOption> = {
-    onTree(tree, { renderOptions }, moduleOptions) {
+export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttributesOption> = (moduleOptions, { renderOptions }) => ({
+    run(tree) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
@@ -80,11 +80,8 @@ export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttribu
         if (sortType === 'frequency') {
             return sortAttributesWithListsByFrequency(tree, renderOptions);
         }
-
-        // Invalid configuration
-        return tree;
     }
-};
+});
 
 function splitListAttributeValues(attrValue: string) {
     return attrValue.split(/[\t\n\f\r ]+/).filter(Boolean);
@@ -103,11 +100,7 @@ function walkListAttributes(
     tree: HtmlTree,
     walkFn: (nodeAttrs: HtmlAttributes, attrName: string, attrValues: string) => void
 ) {
-    walk(tree, (node) => {
-        if (node.type !== 'element') {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         const tagName = getTagName(node) || undefined;
 
         Object.entries(node.attrs).forEach(([attrName, attrValues]) => {
@@ -127,8 +120,6 @@ function walkListAttributes(
 
             walkFn(node.attrs, attrName, attrValues);
         });
-
-        return node;
     });
 }
 
@@ -144,8 +135,6 @@ function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree, renderOption
             return typeof a.localeCompare === 'function' ? a.localeCompare(b) : a - b;
         }), renderOptions);
     });
-
-    return tree;
 }
 
 function sortAttributesWithListsByFrequency(tree: HtmlTree, renderOptions: RenderOptions) {
@@ -170,6 +159,4 @@ function sortAttributesWithListsByFrequency(tree: HtmlTree, renderOptions: Rende
             renderOptions
         );
     });
-
-    return tree;
 }

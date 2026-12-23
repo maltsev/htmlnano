@@ -165,10 +165,10 @@ describe('normalizeDoctype', () => {
         ];
 
         for (const { name, input, expected } of cases) {
-            it(`handles ${name}`, () => {
-                const result = normalizeDoctypeModule.onTree!(input, createContext(), 'html5');
+            it(`handles ${name}`, async () => {
+                await normalizeDoctypeModule('html5', createContext()).run!(input);
 
-                expect(result).toStrictEqual(expected);
+                expect(input).toStrictEqual(expected);
             });
         }
     });
@@ -186,12 +186,11 @@ describe('normalizeDoctype', () => {
             ];
 
             for (const { name, input } of cases) {
-                it(`should preserve a string containing ${name}`, () => {
+                it(`should preserve a string containing ${name}`, async () => {
                     const tree: HtmlTree = [{ type: 'doctype', value: input }];
-                    const result = normalizeDoctypeModule.onTree!(tree, createContext(), mode);
+                    await normalizeDoctypeModule(mode, createContext()).run!(tree);
 
-                    expect(result).toBe(tree);
-                    expect(result).toStrictEqual([{ type: 'doctype', value: input }]);
+                    expect(tree).toStrictEqual([{ type: 'doctype', value: input }]);
                 });
             }
 
@@ -201,7 +200,8 @@ describe('normalizeDoctype', () => {
                     { type: 'element', tag: 'script', attrs: {}, children: [{ type: 'text', value: 'alert(1)' }] }
                 ];
                 const original = render(tree);
-                const normalized = render(await normalizeDoctypeModule.onTree!(tree, createContext(), mode));
+                await normalizeDoctypeModule(mode, createContext()).run!(tree);
+                const normalized = render(tree);
 
                 expect(normalized).toBe(original);
                 expect(serialize(parse(normalized))).toBe(

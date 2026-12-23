@@ -264,8 +264,8 @@ describe('removeEmptyElements', () => {
     // Regression for a convergence quirk found by the property-based fuzz tests
     // (test/property/fuzz.ts). When both removeEmptyAttributes and
     // removeEmptyElements are enabled (as in the `max` preset),
-    // `removeEmptyAttributes` runs in the walk phase (onAttrs), i.e. AFTER
-    // `removeEmptyElements` (a `default` module) has already run. So an element
+    // `removeEmptyAttributes` runs in the shared walk, i.e. AFTER
+    // `removeEmptyElements` has already run. So an element
     // that only becomes "empty" once its empty attribute is stripped is not
     // removed until a second minification pass. The result still converges to a
     // fixed point within two passes; it is simply not idempotent in one pass.

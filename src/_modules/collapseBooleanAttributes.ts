@@ -128,101 +128,96 @@ const missingValueDefaultEmptyStringAttributes: Record<string, Record<string, st
 const tagsHasMissingValueDefaultEmptyStringAttributes = new Set(Object.keys(missingValueDefaultEmptyStringAttributes));
 
 interface CollapseBooleanAttributesOptions {
-    amphtml: boolean;
+    amphtml?: boolean;
 }
 
-export const collapseBooleanAttributesModule: HtmlnanoModule<CollapseBooleanAttributesOptions> = {
-    onAttrs(options, moduleOptions) {
-        return (attrs, node) => {
-            const tagName = getTagName(node);
-            if (!tagName) return attrs;
+export const collapseBooleanAttributesModule: HtmlnanoModule<CollapseBooleanAttributesOptions> = moduleOptions => ({
+    visit(node) {
+        const { attrs } = node;
+        const tagName = getTagName(node);
+        if (!tagName) return;
 
-            const newAttrs = attrs;
+        if (tagsHasMissingValueDefaultEmptyStringAttributes.has(tagName)) {
+            const tagAttributesCanBeReplacedWithEmptyString = missingValueDefaultEmptyStringAttributes[tagName];
 
-            if (tagsHasMissingValueDefaultEmptyStringAttributes.has(tagName)) {
-                const tagAttributesCanBeReplacedWithEmptyString = missingValueDefaultEmptyStringAttributes[tagName];
-
-                for (const attributeName of Object.keys(tagAttributesCanBeReplacedWithEmptyString)) {
-                    if (
-                        hasOwn(attrs, attributeName)
-                        && typeof attrs[attributeName] === 'string'
-                        && attrs[attributeName].toLowerCase() === tagAttributesCanBeReplacedWithEmptyString[attributeName]
-                    ) {
-                        attrs[attributeName] = true;
-                    }
+            for (const attributeName of Object.keys(tagAttributesCanBeReplacedWithEmptyString)) {
+                if (
+                    hasOwn(attrs, attributeName)
+                    && typeof attrs[attributeName] === 'string'
+                    && attrs[attributeName].toLowerCase() === tagAttributesCanBeReplacedWithEmptyString[attributeName]
+                ) {
+                    attrs[attributeName] = true;
                 }
             }
+        }
 
-            for (const attrName of Object.keys(attrs)) {
-                const attrNameLower = attrName.toLowerCase();
+        for (const attrName of Object.keys(attrs)) {
+            const attrNameLower = attrName.toLowerCase();
 
-                // Custom elements define their own attribute values. Native
-                // element booleans and enums must not erase those strings;
-                // only global HTML states and explicitly enabled AMP flags apply.
+            // Custom elements define their own attribute values. Native
+            // element booleans and enums must not erase those strings;
+            // only global HTML states and explicitly enabled AMP flags apply.
+            if (
+                tagName.includes('-')
+                && !globalBooleanAttributes.has(attrNameLower)
+                && attrNameLower !== 'popover'
+                && !(moduleOptions.amphtml && amphtmlBooleanAttributes.has(attrNameLower))
+            ) {
+                continue;
+            }
+
+            if (htmlBooleanAttributes.has(attrNameLower)) {
+                // https://html.spec.whatwg.org/#the-hidden-attribute
+                // "until-found" is a distinct state and must not be collapsed to bare "hidden".
                 if (
-                    tagName.includes('-')
-                    && !globalBooleanAttributes.has(attrNameLower)
-                    && attrNameLower !== 'popover'
-                    && !(moduleOptions.amphtml && amphtmlBooleanAttributes.has(attrNameLower))
+                    attrNameLower === 'hidden'
+                    && typeof attrs[attrName] === 'string'
+                    && decodeHTMLAttribute(attrs[attrName]).toLowerCase() === 'until-found'
                 ) {
                     continue;
                 }
 
-                if (htmlBooleanAttributes.has(attrNameLower)) {
-                    // https://html.spec.whatwg.org/#the-hidden-attribute
-                    // "until-found" is a distinct state and must not be collapsed to bare "hidden".
-                    if (
-                        attrNameLower === 'hidden'
-                        && typeof newAttrs[attrName] === 'string'
-                        && decodeHTMLAttribute(newAttrs[attrName]).toLowerCase() === 'until-found'
-                    ) {
-                        continue;
-                    }
-
-                    newAttrs[attrName] = true;
-                    continue;
-                }
-
-                // Fast path optimization.
-                // The rest of tranformations are only for string type attrValue.
-                const attrValue = newAttrs[attrName];
-                if (typeof attrValue !== 'string') continue;
-                const attrValueLower = attrValue.toLowerCase();
-
-                if (
-                    moduleOptions.amphtml
-                    && amphtmlBooleanAttributes.has(attrNameLower)
-                    // Native placeholders contain text, even in AMP documents.
-                    && !(attrNameLower === 'placeholder' && (tagName === 'input' || tagName === 'textarea'))
-                    && (attrValue === '' || attrValueLower === 'true' || attrValueLower === attrNameLower)
-                ) {
-                    newAttrs[attrName] = true;
-                    continue;
-                }
-
-                // https://html.spec.whatwg.org/#a-quick-introduction-to-html
-                // The value, along with the "=" character, can be omitted altogether if the value is the empty string.
-                if (attrValue === '') {
-                    newAttrs[attrName] = true;
-                    continue;
-                }
-
-                // collapse crossorigin attributes
-                // Specification: https://html.spec.whatwg.org/multipage/urls-and-fetching.html#cors-settings-attributes
-                if (attrNameLower === 'crossorigin' && attrValueLower === 'anonymous') {
-                    newAttrs[attrName] = true;
-                    continue;
-                }
-
-                // collapse popover="auto" to bare popover
-                // The empty string and "auto" map to the same state.
-                // Specification: https://html.spec.whatwg.org/multipage/popover.html#attr-popover
-                if (attrNameLower === 'popover' && attrValueLower === 'auto') {
-                    newAttrs[attrName] = true;
-                }
+                attrs[attrName] = true;
+                continue;
             }
 
-            return newAttrs;
-        };
+            // Fast path optimization.
+            // The rest of tranformations are only for string type attrValue.
+            const attrValue = attrs[attrName];
+            if (typeof attrValue !== 'string') continue;
+            const attrValueLower = attrValue.toLowerCase();
+
+            if (
+                moduleOptions.amphtml
+                && amphtmlBooleanAttributes.has(attrNameLower)
+                // Native placeholders contain text, even in AMP documents.
+                && !(attrNameLower === 'placeholder' && (tagName === 'input' || tagName === 'textarea'))
+                && (attrValue === '' || attrValueLower === 'true' || attrValueLower === attrNameLower)
+            ) {
+                attrs[attrName] = true;
+                continue;
+            }
+
+            // https://html.spec.whatwg.org/#a-quick-introduction-to-html
+            // The value, along with the "=" character, can be omitted altogether if the value is the empty string.
+            if (attrValue === '') {
+                attrs[attrName] = true;
+                continue;
+            }
+
+            // collapse crossorigin attributes
+            // Specification: https://html.spec.whatwg.org/multipage/urls-and-fetching.html#cors-settings-attributes
+            if (attrNameLower === 'crossorigin' && attrValueLower === 'anonymous') {
+                attrs[attrName] = true;
+                continue;
+            }
+
+            // collapse popover="auto" to bare popover
+            // The empty string and "auto" map to the same state.
+            // Specification: https://html.spec.whatwg.org/multipage/popover.html#attr-popover
+            if (attrNameLower === 'popover' && attrValueLower === 'auto') {
+                attrs[attrName] = true;
+            }
+        }
     }
-};
+});

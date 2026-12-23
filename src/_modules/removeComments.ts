@@ -16,9 +16,9 @@ const textElements = new Set([
 export type RemoveCommentsOptions = boolean | RegExp | ((comment: string) => boolean) | string;
 
 /** Removes HTML comments */
-export const removeCommentsModule: HtmlnanoModule<RemoveCommentsOptions> = {
-    onTree(tree, _, removeType) {
-        removeType = normalizeRemoveType(removeType);
+export const removeCommentsModule: HtmlnanoModule<RemoveCommentsOptions> = settings => ({
+    run(tree) {
+        const removeType = normalizeRemoveType(settings);
         const preserveAstroComments = removeType === 'safe';
         let inPlaintext = false;
 
@@ -61,9 +61,8 @@ export const removeCommentsModule: HtmlnanoModule<RemoveCommentsOptions> = {
         }
 
         visit(tree);
-        return tree;
     }
-};
+});
 
 function findLeadingAstroComments(nodes: HtmlNode[]): Set<number> {
     const comments = new Set<number>();
@@ -83,7 +82,7 @@ function findLeadingAstroComments(nodes: HtmlNode[]): Set<number> {
     return comments;
 }
 
-function isCommentToRemove(node: HtmlNode, removeType: Partial<RemoveCommentsOptions>): boolean {
+function isCommentToRemove(node: HtmlNode, removeType: RemoveCommentsOptions): boolean {
     if (!isComment(node)) return false;
     const text = node.value;
     if (removeType === 'safe') {
@@ -128,7 +127,7 @@ function isCommentToRemove(node: HtmlNode, removeType: Partial<RemoveCommentsOpt
     return true;
 }
 
-function isMatch(input: string, matcher: Partial<RemoveCommentsOptions>): boolean {
+function isMatch(input: string, matcher: RemoveCommentsOptions): boolean {
     if (matcher instanceof RegExp) {
         // Each comment is an independent input, including with global/sticky flags.
         matcher.lastIndex = 0;
@@ -136,14 +135,13 @@ function isMatch(input: string, matcher: Partial<RemoveCommentsOptions>): boolea
     }
 
     if (typeof matcher === 'function') {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- typescript incorrectly infers Partialled type
         return !!matcher(input);
     }
 
     return false;
 }
 
-function normalizeRemoveType(removeType: Partial<RemoveCommentsOptions>): Partial<RemoveCommentsOptions> {
+function normalizeRemoveType(removeType: RemoveCommentsOptions): RemoveCommentsOptions {
     if (removeType instanceof RegExp) {
         // Keep matching state local rather than mutating the caller's regexp.
         return new RegExp(removeType.source, removeType.flags);
@@ -163,7 +161,7 @@ function normalizeRemoveType(removeType: Partial<RemoveCommentsOptions>): Partia
     return 'safe';
 }
 
-function isMatcher(matcher: Partial<RemoveCommentsOptions>) {
+function isMatcher(matcher: RemoveCommentsOptions) {
     if (matcher instanceof RegExp || typeof matcher === 'function') {
         return true;
     }

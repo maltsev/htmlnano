@@ -225,13 +225,14 @@ function minifyAttributeWhitespace(
     return null;
 }
 
-export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions> = {
-    onAttrs({ options }, moduleOptions) {
-        const normalizedOptions = normalizeOptions(moduleOptions);
-        const collapseOptions = options.collapseAttributeWhitespace;
-        const collapseStyle = typeof collapseOptions === 'object' && collapseOptions.style;
+export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions | boolean> = function minifyAttributes(moduleOptions, { options }) {
+    const normalizedOptions = normalizeOptions(moduleOptions);
+    const collapseOptions = options.collapseAttributeWhitespace;
+    const collapseStyle = typeof collapseOptions === 'object' && collapseOptions.style;
 
-        return (attrs, node) => {
+    return {
+        visit(node) {
+            const { attrs } = node;
             const tagName = getTagName(node) || undefined;
 
             if (normalizedOptions.metaContent && isMetaRefresh(attrs, tagName)) {
@@ -268,8 +269,6 @@ export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions> = {
                     }
                 });
             }
-
-            return attrs;
-        };
-    }
+        }
+    };
 };
