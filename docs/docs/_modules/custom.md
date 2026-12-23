@@ -30,7 +30,12 @@ const options = {
 };
 ```
 
-Your custom module receives htmlnano’s options as its second argument.
+A custom module receives the plain node array, the resolved htmlnano options,
+and a processing context. Return the modified array or a replacement array.
+The third argument provides `context.parserOptions` and `context.renderOptions`
+for this invocation. For example, set `context.renderOptions.quoteStyle = 1`
+to request single quotes when `process` renders the result. Nested template
+runs get their own context.
 
 Custom functions may be asynchronous. If a custom function returns a `Promise`, htmlnano awaits it before running the next custom function:
 
@@ -67,5 +72,3 @@ function custom(tree) {
     return tree;
 }
 ```
-
-The existing `tree.walk(callback)` method follows the same rules as `walk` and returns the tree.

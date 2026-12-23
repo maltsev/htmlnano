@@ -15,13 +15,17 @@ walkElements(nodes, (node, parent) => {
     return;
 });
 
-export const transform: CustomModule = tree => tree.walk((node) => {
-    if (node.type === 'element') {
-        delete node.attrs.hidden;
-        node.children.push({ type: 'text', value: '!' });
-    }
-    return node;
-});
+export const transform: CustomModule = (tree, options, context) => {
+    context.renderOptions.quoteAllAttributes = !options.removeAttributeQuotes;
+    walk(tree, (node) => {
+        if (node.type === 'element') {
+            delete node.attrs.hidden;
+            node.children.push({ type: 'text', value: '!' });
+        }
+        return node;
+    });
+    return tree;
+};
 
 // @ts-expect-error Elements require a tag.
 render({ type: 'element', attrs: {}, children: [] });

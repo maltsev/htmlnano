@@ -1,6 +1,4 @@
-import { parser } from './parser.js';
-import { render } from './render.js';
-import type { HtmlElementNode, HtmlInput, HtmlNode, HtmlTree, ProcessOptions, WalkCallback } from './types.js';
+import type { HtmlElementNode, HtmlNode, WalkCallback } from './types.js';
 
 // Propagate a stop through all active sibling lists, keeping their unvisited tails.
 function visit(nodes: HtmlNode[], callback: WalkCallback, parent: HtmlElementNode | null): boolean {
@@ -39,7 +37,7 @@ function visit(nodes: HtmlNode[], callback: WalkCallback, parent: HtmlElementNod
 }
 
 /**
- * Visit nodes in pre-order with their parent (null at the root). Return nothing
+ * Walk the supplied array in place. Visit nodes in pre-order with their parent (null at the root). Return nothing
  * to keep a node, null to remove it, 'skip' to skip children or 'stop' to finish.
  * A replacement node contributes only its children to the remaining walk.
  * For an array replacement, visit each inserted node, including its children.
@@ -51,16 +49,4 @@ export function walk(nodes: HtmlNode[], callback: WalkCallback): void {
 /** Like walk, but invoke the callback only for elements. */
 export function walkElements(nodes: HtmlNode[], callback: WalkCallback<HtmlElementNode>): void {
     walk(nodes, (node, parent) => node.type === 'element' ? callback(node, parent) : undefined);
-}
-
-function walkTree(this: HtmlTree, callback: WalkCallback): HtmlTree {
-    walk(this, callback);
-    return this;
-}
-
-export function createTree(source: HtmlInput, options: ProcessOptions): HtmlTree {
-    const settings = { ...options };
-    // Copy caller-owned arrays so tree methods never leak onto a parent node's content.
-    const nodes = typeof source === 'string' ? parser(source, settings) : [...source];
-    return Object.assign(nodes, { options: settings, render, messages: [], walk: walkTree });
 }

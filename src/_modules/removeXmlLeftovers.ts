@@ -1,3 +1,4 @@
+import { walk } from '../tree.js';
 import { getTagName } from '../helpers';
 import type { HtmlAttributes, HtmlnanoModule } from '../types';
 import { decodeHTMLAttribute } from 'entities';
@@ -33,14 +34,14 @@ function normalizeLanguage(value: AttrValue, alreadyDecoded: boolean): string | 
 
 /** Removes XHTML/XML leftovers that are meaningless in HTML documents */
 export const removeXmlLeftoversModule: HtmlnanoModule = {
-    onTree: function removeXmlLeftovers(tree) {
+    onTree: function removeXmlLeftovers(tree, { parserOptions }) {
         // XML namespace declarations and xml:lang remain significant in XML mode.
-        if (tree.options?.xmlMode) return tree;
+        if (parserOptions.xmlMode) return tree;
 
-        const alreadyDecoded = tree.options?.decodeEntities === true;
+        const alreadyDecoded = parserOptions.decodeEntities === true;
         // A tree pass preserves unrelated attribute names and case variants of
         // duplicates, which the shared onAttrs walk would otherwise fold together.
-        tree.walk((node) => {
+        walk(tree, (node) => {
             if (node.type !== 'element') return node;
             const attrsRecord = node.attrs;
 

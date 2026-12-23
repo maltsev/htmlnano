@@ -76,7 +76,7 @@ describe('custom', () => {
         function asyncRemoveSpan(tree: HtmlTree): Promise<HtmlTree> {
             return new Promise((resolve) => {
                 setTimeout(() => {
-                    tree.walk((node) => {
+                    htmlnano.walk(tree, (node) => {
                         if (node.type === 'element' && node.tag === 'span') return node.children;
                         return node;
                     });
@@ -150,7 +150,7 @@ function getRemoveTagFunction(tag: string) {
     return (tree: HtmlTree, options?: HtmlnanoOptions): HtmlTree => {
         expect(options?.custom).toBeTruthy();
 
-        tree.walk((node) => {
+        htmlnano.walk(tree, (node) => {
             if (node.type === 'element' && node.tag === tag) return node.children;
             return node;
         });

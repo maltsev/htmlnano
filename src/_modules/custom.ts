@@ -2,7 +2,7 @@ import type { CustomModule, HtmlnanoModule } from '../types.js';
 
 /** Meta-module that runs custom modules */
 export const customModule: HtmlnanoModule<CustomModule[]> = {
-    onTree: async function custom(tree, options, customModules) {
+    onTree: async function custom(tree, context, customModules) {
         if (!customModules) {
             return tree;
         }
@@ -13,7 +13,7 @@ export const customModule: HtmlnanoModule<CustomModule[]> = {
 
         for (const customModule of customModules) {
             if (customModule) {
-                tree = await customModule(tree, options);
+                tree = await customModule(tree, context.options, context);
             }
         }
 

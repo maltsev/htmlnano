@@ -12,9 +12,9 @@ describe('[commonjs usage]', () => {
     });
 
     it('runs the minifier on an existing tree', async () => {
-        const { tree } = await htmlnano.process(html, {}, {});
+        const tree = htmlnano.parser(html);
         const result = await htmlnano.createMinifier()(tree);
-        expect(htmlnano.render(result, result.options)).toBe(minifiedHtml);
+        expect(htmlnano.render(result)).toBe(minifiedHtml);
     });
 
     it('preserves literal textarea content with the exported parser', async () => {

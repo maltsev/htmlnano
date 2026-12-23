@@ -13,9 +13,9 @@ describe('minifyCharacterReferences', () => {
                 minifyCharacterReferences: true
             }, preset);
             async function run(html: string) {
-                const { tree } = await htmlnano.process(html, {}, {});
+                const tree = htmlnano.parser(html);
                 const result = await minify(tree);
-                return htmlnano.render(result, result.options);
+                return htmlnano.render(result);
             }
             const source = '<iframe><b title="&lt;/iframe&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></b></iframe>';
 

@@ -1,3 +1,4 @@
+import { createContext } from '../../src/context.ts';
 import { expect } from 'expect';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -102,9 +103,9 @@ describe('minifyCss', function () {
         const html = styles.map(style => `<div style='${style}'></div>`).join('');
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
         // An explicit per-plugin options object retains separate processing.
-        await minifyCssModule.onTree!(sourceTree, {}, { options: {} });
+        await minifyCssModule.onTree!(sourceTree, createContext(), { options: {} });
 
-        await init(html, sourceTree.render(sourceTree), options);
+        await init(html, htmlnano.render(sourceTree), options);
     });
 
     it('should keep stylesheet and inline caches separate and preserve CDATA per node', () => {
@@ -118,9 +119,9 @@ describe('minifyCss', function () {
     it('should process nested inline rules separately', async () => {
         const html = '<div style="color: #ff0000; @media print { color: #0000ff; }"></div><div style="margin: 10px 10px 10px 10px"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
-        await minifyCssModule.onTree!(sourceTree, {}, { options: {} });
+        await minifyCssModule.onTree!(sourceTree, createContext(), { options: {} });
 
-        await init(html, sourceTree.render(sourceTree), options);
+        await init(html, htmlnano.render(sourceTree), options);
     });
 
     it('should preserve invalid inline CSS while minifying valid styles in a batch', () => {
@@ -251,8 +252,8 @@ describe('minifyCss', function () {
         await init(input, input, { minifyCss });
 
         const { tree: sourceTree } = await htmlnano.process(input, {}, {});
-        await minifyCssModule.onTree!(sourceTree, {}, minifyCss);
-        expect(sourceTree.render(sourceTree)).toBe(input);
+        await minifyCssModule.onTree!(sourceTree, createContext(), minifyCss);
+        expect(htmlnano.render(sourceTree)).toBe(input);
     });
 
     it('should retain the original if raw style closing text would be serialized', async () => {
@@ -262,7 +263,7 @@ describe('minifyCss', function () {
         const css = 'p{--bad name: red;content:"</sTyLe >"}';
         style.children = [{ type: 'text', value: css }];
 
-        await minifyCssModule.onTree!(sourceTree, {}, { recoverSyntaxErrors: true });
+        await minifyCssModule.onTree!(sourceTree, createContext(), { recoverSyntaxErrors: true });
 
         expect(style.children).toEqual([{ type: 'text', value: css }]);
     });
@@ -395,18 +396,18 @@ describe('minifyCss', function () {
         const html = '<style>   </style><div style=""></div><div integrity="example" style="color: #ff0000"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
-        const result = await minifyCssModule.onTree!(sourceTree, {}, safePreset.minifyCss);
+        const result = await minifyCssModule.onTree!(sourceTree, createContext(), {});
 
-        expect(result.render(result)).toBe(html);
+        expect(htmlnano.render(result)).toBe(html);
     });
 
     it('should process style nodes and style attributes in source module execution', async () => {
         const html = '<style>h1 { color: #ff0000; margin: 10px 10px 10px 10px; }</style><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #0000ff"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
-        await minifyCssModule.onTree!(sourceTree, {}, safePreset.minifyCss);
+        await minifyCssModule.onTree!(sourceTree, createContext(), {});
 
-        expect(sourceTree.render(sourceTree)).toBe('<style>h1{color:red;margin:10px}</style><div style="color:red;margin:10px"></div><div style="color:red;margin:10px"></div><div style="color:#00f"></div>');
+        expect(htmlnano.render(sourceTree)).toBe('<style>h1{color:red;margin:10px}</style><div style="color:red;margin:10px"></div><div style="color:red;margin:10px"></div><div style="color:#00f"></div>');
     });
 
     it('should not minify CSS inside HTML comments', () => {

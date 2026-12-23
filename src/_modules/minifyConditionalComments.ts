@@ -1,6 +1,6 @@
 import { process as processHtml } from '../index.js';
 import { getTagName, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types';
+import type { HtmlnanoModule, ProcessingContext, HtmlNode, HtmlTree } from '../types';
 
 // Spec: https://docs.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/ms537512(v=vs.85)
 const CONDITIONAL_COMMENT_OPEN_REGEXP = /^\[if\s+[^<>\s[\]][^<>[\]]*]>/;
@@ -13,11 +13,11 @@ const textElements = new Set([
     'noembed', 'noframes', 'noscript'
 ]);
 
-async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partial<HtmlnanoOptions>): Promise<HtmlTree> {
+async function minifyConditionalComments(tree: HtmlTree, context: ProcessingContext): Promise<HtmlTree> {
     let inPlaintext = false;
 
     async function visit(nodes: HtmlNode[]): Promise<void> {
-        // Neither forEach nor tree.walk awaits async callbacks.
+        // Neither forEach nor walk awaits async callbacks.
         for (let i = 0; i < nodes.length; i++) {
             // Plaintext consumes everything to EOF, even beyond its apparent
             // closing tag and ancestors in the parsed tree.
@@ -26,7 +26,7 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
 
             if (node.type === 'comment') {
                 if (isConditionalComment(node.value)) {
-                    node.value = await minifyContentInsideConditionalComments(node.value, htmlnanoOptions);
+                    node.value = await minifyContentInsideConditionalComments(node.value, context);
                 }
             } else if (node.type === 'element') {
                 const tag = getTagName(node);
@@ -93,7 +93,7 @@ function shouldPreserveContent(content: string) {
     return CONDITIONAL_COMMENT_START_REGEXP.test(content) || hasUnclosedQuotedAttribute(content);
 }
 
-async function minifyContentInsideConditionalComments(text: string, htmlnanoOptions: Partial<HtmlnanoOptions>) {
+async function minifyContentInsideConditionalComments(text: string, context: ProcessingContext) {
     // Revealed conditions span separate nodes. Their children already run
     // through the normal pipeline, so only process complete hidden bodies.
     const open = CONDITIONAL_COMMENT_OPEN_REGEXP.exec(text)?.[0];
@@ -103,7 +103,7 @@ async function minifyContentInsideConditionalComments(text: string, htmlnanoOpti
     const content = text.slice(open.length, -close.length);
     if (shouldPreserveContent(content)) return text;
 
-    const processed = await processHtml(content, htmlnanoOptions, {}, {});
+    const processed = await processHtml(content, { ...context.options, skipConfigLoading: true }, {}, { ...context.parserOptions, ...context.renderOptions });
     let minified = processed.html;
     if (hasHtmlOpeningWithoutClosing(content) && /<\/html>/i.test(minified)) {
         minified = minified.replace(/<\/html>/i, '');

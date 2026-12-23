@@ -1,4 +1,4 @@
-import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule, ProcessingContext, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { getTagName, isComment } from '../helpers';
 
@@ -68,9 +68,7 @@ interface ParentInfo {
 }
 
 /** Collapses redundant whitespaces */
-function collapseWhitespace(tree: HtmlTree, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): HtmlTree;
-function collapseWhitespace(tree: HtmlNode[], options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): HtmlNode[];
-function collapseWhitespace(tree: HtmlTree | HtmlNode[], options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo) {
+function collapseWhitespace(tree: HtmlTree, context: ProcessingContext, collapseType: CollapseType, parent?: ParentInfo) {
     collapseType = validOptions.includes(collapseType) ? collapseType : 'conservative';
     tree.forEach((node, index) => {
         if (node.type === 'text') {
@@ -104,7 +102,7 @@ function collapseWhitespace(tree: HtmlTree | HtmlNode[], options: HtmlnanoOption
                  */
                 const isInlineContent = collapseType === 'all' && hasInlineContent(node);
 
-                node.children = collapseWhitespace(node.children, options, collapseType, {
+                node.children = collapseWhitespace(node.children, context, collapseType, {
                     node,
                     prevNode: getAdjacentNode(tree, index, -1),
                     nextNode: getAdjacentNode(tree, index, 1),

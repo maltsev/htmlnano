@@ -1,3 +1,5 @@
+import { createContext } from '../src/context.ts';
+import { walkElements } from '../src/tree.ts';
 import { expect } from 'expect';
 import * as htmlnano from '../dist/index.mjs';
 
@@ -59,49 +61,49 @@ describe('htmlnano tree', () => {
     it('walks replacements in document order and visits text nodes', async () => {
         const { tree } = await htmlnano.process('<p>old</p>tail', {}, {});
         const seen: string[] = [];
-        expect(tree.walk((node) => {
+        htmlnano.walk(tree, (node) => {
             if (node.type !== 'element') {
                 seen.push(node.value);
                 return { ...node, value: node.value.toUpperCase() };
             }
             seen.push(node.tag);
             return { type: 'element', tag: 'b', attrs: {}, children: [{ type: 'text', value: 'new' }] };
-        })).toBe(tree);
+        });
         expect(seen).toEqual(['p', 'new', 'tail']);
-        expect(tree.render(tree)).toBe('<b>NEW</b>TAIL');
+        expect(htmlnano.render(tree)).toBe('<b>NEW</b>TAIL');
     });
 
     it('visits unwrapped children and skips deleted subtrees', async () => {
         const { tree } = await htmlnano.process('<div><span>a<b>drop</b>c</span>d</div>', {}, {});
         const seen: string[] = [];
-        tree.walk((node) => {
+        htmlnano.walk(tree, (node) => {
             if (node.type === 'text') seen.push(node.value);
             if (node.type === 'element' && node.tag === 'span') return node.children;
             if (node.type === 'element' && node.tag === 'b') return null;
             return node;
         });
         expect(seen).toEqual(['a', 'c', 'd']);
-        expect(tree.render(tree)).toBe('<div>acd</div>');
+        expect(htmlnano.render(tree)).toBe('<div>acd</div>');
     });
 
     it('processes parsed nodes without reparsing or attaching methods to the input array', async () => {
         const nodes = htmlnano.parser('<div><!-- drop -->text</div>');
-        const result = await htmlnano.process(nodes, { removeComments: true }, {}, {
-            parser() { throw new Error('unexpected parse'); }
-        });
+        const result = await htmlnano.process(nodes, { removeComments: true }, {});
         expect(result.html).toBe('<div>text</div>');
-        expect(nodes).not.toHaveProperty('walk');
+        expect(result.tree).toBe(nodes);
+        expect(htmlnano.render(nodes)).toBe(result.html);
+        expect(Object.getOwnPropertyNames(nodes)).toEqual(['0', 'length']);
     });
 
     it('walks text separately from comments and doctypes with similar markup', async () => {
         const { tree } = await htmlnano.process('<!DOCTYPE html><!--x-->', {}, {});
         tree.push({ type: 'text', value: '<!--x-->' }, { type: 'text', value: '<!DOCTYPE html>' });
-        tree.walk((node) => {
+        htmlnano.walk(tree, (node) => {
             if (node.type === 'text') return { ...node, value: 'text' };
             if (node.type === 'comment') return { ...node, value: 'y' };
             return node;
         });
-        expect(tree.render(tree)).toBe('<!DOCTYPE html><!--y-->texttext');
+        expect(htmlnano.render(tree)).toBe('<!DOCTYPE html><!--y-->texttext');
     });
 
     it('leaves markup in explicit text nodes alone during comment and doctype passes', async () => {
@@ -119,9 +121,10 @@ describe('htmlnano tree', () => {
         const value = '<svg><text>  &copy;  </text></svg>';
         const result = await htmlnano.process('<p>&copy;   <icon></icon>   end</p>', {
             custom(tree) {
-                return tree.walk(node => node.type === 'element' && node.tag === 'icon'
+                htmlnano.walk(tree, node => node.type === 'element' && node.tag === 'icon'
                     ? { type: 'raw', value }
                     : node);
+                return tree;
             },
             collapseWhitespace: 'all',
             minifyCharacterReferences: true
@@ -138,19 +141,69 @@ describe('htmlnano tree', () => {
         expect(result.html).toBe('<style>a{color:red}</style><style>a{color:blue}</style><style>a{color:green}</style>');
     });
 
-    it('keeps messages and mutable settings local to each call', async () => {
-        const settings = Object.freeze({ quoteAllAttributes: true });
-        const first = await htmlnano.process('<p id="a"></p>', {
-            custom(tree) {
-                tree.messages.push('changed');
-                tree.options.quoteAllAttributes = false;
-                return tree;
+    it('walks an existing child array in place and preserves the tail on stop', () => {
+        const [parent] = htmlnano.parser('<div><span>one<i></i></span><b></b><i></i></div>');
+        if (parent.type !== 'element') throw new Error('Expected div');
+        walkElements(parent.children, (node) => {
+            if (node.tag === 'span') return node.children;
+            if (node.tag === 'i') return null;
+            return 'stop';
+        });
+        expect(htmlnano.render(parent)).toBe('<div>one<b></b><i></i></div>');
+    });
+
+    it('isolates nested settings while preserving callbacks and shared references within a run', () => {
+        const pattern = /^icon/g;
+        const base = new URL('https://example.com');
+        const custom: htmlnano.CustomModule = tree => tree;
+        const settings = { singleTags: [pattern, pattern] };
+        const options = { minifyUrls: base, custom: [custom] };
+        const first = createContext(options, settings);
+        const second = createContext(options, settings);
+        expect(first.options.custom).toEqual([custom]);
+        expect(first.options.custom).not.toBe(options.custom);
+        expect(first.options.minifyUrls).not.toBe(base);
+        const [one, two] = first.renderOptions.singleTags ?? [];
+        expect(one).toBe(two);
+        expect(one).not.toBe(pattern);
+        expect(one).not.toBe(second.renderOptions.singleTags?.[0]);
+        expect(first.state).not.toBe(second.state);
+    });
+
+    it('processes a template child array in place without attaching run state', async () => {
+        const nodes = htmlnano.parser('<template><!--drop--><template><p>x</p></template></template>');
+        const outer = nodes[0];
+        if (outer.type !== 'element') throw new Error('Expected template');
+        const content = outer.children;
+        const result = await htmlnano.process(nodes, { minifyHtmlTemplate: htmlnano.defaultTemplateRules, removeComments: true }, {});
+        expect(result.html).toBe('<template><template><p>x</p></template></template>');
+        expect(outer.children).toBe(content);
+        htmlnano.walkElements(nodes, (node) => {
+            expect(Reflect.ownKeys(node.children)).toEqual(Reflect.ownKeys([...node.children]));
+        });
+    });
+
+    it('isolates concurrent runs with frozen configuration and replacement trees', async () => {
+        const settings = Object.freeze({ quoteAllAttributes: true, lowerCaseTags: true });
+        const moduleOptions = Object.freeze({ force: false });
+        const options = Object.freeze({
+            removeAttributeQuotes: moduleOptions,
+            async custom(tree, resolved, context) {
+                expect(context.options).toBe(resolved);
+                expect(context.parserOptions.lowerCaseTags).toBe(true);
+                if (tree[0].type === 'element' && tree[0].tag === 'p' && typeof resolved.removeAttributeQuotes === 'object') {
+                    resolved.removeAttributeQuotes.force = true;
+                    context.renderOptions.quoteStyle = 1;
+                }
+                await Promise.resolve();
+                return [...tree];
             }
-        }, {}, settings);
-        const second = await htmlnano.process(first.html, {}, {}, settings);
-        expect(first.messages).toEqual(['changed']);
-        expect(second.messages).toEqual([]);
-        expect(first.html).toBe('<p id=a></p>');
-        expect(second.html).toBe('<p id="a"></p>');
+        } satisfies htmlnano.HtmlnanoOptions);
+        const [first, second] = await Promise.all(['P', 'B'].map(tag =>
+            htmlnano.process(`<${tag} id="a" title="a b"></${tag}>`, options, {}, settings)));
+        expect(first).not.toHaveProperty('messages');
+        expect(first.html).toBe('<p id=a title=\'a b\'></p>');
+        expect(second.html).toBe('<b id="a" title="a b"></b>');
+        expect(moduleOptions.force).toBe(false);
     });
 });

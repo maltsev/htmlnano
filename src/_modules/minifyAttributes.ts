@@ -226,7 +226,7 @@ function minifyAttributeWhitespace(
 }
 
 export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions> = {
-    onAttrs(options, moduleOptions) {
+    onAttrs({ options }, moduleOptions) {
         const normalizedOptions = normalizeOptions(moduleOptions);
         const collapseOptions = options.collapseAttributeWhitespace;
         const collapseStyle = typeof collapseOptions === 'object' && collapseOptions.style;

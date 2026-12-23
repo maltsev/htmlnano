@@ -1,3 +1,4 @@
+import type { RenderOptions } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
@@ -9,7 +10,7 @@ import type { MinifyOptions } from 'terser';
 
 /** Minify JS with Terser */
 export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
-    async onTree(tree, options, terserOptions) {
+    async onTree(tree, { options, parserOptions, renderOptions }, terserOptions) {
         const terser = await optionalImport<typeof import('terser')>('terser', 'minifyJs', options.skipInternalWarnings);
 
         if (!terser) return tree;
@@ -25,7 +26,7 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
                 && !['foreignobject', 'desc', 'title', 'math'].includes(tag));
             if (inSvg) svgParents.add(node);
 
-            const nodeAttrs = normalizeScriptAttrs(node.attrs, tree.options?.decodeEntities === true);
+            const nodeAttrs = normalizeScriptAttrs(node.attrs, parserOptions.decodeEntities === true);
 
             /**
          * Skip SRI
@@ -55,12 +56,12 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
             }
 
             if (Object.keys(node.attrs).length) {
-                promises.push(...processNodeWithOnAttrs(node, terserOptions, terser, tree.options?.decodeEntities === true));
+                promises.push(...processNodeWithOnAttrs(node, terserOptions, terser, parserOptions.decodeEntities === true));
             }
         });
 
         return Promise.all(promises).then(() => {
-            applySmartQuoteOptions(tree);
+            applySmartQuoteOptions(tree, renderOptions);
             return tree;
         });
     }
@@ -154,15 +155,14 @@ function resolveOnAttrTerserOptions(terserOptions: MinifyOptions) {
     return resolved;
 }
 
-function applySmartQuoteOptions(tree: HtmlTree) {
+function applySmartQuoteOptions(tree: HtmlTree, renderOptions: RenderOptions) {
     const quoteState = analyzeTreeQuotes(tree);
     if (!quoteState.needsSmartQuotes || quoteState.hasMixedQuotes) {
         return;
     }
 
-    tree.options ??= {};
-    tree.options.quoteStyle ??= 0;
-    tree.options.replaceQuote ??= false;
+    renderOptions.quoteStyle ??= 0;
+    renderOptions.replaceQuote ??= false;
 }
 
 function analyzeTreeQuotes(tree: HtmlTree) {

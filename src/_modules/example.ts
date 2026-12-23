@@ -1,3 +1,4 @@
+import { walk } from '../tree.js';
 /**
  * It is an example htmlnano module.
  */
@@ -13,11 +14,11 @@ export const exampleModule: HtmlnanoModule<ModuleOptions> = {
     /**
      * Modify attributes of node. Optional.
      *
-     * @param {Partial<import('../types').HtmlnanoOptions>} options - Options that were passed to htmlnano
+     * @param {import('../types').ProcessingContext} context - Settings and state for this run
      * @param {ModuleOptions} moduleOptions — Module options. For most modules this is just "true" (indication that the module was enabled)
      * @return {Function} - Return a function that takes attribute object and the node (for the context), and returns the modified attribute object
      */
-    onAttrs(options, moduleOptions) {
+    onAttrs(context, moduleOptions) {
         // you can run some init operation here
         return (attrs, node) => {
             // You can modify "attrs" based on "node"
@@ -30,11 +31,11 @@ export const exampleModule: HtmlnanoModule<ModuleOptions> = {
     /**
      * Modify content of node. Optional.
      *
-     * @param {Partial<import('../types').HtmlnanoOptions>} options - Options that were passed to htmlnano
+     * @param {import('../types').ProcessingContext} context - Settings and state for this run
      * @param {ModuleOptions} moduleOptions — Module options. For most modules this is just "true" (indication that the module was enabled)
      * @return {Function} - Return a function that takes contents (an array of HtmlNode objects) and the node (for the context), and returns the modified content array.
      */
-    onContent(options, moduleOptions) {
+    onContent(context, moduleOptions) {
         // you can run some init operation here
         return (content, node) => {
             // Same goes the "content"
@@ -45,11 +46,11 @@ export const exampleModule: HtmlnanoModule<ModuleOptions> = {
 
     /**
      * It is possible to modify entire node as well. Optional.
-     * @param {Partial<import('../types').HtmlnanoOptions>} options - Options that were passed to htmlnano
+     * @param {import('../types').ProcessingContext} context - Settings and state for this run
      * @param {ModuleOptions} moduleOptions — Module options. For most modules this is just "true" (indication that the module was enabled)
      * @return {Function} - Return a function that takes the node, and returns the new, modified node.
      */
-    onNode(options, moduleOptions) {
+    onNode(context, moduleOptions) {
         // you can run some init operation here
 
         return (node) => {
@@ -62,13 +63,13 @@ export const exampleModule: HtmlnanoModule<ModuleOptions> = {
      * Modify the entire tree. Optional.
      *
      * @param {import('../types').HtmlTree} tree - Parsed HTML tree
-     * @param {Partial<import('../types').HtmlnanoOptions>} options - Options that were passed to htmlnano
+     * @param {import('../types').ProcessingContext} context - Settings and state for this run
      * @param {ModuleOptions} moduleOptions — Module options. For most modules this is just "true" (indication that the module was enabled)
      * @return {object | Promise} - Return the modified tree.
      */
-    onTree(tree, options, moduleOptions) {
+    onTree(tree, context, moduleOptions) {
         // You can traverse the tree...
-        tree.walk((node) => {
+        walk(tree, (node) => {
             // ...and make some minifications
             return node;
         });

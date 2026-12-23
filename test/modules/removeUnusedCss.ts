@@ -453,3 +453,13 @@ describe('removeUnusedCss tree', () => {
         expect(html).toBe('<ul><li>one<li>two</ul>');
     });
 });
+
+describe('removeUnusedCss on parsed arrays', () => {
+    for (const tool of ['purgeCSS', 'uncss'] as const) {
+        it(`keeps selectors from the supplied markup across style blocks with ${tool}`, async () => {
+            const tree = htmlnano.parser('<style>.keep{color:red}.drop{color:blue}</style><p class="keep" id="used"></p><style>#used{color:red}#unused{color:blue}</style>');
+            const result = await htmlnano.process(tree, { removeUnusedCss: { tool }, skipInternalWarnings: true }, {});
+            expect(result.html).toBe('<style>.keep{color:red}</style><p class="keep" id="used"></p><style>#used{color:red}</style>');
+        });
+    }
+});

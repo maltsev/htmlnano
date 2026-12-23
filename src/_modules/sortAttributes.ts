@@ -1,3 +1,4 @@
+import { walk } from '../tree.js';
 import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types.js';
 import { resolveSortType } from './helpers/sortAttributesShared.js';
 
@@ -65,7 +66,7 @@ export const sortAttributesModule: HtmlnanoModule<boolean | SortAttributesOption
 };
 
 function sortAttributesInAlphabeticalOrder(tree: HtmlTree) {
-    tree.walk((node) => {
+    walk(tree, (node) => {
         if (node.type !== 'element') {
             return node;
         }
@@ -87,7 +88,7 @@ function sortAttributesByFrequency(tree: HtmlTree) {
     const tokenchain = new AttributeTokenChain();
 
     // Traverse through tree to get frequency
-    tree.walk((node) => {
+    walk(tree, (node) => {
         if (node.type !== 'element') {
             return node;
         }
@@ -98,7 +99,7 @@ function sortAttributesByFrequency(tree: HtmlTree) {
     });
 
     // Traverse through tree again, this time sort the attributes
-    tree.walk((node) => {
+    walk(tree, (node) => {
         if (node.type !== 'element') {
             return node;
         }

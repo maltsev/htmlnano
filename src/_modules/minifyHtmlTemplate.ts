@@ -1,3 +1,4 @@
+import { render } from '../render.js';
 import { process as processHtml } from '../index.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
@@ -24,7 +25,7 @@ export const defaultRules: HtmlnanoTemplateRule[] = [
 ];
 
 export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
-    async onTree(tree, options, moduleOptions) {
+    async onTree(tree, { options, parserOptions, renderOptions }, moduleOptions) {
         const rules = resolveTemplateRules(moduleOptions);
         if (!rules.length) {
             return tree;
@@ -82,8 +83,8 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                 }
 
                 const templateOptions = nodeInShadowRoot ? shadowRootOptions : innerOptions;
-                const input = isTextElement ? tree.render(content, tree.options) : content;
-                const promise = processHtml(input, templateOptions, {}, tree.options)
+                const input = isTextElement ? render(content, renderOptions) : content;
+                const promise = processHtml(input, templateOptions, {}, { ...parserOptions, ...renderOptions })
                     .then((result) => {
                         if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
                             return;
@@ -92,7 +93,7 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                         // not interpret serialized attribute values as text.
                         node.children = isTextElement
                             ? [{ type: 'raw', value: result.html }]
-                            : [...result.tree];
+                            : result.tree;
                     });
 
                 promises.push(promise);

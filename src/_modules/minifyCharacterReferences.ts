@@ -171,16 +171,6 @@ const referencePattern = /&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);/g
  */
 const ampersandLookaheadLimit = 64;
 
-/**
- * Hooks have no access to the tree or its render options. Both receive the
- * same options object, so the tree pass uses it as a per-run key to share
- * quoting options and protection for content parsed differently by browsers.
- */
-const runContexts = new WeakMap<object, {
-    quoting: RenderQuotingOptions;
-    protectedNodes: WeakMap<object, 'content' | 'all'>;
-}>();
-
 /** The parsed tree may contain elements where browsers see only raw text. */
 export function collectProtectedNodes(content: HtmlNode[]): WeakMap<object, 'content' | 'all'> {
     const protectedNodes = new WeakMap<object, 'content' | 'all'>();
@@ -413,15 +403,12 @@ export function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterR
 }
 
 export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
-    onTree: function minifyCharacterReferences(tree, options) {
-        runContexts.set(options, {
-            quoting: tree.options ?? {},
-            protectedNodes: collectProtectedNodes(tree)
-        });
+    onTree: function minifyCharacterReferences(tree, { state }) {
+        state.protectedNodes = collectProtectedNodes(tree);
         return tree;
     },
 
-    onContent(options, moduleOptions) {
+    onContent({ state }, moduleOptions) {
         const context: DecodeContext = {
             decodeAll: moduleOptions?.decodeAll === true,
             inAttribute: false,
@@ -429,7 +416,7 @@ export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterRefe
         };
 
         return (content, node) => {
-            if (runContexts.get(options)?.protectedNodes.has(node)
+            if (state.protectedNodes?.has(node)
                 || rawTextElements.has(getTagName(node))) {
                 return content;
             }
@@ -441,15 +428,13 @@ export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterRefe
         };
     },
 
-    onAttrs(options, moduleOptions) {
+    onAttrs({ state, renderOptions }, moduleOptions) {
         const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions);
 
         return (attrs, node) => {
-            const runContext = runContexts.get(options);
-            if (runContext?.protectedNodes.get(node) === 'all') return attrs;
-            const quoting = runContext?.quoting ?? {};
+            if (state.protectedNodes?.get(node) === 'all') return attrs;
             for (const [name, value] of Object.entries(attrs)) {
-                if (typeof value === 'string') attrs[name] = minifyAttributeReferences(value, quoting);
+                if (typeof value === 'string') attrs[name] = minifyAttributeReferences(value, renderOptions);
             }
             return attrs;
         };

@@ -1,3 +1,4 @@
+import * as htmlnano from '../../dist/index.mjs';
 import type { HtmlNode } from '../../src/types.js';
 import { init } from '../htmlnano.ts';
 import maxPreset from '../../dist/presets/max.mjs';
@@ -372,7 +373,7 @@ describe('mergeStyles', () => {
             '<style>a {} b {}</style>',
             {
                 custom: [(tree) => {
-                    tree.walk((node) => {
+                    htmlnano.walk(tree, (node) => {
                         if (node.type === 'element' && node.tag === 'style') {
                             node.children = node.children.flatMap<HtmlNode>(child => child.type === 'text'
                                 ? [...child.value].map(value => ({ type: 'text' as const, value }))

@@ -33,8 +33,19 @@ const result = await htmlnano.process(html, options, htmlnano.presets.safe, proc
 ```
 
 The fourth argument accepts parser and renderer options. You can also pass a parsed array to `htmlnano.process`
-to skip parsing. The result exposes the mutable `tree`, its `messages`, and an
-`html` getter that renders the current tree on demand.
+to skip parsing. The result exposes the mutable `tree` and an `html` getter
+that renders the current tree on demand with the run’s final render settings.
+
+A tree is a plain array of nodes. Both `process(nodes, ...)` and the function
+returned by `createMinifier` can modify the supplied array, its nodes, and their
+children in place. Custom modules can also return a replacement array, so use
+the returned tree. To preserve the original, pass `structuredClone(nodes)`.
+Use separate trees for concurrent runs.
+
+The reusable minifier accepts `minify(nodes, processOptions)` and returns a
+promise for the tree. Call `htmlnano.render(tree, renderOptions)` to serialize
+it without changing the nodes. Use `process` when you want the renderer to
+pick up settings adjusted by modules automatically.
 
 ### Parser options
 

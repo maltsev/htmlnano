@@ -1,4 +1,4 @@
-import type { HtmlnanoModule, HtmlnanoOptions, HtmlTree } from '../types';
+import type { HtmlnanoModule, HtmlnanoOptions, HtmlTree, ProcessingContext } from '../types';
 
 // In HTML, the first `>` ends a doctype even inside a quoted identifier.
 // Match the whole node so trailing content is never discarded.
@@ -16,7 +16,7 @@ const shortDoctype = '<!doctype html>';
  */
 function normalizeDoctype(
     tree: HtmlTree,
-    _options: Partial<HtmlnanoOptions>,
+    _context: ProcessingContext,
     moduleOptions: NonNullable<HtmlnanoOptions['normalizeDoctype']>
 ): HtmlTree {
     const doctypePattern = moduleOptions === 'html5' ? rHtml5Doctype : rDoctype;

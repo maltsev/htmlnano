@@ -60,13 +60,14 @@ describe('render', () => {
         expect(render(nodes, { closingSingleTag: 'tag' })).toBe('</head><li>item<path /><br></br>');
     });
 
-    it('uses the same renderer for modules and lazy output with per-call options', async () => {
+    it('renders plain trees lazily with per-call options', async () => {
         const source = '<p id="a">text</p>';
         const [quoted, bare] = await Promise.all([
             htmlnano.process(source, {}, {}),
             htmlnano.process(source, { removeAttributeQuotes: true }, {})
         ]);
-        expect(quoted.tree).toHaveProperty('render', render);
+        expect(quoted.tree).not.toHaveProperty('render');
+        expect(render(bare.tree, { quoteAllAttributes: false })).toBe(bare.html);
         expect(quoted.html).toBe(source);
         expect(bare.html).toBe('<p id=a>text</p>');
         quoted.tree[0] = element('p', {}, [{ type: 'text', value: 'changed' }]);

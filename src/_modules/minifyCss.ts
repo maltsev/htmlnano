@@ -1,8 +1,9 @@
+import { walk } from '../tree';
 import { extractCssFromStyleNode, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { Root } from 'postcss';
 import type { HtmlnanoModule } from '../types';
 import type { Options as CssnanoOptions } from 'cssnano';
-import { recoverCss, recoveredStyles } from './helpers/recoverCss';
+import { recoverCss } from './helpers/recoverCss';
 
 type Cssnano = typeof import('cssnano').default;
 
@@ -22,14 +23,14 @@ type MinifyCssOptions = CssnanoOptions & { recoverSyntaxErrors?: boolean };
 
 /** Minify CSS with cssnano */
 export const minifyCssModule: HtmlnanoModule<MinifyCssOptions> = {
-    async onTree(tree, options, userOptions) {
+    async onTree(tree, { options, state }, userOptions) {
         const { recoverSyntaxErrors, ...cssnanoOptions } = (userOptions ?? {}) as MinifyCssOptions;
         const recoveredNodes = recoverSyntaxErrors === true && options.removeUnusedCss ? new WeakSet() : undefined;
-        if (recoveredNodes) recoveredStyles.set(options, recoveredNodes);
+        if (recoveredNodes) state.recoveredStyles = recoveredNodes;
         const styleJobs = new Map<string, CssJob>();
         const inlineJobs = new Map<string, CssJob>();
 
-        tree.walk((node) => {
+        walk(tree, (node) => {
             if (node.type !== 'element') return node;
             // Skip SRI, reasons are documented in "minifyJs" module
             if ('integrity' in node.attrs) {

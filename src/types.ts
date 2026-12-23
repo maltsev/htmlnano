@@ -1,4 +1,4 @@
-import type { RenderOptions, render } from './render.js';
+import type { RenderOptions } from './render.js';
 import type { ParserOptions } from './parser.js';
 
 export interface SourcePosition {
@@ -62,12 +62,16 @@ export type WalkCallback<T extends HtmlNode = HtmlNode> = (
     parent: HtmlElementNode | null
 ) => void | HtmlNode | HtmlNode[] | null | 'skip' | 'stop';
 
-export interface HtmlTree extends Array<HtmlNode> {
-    options: ProcessOptions;
-    messages: unknown[];
-    render: typeof render;
-    /** Return null to delete a subtree or an element's children to unwrap and visit them. */
-    walk(callback: WalkCallback): HtmlTree;
+export type HtmlTree = HtmlNode[];
+
+export interface ProcessingContext {
+    readonly options: HtmlnanoOptions;
+    readonly parserOptions: ParserOptions;
+    readonly renderOptions: RenderOptions;
+    readonly state: {
+        recoveredStyles?: WeakSet<HtmlElementNode>;
+        protectedNodes?: WeakMap<object, 'content' | 'all'>;
+    };
 }
 
 type MaybeArray<T> = T | Array<T>;
@@ -213,7 +217,7 @@ export type HtmlnanoOptionsConfigFile = Omit<HtmlnanoOptions, 'skipConfigLoading
     preset?: HtmlnanoPredefinedPreset;
 };
 
-export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions) => HtmlTree | Promise<HtmlTree>;
+export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions, context: ProcessingContext) => HtmlTree | Promise<HtmlTree>;
 export type HtmlnanoModuleAttrsHandler = (attrs: HtmlAttributes, node: HtmlElementNode) => HtmlAttributes;
 export type HtmlnanoModuleContentHandler = (content: Array<HtmlNode>, node: HtmlElementNode) => MaybeArray<HtmlNode>;
 export type HtmlnanoModuleNodeHandler = (node: HtmlNode) => HtmlNode;
@@ -228,12 +232,12 @@ type OptionalOptions<T> = T extends boolean | string | Function | number | null 
             : T;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- module options default to any
 export type HtmlnanoModule<Options = any> = {
-    onAttrs?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleAttrsHandler;
-    onContent?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleContentHandler;
-    onNode?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleNodeHandler;
+    onAttrs?: (context: ProcessingContext, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleAttrsHandler;
+    onContent?: (context: ProcessingContext, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleContentHandler;
+    onNode?: (context: ProcessingContext, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleNodeHandler;
     onTree?: (
         tree: HtmlTree,
-        options: Partial<HtmlnanoOptions>,
+        context: ProcessingContext,
         moduleOptions: OptionalOptions<Options>
     ) => HtmlTree | Promise<HtmlTree>;
 };

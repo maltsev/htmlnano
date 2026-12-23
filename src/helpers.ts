@@ -1,3 +1,4 @@
+import { walk } from './tree';
 import type { HtmlComment, HtmlElementNode, HtmlNode, HtmlTree } from './types.js';
 
 const ampBoilerplateAttributes = [
@@ -25,7 +26,7 @@ export function transformStringAttributes(
     tree: HtmlTree,
     transform: (value: string, name: string, node: HtmlElementNode) => string | undefined
 ): void {
-    tree.walk((node) => {
+    walk(tree, (node) => {
         if (node.type !== 'element') return node;
 
         for (const [name, value] of Object.entries(node.attrs)) {

@@ -1,3 +1,5 @@
+import { render } from '../render.js';
+import { walk } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
 import type RelateUrl from 'relateurl';
 import { decodeHTMLAttribute } from 'entities';
@@ -90,7 +92,7 @@ const JAVASCRIPT_URL_PROTOCOL = 'javascript:';
 
 /** Convert absolute url into relative url */
 export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
-    async onTree(tree, options, moduleOptions) {
+    async onTree(tree, { options, parserOptions, renderOptions }, moduleOptions) {
         const promises: Promise<unknown>[] = [];
 
         const urlBase = processModuleOptions(moduleOptions);
@@ -105,9 +107,9 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
         // Keep the instance local to this run and retain explicit index resources.
         const relateUrlInstance = RelateUrl ? new RelateUrl(urlBase, { removeDirectoryIndexes: false }) : null;
         const base = URL.parse(urlBase);
-        const decoded = tree.options?.decodeEntities === true;
-        const unquote = !tree.options?.xmlMode && options.removeAttributeQuotes;
-        const quoting = { ...tree.options };
+        const decoded = parserOptions.decodeEntities === true;
+        const unquote = !parserOptions.xmlMode && options.removeAttributeQuotes;
+        const quoting = { ...renderOptions };
         const minifyAttributeReferences = options.minifyCharacterReferences
             ? createAttributeReferenceMinifier(options.minifyCharacterReferences)
             : undefined;
@@ -121,7 +123,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
         }
 
         let hasBaseHref = false;
-        tree.walk((node) => {
+        walk(tree, (node) => {
             if (node.type !== 'element') return node;
             if (getTagName(node) === 'base'
                 && Object.keys(node.attrs).some(name => name.toLowerCase() === 'href')) {
@@ -131,7 +133,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
         });
 
         const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
-        tree.walk((node) => {
+        walk(tree, (node) => {
             if (node.type !== 'element') return node;
 
             const tag = getTagName(node);
@@ -152,7 +154,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                 }
                 const escaped = unquote ? escapeAttributeQuotes(value, quoting) : value;
                 const probe = { ...element, tag: 'div', attrs: { value: escaped }, children: [] };
-                return Buffer.byteLength(tree.render(probe, quoting));
+                return Buffer.byteLength(render(probe, quoting));
             }
 
             function urlSize(value: string) {

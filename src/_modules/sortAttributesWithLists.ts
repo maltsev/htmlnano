@@ -1,3 +1,5 @@
+import type { RenderOptions } from '../render.js';
+import { walk } from '../tree.js';
 import { getTagName } from '../helpers';
 // class, rel, ping
 import { decodeHTMLAttribute } from 'entities';
@@ -68,15 +70,15 @@ class ListAttributeTokenChain {
 
 /** Sort values inside list-like attributes (e.g. class, rel) */
 export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttributesOption> = {
-    onTree(tree, options, moduleOptions) {
+    onTree(tree, { renderOptions }, moduleOptions) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
-            return sortAttributesWithListsInAlphabeticalOrder(tree);
+            return sortAttributesWithListsInAlphabeticalOrder(tree, renderOptions);
         }
 
         if (sortType === 'frequency') {
-            return sortAttributesWithListsByFrequency(tree);
+            return sortAttributesWithListsByFrequency(tree, renderOptions);
         }
 
         // Invalid configuration
@@ -88,11 +90,11 @@ function splitListAttributeValues(attrValue: string) {
     return attrValue.split(/[\t\n\f\r ]+/).filter(Boolean);
 }
 
-function stringifyListAttributeValues(values: string[], tree: HtmlTree) {
+function stringifyListAttributeValues(values: string[], renderOptions: RenderOptions) {
     const value = values.join(' ');
     // Sorting can create a JSON-like value, which the renderer single-quotes
     // without escaping apostrophes. Keep them inside the attribute value.
-    return value.includes('\'') && !canRenderApostrophe(value, tree.options ?? {})
+    return value.includes('\'') && !canRenderApostrophe(value, renderOptions)
         ? value.replace(/'/g, '&#39;')
         : value;
 }
@@ -101,7 +103,7 @@ function walkListAttributes(
     tree: HtmlTree,
     walkFn: (nodeAttrs: HtmlAttributes, attrName: string, attrValues: string) => void
 ) {
-    tree.walk((node) => {
+    walk(tree, (node) => {
         if (node.type !== 'element') {
             return node;
         }
@@ -130,7 +132,7 @@ function walkListAttributes(
     });
 }
 
-function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree) {
+function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree, renderOptions: RenderOptions) {
     walkListAttributes(tree, (nodeAttrs, attrName, attrValues) => {
         const values = splitListAttributeValues(attrValues);
         if (values.length < 2) {
@@ -140,13 +142,13 @@ function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree) {
         nodeAttrs[attrName] = stringifyListAttributeValues(values.sort((a, b) => {
             // @ts-expect-error -- deliberately use minus operator to sort things
             return typeof a.localeCompare === 'function' ? a.localeCompare(b) : a - b;
-        }), tree);
+        }), renderOptions);
     });
 
     return tree;
 }
 
-function sortAttributesWithListsByFrequency(tree: HtmlTree) {
+function sortAttributesWithListsByFrequency(tree: HtmlTree, renderOptions: RenderOptions) {
     const tokenChainObj: Record<string, ListAttributeTokenChain> = {};
 
     // Traverse through tree to get frequency
@@ -165,7 +167,7 @@ function sortAttributesWithListsByFrequency(tree: HtmlTree) {
 
         nodeAttrs[attrName] = stringifyListAttributeValues(
             tokenChainObj[attrNameLower].sortFromNodeAttrsArray(splitListAttributeValues(attrValues)),
-            tree
+            renderOptions
         );
     });
 

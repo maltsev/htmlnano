@@ -234,13 +234,13 @@ describe('removeOptionalTags', () => {
         expect(html).toBe('<ul><li>one</ul>');
         expect(parse(html)).toEqual(parse(input));
         const tags: string[] = [];
-        tree.walk((node) => {
+        htmlnano.walk(tree, (node) => {
             if (node.type === 'element') tags.push(node.tag);
             return node;
         });
         expect(tags).toEqual(['html', 'head', 'body', 'ul', 'li']);
         expect(tree[0]).toMatchObject({ serialization: { omitStartTag: true, omitEndTag: true } });
-        expect(tree.render(tree)).toBe(html);
+        expect(htmlnano.render(tree)).toBe(html);
     });
 
     context('omit optional <html>', () => {
@@ -454,7 +454,10 @@ describe('removeOptionalTags', () => {
             const input = '<body><span><!-- inside --></span></body><span><!-- outside --></span>';
             return init(input, '<body><!-- inside --></body><!-- outside -->', {
                 ...options,
-                custom: tree => tree.walk(node => node.type === 'element' && node.tag === 'span' ? node.children : node)
+                custom(tree) {
+                    htmlnano.walk(tree, node => node.type === 'element' && node.tag === 'span' ? node.children : node);
+                    return tree;
+                }
             });
         });
 
@@ -1044,7 +1047,7 @@ describe('removeOptionalTags', () => {
         const settings = Object.freeze({});
         const first = await htmlnano.process('<ul><li>one</li><li>two</li></ul>', options, {}, settings);
         expect(first.html).toBe('<ul><li>one<li>two</ul>');
-        expect(first.tree.options).not.toHaveProperty('closingSingleTag');
+        expect(first.tree).not.toHaveProperty('options');
         expect(settings).not.toHaveProperty('closingSingleTag');
 
         const input = '<div><p>hi</p><img src="x.png"><br></div>';

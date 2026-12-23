@@ -1,3 +1,4 @@
+import { render } from '../render.js';
 import { decodeHTMLAttribute } from 'entities';
 import { Buffer } from 'node:buffer';
 import { getTagName, normalizeMimeType, transformStringAttributes } from '../helpers.js';
@@ -20,10 +21,10 @@ function minifyJson(content: string): string | null {
 }
 
 export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
-    onTree(tree, _options, moduleOptions) {
+    onTree(tree, { parserOptions, renderOptions }, moduleOptions) {
         const attributes = typeof moduleOptions === 'object' ? moduleOptions.attributes : undefined;
         const autoDetect = typeof moduleOptions === 'object' && moduleOptions.autoDetect === true;
-        if ((!attributes?.length && !autoDetect) || tree.options?.xmlMode) return tree;
+        if ((!attributes?.length && !autoDetect) || parserOptions.xmlMode) return tree;
 
         const attributeNames = new Set((attributes ?? []).map(name => name.toLowerCase()));
 
@@ -33,7 +34,7 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
             const detected = autoDetect && lowerName.startsWith('data-');
             if (!explicitlySelected && !detected) return undefined;
 
-            const decoded = tree.options?.decodeEntities === true ? value : decodeHTMLAttribute(value);
+            const decoded = parserOptions.decodeEntities === true ? value : decodeHTMLAttribute(value);
             // Reject ordinary attribute data before attempting JSON parsing.
             if (!explicitlySelected && !/^[\t\n\r ]*(?:\{[\s\S]*\}|\[[\s\S]*\])[\t\n\r ]*$/.test(decoded)) return undefined;
             const minified = minifyJson(decoded);
@@ -43,8 +44,8 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
             // the HTML quote style. They also survive repeated processing
             // of template trees and the parser's eager &quot; decoding.
             let encoded = minified.replace(/&/g, '\\u0026').replace(/'/g, '\\u0027');
-            if (tree.options?.replaceQuote === false
-                && tree.options.quoteStyle !== 0 && tree.options.quoteStyle !== 1) {
+            if (renderOptions.replaceQuote === false
+                && renderOptions.quoteStyle !== 0 && renderOptions.quoteStyle !== 1) {
                 encoded = encoded.replace(/"/g, '&quot;');
             }
             if (!explicitlySelected) {
@@ -52,9 +53,9 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
                 // automatically rewriting a value. Explicit rules retain
                 // their existing behavior even when serialization grows.
                 const probe = { ...node, tag: 'div', attrs: { [name]: value }, children: [] };
-                const before = tree.render(probe, tree.options);
+                const before = render(probe, renderOptions);
                 probe.attrs[name] = encoded;
-                const after = tree.render(probe, tree.options);
+                const after = render(probe, renderOptions);
                 if (Buffer.byteLength(after) >= Buffer.byteLength(before)) return undefined;
             }
             return encoded;

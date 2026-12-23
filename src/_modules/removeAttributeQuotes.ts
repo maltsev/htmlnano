@@ -11,21 +11,18 @@ type RemoveAttributeQuotesOptions = {
 
 /** Remove optional HTML quotes and escape delimiters in required quoted values. */
 export const removeAttributeQuotesModule: HtmlnanoModule<RemoveAttributeQuotesOptions> = {
-    onTree: function removeAttributeQuotes(tree, _options, moduleOptions) {
+    onTree: function removeAttributeQuotes(tree, { parserOptions, renderOptions }, moduleOptions) {
         // XML requires quoted values, including empty ones. `force` only
         // overrides HTML rendering preferences, not the document syntax.
-        if (tree.options?.xmlMode) return tree;
-
-        tree.options ??= {};
+        if (parserOptions.xmlMode) return tree;
 
         if (moduleOptions && typeof moduleOptions === 'object' && moduleOptions.force) {
-            tree.options.quoteAllAttributes = false;
+            renderOptions.quoteAllAttributes = false;
         } else {
-            tree.options.quoteAllAttributes ??= false;
+            renderOptions.quoteAllAttributes ??= false;
         }
 
-        const quoting = tree.options;
-        transformStringAttributes(tree, value => escapeAttributeQuotes(value, quoting));
+        transformStringAttributes(tree, value => escapeAttributeQuotes(value, renderOptions));
 
         return tree;
     }

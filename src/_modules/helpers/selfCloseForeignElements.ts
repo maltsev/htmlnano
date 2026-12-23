@@ -1,4 +1,5 @@
-import type { HtmlElementNode, HtmlNode, HtmlTree } from '../../types.js';
+import { render } from '../../render.js';
+import type { HtmlElementNode, HtmlNode, HtmlTree, ProcessingContext } from '../../types.js';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 import { getTagName } from '../../helpers.js';
 
@@ -44,9 +45,8 @@ function emptyForeignOffsets(markup: string, scriptingEnabled: boolean, { html, 
     return offsets;
 }
 
-export async function selfCloseForeignElements(tree: HtmlTree) {
-    const options = tree.options;
-    if (options.xmlMode || options.singleTags) return;
+export async function selfCloseForeignElements(tree: HtmlTree, { parserOptions, renderOptions }: ProcessingContext) {
+    if (parserOptions.xmlMode || renderOptions.singleTags) return;
 
     const candidates = new Map<HtmlElementNode, number | undefined>();
     collectCandidates(tree, false, candidates);
@@ -54,7 +54,7 @@ export async function selfCloseForeignElements(tree: HtmlTree) {
 
     // Validate the exact output. An ancestor alone cannot establish namespace
     // after an integration point, breakout or ignored tag.
-    const markup = tree.render(tree, options, (node, offset) => {
+    const markup = render(tree, renderOptions, (node, offset) => {
         if (!candidates.has(node)) return;
         // A shared node can appear in more than one namespace.
         if (candidates.get(node) !== undefined) candidates.delete(node);
