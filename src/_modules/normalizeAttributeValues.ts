@@ -1,5 +1,5 @@
 import { asciiLowercase, attributeName, getTagName } from '../names.js';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import type { HtmlnanoModule } from '../types';
 
 const caseInsensitiveAttributes: Record<string, null | string[]> = {
@@ -157,7 +157,7 @@ export const normalizeAttributeValuesModule: HtmlnanoModule = () => ({
             if (appliesInvalidValueDefault && invalidMeta) {
                 // Enumerated keywords match the decoded value exactly, with
                 // ASCII case folding. Whitespace must not make invalid values valid.
-                const value = asciiLowercase(typeof attrValue === 'string' ? decodeHTMLAttribute(attrValue) : '');
+                const value = asciiLowercase(typeof attrValue === 'string' ? decodeAttribute(attrValue) : '');
                 newAttrValue = invalidMeta.valid.includes(value) ? value : invalidMeta.default;
             } else if (typeof attrValue === 'string' && hasCaseInsensitive) {
                 newAttrValue = normalizeCase(attrName, attrValue, tag);

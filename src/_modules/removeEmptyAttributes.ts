@@ -1,5 +1,5 @@
 import { attributeName, attributeKey } from '../names.js';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import { getTagName, hasOwn, isEventHandlerName } from '../helpers';
 import type { HtmlnanoModule } from '../types';
 
@@ -100,7 +100,7 @@ export const removeEmptyAttributesModule: HtmlnanoModule = () => ({
                 normalizedAttrName === 'value'
                 && tagName === 'input'
                 && typeof type === 'string'
-                && inputTypesWithValueDefaults.has(decodeHTMLAttribute(type).toLowerCase())
+                && inputTypesWithValueDefaults.has(decodeAttribute(type).toLowerCase())
             ) return;
 
             const safeAttr = hasOwn(safeToRemoveAttrs, normalizedAttrName)

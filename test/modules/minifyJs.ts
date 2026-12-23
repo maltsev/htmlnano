@@ -408,10 +408,10 @@ describe('minifyJs', () => {
         );
     });
 
-    it('should skip smart quotes when an attribute mixes single and double quotes', () => {
+    it('should allow smart quotes when double quotes in another attribute are encoded', () => {
         return init(
             `<a title="it's &quot;x&quot;" onclick='f("a")'>y</a>`,
-            `<a title="it's &quot;x&quot;" onclick="f(&quot;a&quot;);">y</a>`,
+            `<a title="it's &quot;x&quot;" onclick='f("a");'>y</a>`,
             options
         );
     });

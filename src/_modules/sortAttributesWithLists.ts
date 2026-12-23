@@ -1,12 +1,10 @@
 import { attributeName } from '../names.js';
-import type { RenderOptions } from '../render.js';
 import { walkElements } from '../tree.js';
 import { getTagName } from '../helpers';
 // class, rel, ping
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types';
 import { isListAttribute } from './collapseAttributeWhitespace';
-import { canRenderApostrophe } from './helpers/attributeQuoting.js';
 import {
     resolveSortType
 
@@ -70,31 +68,22 @@ class ListAttributeTokenChain {
 }
 
 /** Sort values inside list-like attributes (e.g. class, rel) */
-export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttributesOption> = (moduleOptions, { renderOptions }) => ({
+export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttributesOption> = moduleOptions => ({
     run(tree) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
-            return sortAttributesWithListsInAlphabeticalOrder(tree, renderOptions);
+            return sortAttributesWithListsInAlphabeticalOrder(tree);
         }
 
         if (sortType === 'frequency') {
-            return sortAttributesWithListsByFrequency(tree, renderOptions);
+            return sortAttributesWithListsByFrequency(tree);
         }
     }
 });
 
 function splitListAttributeValues(attrValue: string) {
     return attrValue.split(/[\t\n\f\r ]+/).filter(Boolean);
-}
-
-function stringifyListAttributeValues(values: string[], renderOptions: RenderOptions) {
-    const value = values.join(' ');
-    // Sorting can create a JSON-like value, which the renderer single-quotes
-    // without escaping apostrophes. Keep them inside the attribute value.
-    return value.includes('\'') && !canRenderApostrophe(value, renderOptions)
-        ? value.replace(/'/g, '&#39;')
-        : value;
 }
 
 function walkListAttributes(
@@ -113,7 +102,7 @@ function walkListAttributes(
             if (attrNameLower === 'dropzone') {
                 // With conflicting operations, the historical dropzone algorithm
                 // uses the first one. References can hide operations or separators.
-                const operations = new Set(splitListAttributeValues(decodeHTMLAttribute(attrValues))
+                const operations = new Set(splitListAttributeValues(decodeAttribute(attrValues))
                     .filter(value => /^(copy|move|link)$/i.test(value))
                     .map(value => value.toLowerCase()));
                 if (operations.size > 1) return;
@@ -124,21 +113,21 @@ function walkListAttributes(
     });
 }
 
-function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree, renderOptions: RenderOptions) {
+function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree) {
     walkListAttributes(tree, (nodeAttrs, attrName, attrValues) => {
         const values = splitListAttributeValues(attrValues);
         if (values.length < 2) {
             return;
         }
 
-        nodeAttrs[attrName] = stringifyListAttributeValues(values.sort((a, b) => {
+        nodeAttrs[attrName] = values.sort((a, b) => {
             // @ts-expect-error -- deliberately use minus operator to sort things
             return typeof a.localeCompare === 'function' ? a.localeCompare(b) : a - b;
-        }), renderOptions);
+        }).join(' ');
     });
 }
 
-function sortAttributesWithListsByFrequency(tree: HtmlTree, renderOptions: RenderOptions) {
+function sortAttributesWithListsByFrequency(tree: HtmlTree) {
     const tokenChainObj = Object.create(null) as Record<string, ListAttributeTokenChain>;
 
     // Traverse through tree to get frequency
@@ -153,9 +142,6 @@ function sortAttributesWithListsByFrequency(tree: HtmlTree, renderOptions: Rende
             return;
         }
 
-        nodeAttrs[attrName] = stringifyListAttributeValues(
-            tokenChainObj[attrNameLower].sortFromNodeAttrsArray(splitListAttributeValues(attrValues)),
-            renderOptions
-        );
+        nodeAttrs[attrName] = tokenChainObj[attrNameLower].sortFromNodeAttrsArray(splitListAttributeValues(attrValues)).join(' ');
     });
 }

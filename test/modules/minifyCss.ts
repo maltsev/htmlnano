@@ -359,8 +359,8 @@ describe('minifyCss', function () {
     ] as const) {
         it(`should exclude inline ${plugin} unless explicitly configured`, async () => {
             const html = `<div style="${input}"></div>`;
-            await init(html, `<div style="${excluded}"></div>`, options);
-            await init(html, `<div style="${enabled}"></div>`, {
+            await init(html, `<div style="${excluded.replace(/&/g, '&amp;')}"></div>`, options);
+            await init(html, `<div style="${enabled.replace(/&/g, '&amp;')}"></div>`, {
                 minifyCss: { options: { [plugin]: settings } }
             });
         });

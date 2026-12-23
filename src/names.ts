@@ -1,4 +1,4 @@
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from './entities';
 import type { HtmlAttributes, HtmlElement, HtmlNode } from './types.js';
 
 export type Namespace = 'html' | 'svg' | 'math' | 'xml';
@@ -37,7 +37,7 @@ export function lookupAttributes(node: HtmlElement, decode = false): Readonly<Ht
     if (!decode && !spellings.has(node)) return node.attrs;
     return Object.fromEntries(Object.entries(node.attrs).map(([key, value]) => [
         attributeName(node, key),
-        decode && typeof value === 'string' ? decodeHTMLAttribute(value) : value
+        decode && typeof value === 'string' ? decodeAttribute(value) : value
     ]));
 }
 

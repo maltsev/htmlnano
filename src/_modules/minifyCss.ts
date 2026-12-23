@@ -1,3 +1,4 @@
+import { decodeAttribute, encodeAttribute } from '../entities';
 import { attributeKey } from '../names';
 import { walkElements } from '../tree';
 import { extractCssFromStyleNode, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
@@ -56,8 +57,8 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions | boolean> = (user
                 }
             } else if (typeof style === 'string' && style.trim() !== '') {
                 // A declaration list needs a temporary rule for cssnano to parse it.
-                addCssJob(inlineJobs, `a{${style}}`, (minifiedCss) => {
-                    node.attrs[styleKey] = minifiedCss.substring(2, minifiedCss.length - 1);
+                addCssJob(inlineJobs, `a{${decodeAttribute(style)}}`, (minifiedCss) => {
+                    node.attrs[styleKey] = encodeAttribute(minifiedCss.substring(2, minifiedCss.length - 1));
                 });
             }
         });

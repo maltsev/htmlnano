@@ -29,7 +29,7 @@ minifyJson: {
 
 Attribute minification assumes consumers parse JSON and do not depend on its formatting. `safe` and `ampSafe` keep it disabled. Attributes are skipped in XML mode. With no rules or detection, only scripts are processed; override `max` with `minifyJson: true` for this behavior.
 
-Selected values are entity-decoded and safely escaped for HTML. Keep the default `decodeEntities: false` for input containing `&amp;quot;`: enabling decoding can corrupt it before this module runs.
+Selected values are decoded once and safely escaped for HTML. For example, `&amp;quot;` in a JSON string retains its literal value `&quot;` across repeated runs.
 
 #### Notes
 

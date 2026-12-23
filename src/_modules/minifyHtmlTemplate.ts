@@ -57,7 +57,7 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                 }
 
                 const nodeInShadowRoot = inShadowRoot || isDeclarativeShadowTemplate(node);
-                const attrs = lookupAttributes(node);
+                const attrs = lookupAttributes(node, true);
                 if (!minify || !matchesTemplateRule(node, attrs, rules)) {
                     if (!textElements.has(tag)) {
                         visit(node.children, minify, nodeInShadowRoot);

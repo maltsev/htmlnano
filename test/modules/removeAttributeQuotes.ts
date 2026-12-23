@@ -103,7 +103,8 @@ describe('removeAttributeQuotes', () => {
         const values = ['a b', 'a\tb', 'a\nb', 'a\fb', 'a\rb', 'a"b', 'a\'b', 'a`b', 'a=b', 'a<b', 'a>b'];
         const html = '<div' + values.map((value, index) => ` data-${index}="${value.replace(/"/g, '&quot;')}"`).join('') + '></div>';
 
-        return initIdempotent(html, html, { removeAttributeQuotes: true });
+        const expected = html.replace('"a&quot;b"', 'a&quot;b');
+        return initIdempotent(html, expected, { removeAttributeQuotes: true });
     });
 
     it('separates unquoted URL values from a self-closing slash', () => {

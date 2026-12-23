@@ -1,6 +1,6 @@
 import { attributeKey } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import { getTagName, isComment } from '../helpers';
 
 const noWhitespaceCollapseElements = new Set([
@@ -336,7 +336,7 @@ function hasInlineContent(node: HtmlElementNode) {
  */
 function hasWhitespacePreservingStyle(node: HtmlElementNode) {
     const style = node.attrs[attributeKey(node, 'style')];
-    return typeof style === 'string' && whitespacePreservingStylePattern.test(decodeHTMLAttribute(style));
+    return typeof style === 'string' && whitespacePreservingStylePattern.test(decodeAttribute(style));
 }
 
 function isTrimmableAroundNode(node: HtmlNode | undefined) {

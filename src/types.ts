@@ -6,6 +6,7 @@ export interface SourcePosition {
     column: number;
 }
 
+/** Attribute strings contain source references without surrounding delimiters. */
 export type HtmlAttributes = Record<string, string | true>;
 
 export interface HtmlElement {
@@ -29,6 +30,7 @@ export interface HtmlRaw {
     value: string;
 }
 
+/** Source text in the parent element’s tokenizer context, rendered verbatim. */
 export interface HtmlText {
     type: 'text';
     value: string;

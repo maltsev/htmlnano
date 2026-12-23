@@ -1,4 +1,4 @@
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from './entities.js';
 import { asciiLowercase, namespaceOf, setNames } from './names.js';
 import type { Namespace } from './names.js';
 import { walkElements } from './tree.js';
@@ -7,6 +7,8 @@ import type { ParserOptions as HtmlParserOptions } from 'htmlparser2';
 import type { HtmlElement, HtmlNode, SourcePosition } from './types.js';
 
 export interface ParserOptions extends HtmlParserOptions {
+    /** @deprecated Ignored. The tree always stores source-encoded values. */
+    decodeEntities?: boolean;
     directives?: { name: string | RegExp; start: string; end: string }[];
     sourceLocations?: boolean;
 }
@@ -26,7 +28,7 @@ function elementNamespace(node: HtmlElement, parent: HtmlElement | null, options
                 if (tag === 'svg') return 'svg';
                 const encoding = Object.entries(parent.attrs).find(([key]) => asciiLowercase(key) === 'encoding')?.[1];
                 if (typeof encoding !== 'string'
-                    || !/^(?:text\/html|application\/xhtml\+xml)$/i.test(options.decodeEntities ? encoding : decodeHTMLAttribute(encoding))) return 'math';
+                    || !/^(?:text\/html|application\/xhtml\+xml)$/i.test(decodeAttribute(encoding))) return 'math';
             } else if (!mathText.has(parentTag) || tag === 'mglyph' || tag === 'malignmark') {
                 return 'math';
             }
@@ -92,9 +94,7 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
         onattribute(name, value, quote) {
             // First occurrence wins, including for attributes without a value.
             if (attributes.has(name)) return;
-            attributes.set(name, quote === undefined
-                ? true
-                : value.replace(/&quot;/g, '"'));
+            attributes.set(name, quote === undefined ? true : value);
         },
         onopentag(tag, _attrs, implied) {
             if (!implied && !options.xmlMode) tag = sourceTag;
@@ -130,7 +130,6 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
                 return;
             }
             const last = nodes[nodes.length - 1];
-            // Entity decoding can split a single text run across callbacks.
             if (last?.type === 'text') {
                 last.value += text;
             } else {
@@ -150,8 +149,8 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
             if (directive) children().push({ type: 'raw', value: directive.start + data + directive.end });
         }
     }, {
-        decodeEntities: false,
         ...options,
+        decodeEntities: false,
         lowerCaseTags: !options.xmlMode,
         lowerCaseAttributeNames: false
     });

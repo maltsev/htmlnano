@@ -2,7 +2,7 @@ import { attributeKey, lookupAttributes, attributeName, namespaceOf } from '../n
 import type { RenderOptions } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlTree } from '../types.js';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute, encodeAttribute } from '../entities.js';
 import { extractTextContentFromNode, getTagName, hasOwn, hasOpaqueChildren, isEventHandlerName, optionalImport } from '../helpers';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
 import { getScriptType } from './helpers/getScriptType.js';
@@ -10,7 +10,7 @@ import { getScriptType } from './helpers/getScriptType.js';
 import type { MinifyOptions } from 'terser';
 
 /** Minify JS with Terser */
-export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings, { options, parserOptions, renderOptions }) => ({
+export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings, { options, renderOptions }) => ({
     async run(tree) {
         const terserOptions = typeof settings === 'object' ? settings : {};
         const terser = await optionalImport<typeof import('terser')>('terser', 'minifyJs', options.skipInternalWarnings);
@@ -41,7 +41,7 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings
 
             if (tag === 'script' && !hasOwn(node.attrs, attributeKey(node, 'src'))) {
                 const inSvg = namespaceOf(node) === 'svg';
-                const nodeAttrs = lookupAttributes(node, !parserOptions.decodeEntities);
+                const nodeAttrs = lookupAttributes(node, true);
                 const mimeType = getScriptType(nodeAttrs);
                 if (redundantScriptTypes.has(mimeType) || mimeType === 'module') {
                     const scriptTerserOptions = resolveScriptTerserOptions(terserOptions, mimeType);
@@ -53,7 +53,7 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings
             }
 
             if (Object.keys(node.attrs).length) {
-                promises.push(...processNodeWithOnAttrs(node, terserOptions, terser, parserOptions.decodeEntities === true));
+                promises.push(...processNodeWithOnAttrs(node, terserOptions, terser));
             }
         });
 
@@ -238,7 +238,7 @@ function processScriptNode(scriptNode: HtmlElementNode, terserOptions: MinifyOpt
         });
 }
 
-function processNodeWithOnAttrs(node: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser'), decoded = false) {
+function processNodeWithOnAttrs(node: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser')) {
     const onAttrTerserOptions = resolveOnAttrTerserOptions(terserOptions);
 
     const promises: Promise<void>[] = [];
@@ -253,14 +253,14 @@ function processNodeWithOnAttrs(node: HtmlElementNode, terserOptions: MinifyOpti
             continue;
         }
 
-        const js = decoded ? attrValue : decodeHTMLAttribute(attrValue);
+        const js = decodeAttribute(attrValue);
         const promise = terser
             .minify(js, onAttrTerserOptions)
             .then(({ code }) => {
                 if (code !== undefined) {
                     // Encode ampersands so newly printed character references
                     // cannot become quotes or executable code in the browser.
-                    node.attrs[attrName] = code.replace(/&/g, '&amp;');
+                    node.attrs[attrName] = encodeAttribute(code);
                 }
             })
             .catch((error: unknown) => {

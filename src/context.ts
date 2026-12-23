@@ -32,7 +32,7 @@ export function createContext(options: HtmlnanoOptions = {}, settings: ProcessOp
     const { singleTags, closingSingleTag, quoteAllAttributes, replaceQuote, quoteStyle, ...parserOptions } = copySettings(settings);
     return {
         options: copySettings(options),
-        parserOptions,
+        parserOptions: { ...parserOptions, decodeEntities: false },
         renderOptions: { singleTags, closingSingleTag, quoteAllAttributes, replaceQuote, quoteStyle },
         state: {}
     };

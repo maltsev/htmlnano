@@ -1,17 +1,15 @@
 // Specification: https://html.spec.whatwg.org/multipage/syntax.html#attributes-2
 // See also: https://github.com/maltsev/htmlnano/issues/6#issuecomment-707105334
 
-import { transformStringAttributes } from '../helpers.js';
 import type { HtmlnanoModule } from '../types.js';
-import { escapeAttributeQuotes } from './helpers/attributeQuoting.js';
 
 type RemoveAttributeQuotesOptions = {
     force?: boolean;
 };
 
-/** Remove optional HTML quotes and escape delimiters in required quoted values. */
+/** Let the renderer omit optional HTML quotes. */
 export const removeAttributeQuotesModule: HtmlnanoModule<RemoveAttributeQuotesOptions | boolean> = (moduleOptions, { parserOptions, renderOptions }) => ({
-    run(tree) {
+    run() {
         // XML requires quoted values, including empty ones. `force` only
         // overrides HTML rendering preferences, not the document syntax.
         if (parserOptions.xmlMode) return;
@@ -21,7 +19,5 @@ export const removeAttributeQuotesModule: HtmlnanoModule<RemoveAttributeQuotesOp
         } else {
             renderOptions.quoteAllAttributes ??= false;
         }
-
-        transformStringAttributes(tree, value => escapeAttributeQuotes(value, renderOptions));
     }
 });

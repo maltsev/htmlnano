@@ -1,5 +1,5 @@
 import { attributeName } from '../names.js';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import { getTagName, isEventHandlerName } from '../helpers';
 import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
 import { collapseStyleWhitespace } from './helpers/collapseStyleWhitespace.js';
@@ -260,12 +260,12 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
         // action uses the document URL, whereas a space resolves against <base>.
         if (!trimmed) return attrValue;
 
-        if (attrName === 'step' && decodeHTMLAttribute(trimmed).toLowerCase() === 'any') {
+        if (attrName === 'step' && decodeAttribute(trimmed).toLowerCase() === 'any') {
             // Unlike numbers, the keyword is matched without trimming.
             return attrValue;
         }
 
-        if (attrName === 'style' && /[\\'"]/.test(decodeHTMLAttribute(attrValue))) {
+        if (attrName === 'style' && /[\\'"]/.test(decodeAttribute(attrValue))) {
             // Trailing whitespace may belong to an escape or an unclosed string.
             // Keep this check conservative rather than introducing a CSS parser.
             return attrValue.replace(/^[\t\n\f\r ]+/, '');
@@ -292,10 +292,10 @@ export const collapseAttributeWhitespaceModule: HtmlnanoModule<NonNullable<Htmln
                 const attrNameLower = attributeName(node, attrName);
 
                 if (isSrcsetAttribute(attrNameLower, tagName)) {
-                    // The parser normally leaves references encoded. They can hide
+                    // The parser leaves references encoded. They can hide
                     // separators or parentheses, so tokenizing the source spelling
                     // could change which image candidates the browser accepts.
-                    if (decodeHTMLAttribute(attrValue) !== attrValue) return;
+                    if (attrValue.includes('&') && decodeAttribute(attrValue) !== attrValue) return;
 
                     const candidates = parseSrcset(attrValue);
                     if (candidates) {

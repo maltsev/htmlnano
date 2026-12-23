@@ -38,6 +38,11 @@ function useJsonQuotes(value: string): boolean {
     return compact.startsWith('{') && compact.endsWith('}') && compact.lastIndexOf('":') > compact.indexOf('"');
 }
 
+/** Whether literal double quotes can survive serialization inside this value. */
+export function keepsDoubleQuotes(value: string, options: RenderOptions, json = useJsonQuotes(value)): boolean {
+    return json || (options.replaceQuote === false && (options.quoteStyle === 0 || options.quoteStyle === 1));
+}
+
 function renderAttributes(attrs: HtmlAttributes, options: RenderOptions): string {
     let html = '';
     for (const [name, value] of Object.entries(attrs)) {
@@ -52,8 +57,8 @@ function renderAttributes(attrs: HtmlAttributes, options: RenderOptions): string
             continue;
         }
 
-        let text = value;
-        if (!json && options.replaceQuote !== false) text = text.replace(/"/g, '&quot;');
+        // Even with replacement disabled, the active delimiter must be escaped.
+        const text = keepsDoubleQuotes(value, options, json) ? value : value.replace(/"/g, '&quot;');
         const single = json || options.quoteStyle === 1 || (options.quoteStyle === 0 && text.includes('"'));
         if (single) {
             html += ` ${name}='${text.replace(/'/g, '&#39;')}'`;

@@ -23,7 +23,7 @@ describe('sortAttributesWithLists', () => {
 
         it(`${sortType} prevents attribute injection when sorting creates a JSON-like value`, async () => {
             const input = '<div class="onmouseover=\'alert(1)\'&quot;} {&quot;x&quot;:&quot;foo\'"></div>';
-            const expected = '<div class=\'{"x":"foo&#39; onmouseover=&#39;alert(1)&#39;"}\'></div>';
+            const expected = `<div class="{&quot;x&quot;:&quot;foo' onmouseover='alert(1)'&quot;}"></div>`;
             await initIdempotent(input, expected, { sortAttributesWithLists: sortType });
 
             const result = await htmlnano.process(input, { sortAttributesWithLists: sortType }, {});

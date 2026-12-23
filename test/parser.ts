@@ -7,7 +7,7 @@ describe('htmlnano parser', () => {
         expect(htmlnano.parser).toBe(parser);
         expect(parser('<!DOCTYPE html>\n<DIV Title="&quot;&amp;">a<!--x-->b&amp;<br></DIV>tail')).toEqual([
             { type: 'doctype', value: '<!DOCTYPE html>' }, { type: 'text', value: '\n' },
-            { type: 'element', tag: 'DIV', attrs: { Title: '"&amp;' }, children: [{ type: 'text', value: 'a' }, { type: 'comment', value: 'x' }, { type: 'text', value: 'b&amp;' }, { type: 'element', tag: 'br', attrs: {}, children: [] }] },
+            { type: 'element', tag: 'DIV', attrs: { Title: '&quot;&amp;' }, children: [{ type: 'text', value: 'a' }, { type: 'comment', value: 'x' }, { type: 'text', value: 'b&amp;' }, { type: 'element', tag: 'br', attrs: {}, children: [] }] },
             { type: 'text', value: 'tail' }
         ]);
     });
@@ -45,9 +45,9 @@ describe('htmlnano parser', () => {
         expect(htmlnano.render(nodes)).toBe(input);
     });
 
-    it('joins decoded text within elements and keeps raw script text intact', () => {
+    it('preserves source text even with the legacy decoding option', () => {
         expect(parser('<p>a&amp;b<script>a&amp;b</script></p>', { decodeEntities: true })).toEqual([
-            { type: 'element', tag: 'p', attrs: {}, children: [{ type: 'text', value: 'a&b' }, { type: 'element', tag: 'script', attrs: {}, children: [{ type: 'text', value: 'a&amp;b' }] }] }
+            { type: 'element', tag: 'p', attrs: {}, children: [{ type: 'text', value: 'a&amp;b' }, { type: 'element', tag: 'script', attrs: {}, children: [{ type: 'text', value: 'a&amp;b' }] }] }
         ]);
     });
 

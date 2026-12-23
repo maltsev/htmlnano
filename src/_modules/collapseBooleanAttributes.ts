@@ -2,7 +2,7 @@ import { attributeName, attributeKey } from '../names.js';
 // Source: https://github.com/kangax/html-minifier/issues/63
 // https://html.spec.whatwg.org/#boolean-attribute
 
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import { getTagName, hasOwn } from '../helpers';
 import type { HtmlnanoModule } from '../types';
 
@@ -174,7 +174,7 @@ export const collapseBooleanAttributesModule: HtmlnanoModule<CollapseBooleanAttr
                 if (
                     attrNameLower === 'hidden'
                     && typeof attrs[attrName] === 'string'
-                    && decodeHTMLAttribute(attrs[attrName]).toLowerCase() === 'until-found'
+                    && decodeAttribute(attrs[attrName]).toLowerCase() === 'until-found'
                 ) {
                     continue;
                 }

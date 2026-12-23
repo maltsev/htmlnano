@@ -226,10 +226,12 @@ describe('minifyJson attributes', () => {
     it('should keep detected values when HTML escaping would erase the savings', async () => {
         const html = `<div data-state='{ "text": "&&&&" }'></div>`;
         expect((await processHtml(html, autoOptions, {})).html).toBe(html);
+    });
 
+    it('should account for single-quoted JSON when measuring savings', async () => {
         const quoted = `<div data-state='{ "text": "value" }'></div>`;
         const result = await processHtml(quoted, autoOptions, {}, { replaceQuote: false, quoteStyle: 2 });
-        expect(readAttributes(result.html)['data-state']).toBe('{ "text": "value" }');
+        expect(readAttributes(result.html)['data-state']).toBe('{"text":"value"}');
     });
 
     it('should decode detected JSON and preserve its strings across repeated runs', async () => {

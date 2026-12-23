@@ -1,6 +1,6 @@
 import { attributeName } from '../names.js';
 import { getTagName } from '../helpers';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import type { HtmlnanoModule } from '../types';
 import { isListAttribute } from './collapseAttributeWhitespace';
 
@@ -54,7 +54,7 @@ export const deduplicateAttributeValuesModule: HtmlnanoModule = () => ({
                 // Compare browser values, keeping the first source spelling.
                 // Lowercasing references themselves can confuse &Tab; with
                 // &tab; and remove security tokens such as noopener.
-                const deduplicationKey = getDeduplicationKey(attrNameLower, decodeHTMLAttribute(attrValue));
+                const deduplicationKey = getDeduplicationKey(attrNameLower, decodeAttribute(attrValue));
                 if (uniqueAttrValues.has(deduplicationKey)) {
                     return;
                 }

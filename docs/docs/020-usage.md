@@ -50,10 +50,10 @@ pick up settings adjusted by modules automatically.
 ### Parser options
 
 Use `htmlnano.parser(html, options)` to get the same array of nodes that
-`htmlnano.process()` passes to the minifier. By default, `lowerCaseTags`,
-`lowerCaseAttributeNames` and `decodeEntities` are disabled. The parser
-preserves entity spelling except for `&quot;` in attribute values,
-which the renderer can quote again.
+`htmlnano.process()` passes to the minifier. By default, `lowerCaseTags` and
+`lowerCaseAttributeNames` are disabled. The parser always preserves character
+references, including `&quot;` in attributes. The legacy `decodeEntities` option
+is deprecated and ignored.
 
 For both strings and supplied trees, htmlnano keeps the source spelling of
 HTML names by default and ignores ASCII case when matching them. Only the
@@ -69,11 +69,37 @@ object and a `children` array, even when empty. Bare attributes such as
 `disabled` have the value `true`, while `disabled=""` has the value `''`.
 Use `delete node.attrs.disabled` to remove an attribute.
 
+### Entity encoding in trees and custom modules
+
+Supply strings in their HTML source form, including when returning a replacement
+tree from a custom module. Attribute strings omit the surrounding quotes. The
+renderer escapes the delimiter it chooses, even with `replaceQuote: false`.
+
+Use `htmlnano.decodeAttribute(value)` once to read a string as the browser would.
+For example, `&amp;quot;` becomes the six characters `&quot;`. Use
+`htmlnano.encodeAttribute(value)` once to store a changed semantic value.
+It protects ampersands and carriage returns. Leave untouched source strings
+alone so their original spelling survives.
+
+```js
+const title = node.attrs.title;
+if (typeof title === 'string') {
+    node.attrs.title = htmlnano.encodeAttribute(htmlnano.decodeAttribute(title) + ' & more');
+}
+```
+
+Ordinary text and RCDATA (such as `textarea` and `title`) retain references.
+Use `&lt;b&gt;` for the text `<b>` and `&amp;` for a literal ampersand.
+In raw text such as `script` and `style`, references are literal characters.
+Keep the original script or stylesheet syntax there.
+
 Comment values contain only the body. The renderer adds the delimiters.
 Doctype and CDATA values include the entire declaration or section.
 Use `{ type: 'text', value: '...' }` for text and `{ type: 'raw', value: '...' }`
 for already serialized markup such as optimized SVG. The renderer writes both
 verbatim, and text transforms skip raw nodes.
+
+### Additional parser options
 
 You can also pass `xmlMode`, `recognizeSelfClosing` and `recognizeCDATA`, or
 use these htmlnano options:

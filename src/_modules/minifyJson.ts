@@ -1,6 +1,6 @@
 import { attributeName, asciiLowercase, lookupAttributes } from '../names.js';
 import { render } from '../render.js';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute, encodeAttribute } from '../entities.js';
 import { Buffer } from 'node:buffer';
 import { getTagName, hasOwn, normalizeMimeType, transformStringAttributes } from '../helpers.js';
 import type { HtmlnanoMinifyJsonOptions, HtmlnanoModule } from '../types.js';
@@ -35,20 +35,13 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
             const detected = autoDetect && lowerName.startsWith('data-');
             if (!explicitlySelected && !detected) return undefined;
 
-            const decoded = parserOptions.decodeEntities === true ? value : decodeHTMLAttribute(value);
+            const decoded = decodeAttribute(value);
             // Reject ordinary attribute data before attempting JSON parsing.
             if (!explicitlySelected && !/^[\t\n\r ]*(?:\{[\s\S]*\}|\[[\s\S]*\])[\t\n\r ]*$/.test(decoded)) return undefined;
             const minified = minifyJson(decoded);
             if (minified === null) return undefined;
 
-            // JSON escapes protect ampersands and apostrophes regardless of
-            // the HTML quote style. They also survive repeated processing
-            // of template trees and the parser's eager &quot; decoding.
-            let encoded = minified.replace(/&/g, '\\u0026').replace(/'/g, '\\u0027');
-            if (renderOptions.replaceQuote === false
-                && renderOptions.quoteStyle !== 0 && renderOptions.quoteStyle !== 1) {
-                encoded = encoded.replace(/"/g, '&quot;');
-            }
+            const encoded = encodeAttribute(minified);
             if (!explicitlySelected) {
                 // Account for HTML escaping and quote selection before
                 // automatically rewriting a value. Explicit rules retain
@@ -70,7 +63,7 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
         }
 
         // Skip SRI, reasons are documented in "minifyJs" module
-        const attrs = lookupAttributes(node);
+        const attrs = lookupAttributes(node, true);
         if (hasOwn(attrs, 'integrity')) {
             return;
         }

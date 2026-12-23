@@ -2,7 +2,7 @@ import { attributeName } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute } from '../entities.js';
 import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { ExtractorResultDetailed, UserDefinedOptions as PurgeCSSOptions } from 'purgecss';
 import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
@@ -73,7 +73,7 @@ function purgeFromHtml(tree: HtmlTree, parserOptions: ParserOptions): ExtractorR
             if (typeof rawValue !== 'string') {
                 continue;
             }
-            const value = parserOptions.decodeEntities ? rawValue : decodeHTMLAttribute(rawValue);
+            const value = decodeAttribute(rawValue);
             if (key === 'class') {
                 // HTML class tokens use ASCII whitespace, not JavaScript's broader \s.
                 for (const className of value.split(/[\t\n\f\r ]+/).filter(Boolean)) {

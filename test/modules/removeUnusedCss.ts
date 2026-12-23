@@ -349,10 +349,10 @@ describe('removeUnusedCss (purgeCSS)', function () {
         );
     });
 
-    it('should not decode attributes twice when the parser decodes entities', () => {
+    it('should not decode attributes twice with the legacy decoding option', () => {
         return init(
             '<style>.a\\&copy\\;{color:red}.unused{color:blue}</style><div class="a&amp;copy;"></div>',
-            '<style>.a\\&copy\\;{color:red}</style><div class="a&copy;"></div>',
+            '<style>.a\\&copy\\;{color:red}</style><div class="a&amp;copy;"></div>',
             options,
             { decodeEntities: true }
         );

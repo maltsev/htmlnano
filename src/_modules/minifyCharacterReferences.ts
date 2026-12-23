@@ -1,4 +1,6 @@
-import { decodeHTML, decodeHTMLAttribute, decodeHTMLStrict } from 'entities';
+import { decodeAttribute } from '../entities.js';
+import { keepsDoubleQuotes } from '../render.js';
+import { decodeHTML, decodeHTMLStrict } from 'entities';
 import { getTagName } from '../helpers';
 import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types';
 import { canRenderApostrophe, isJsonLikeValue } from './helpers/attributeQuoting.js';
@@ -151,8 +153,8 @@ const namedReferences: Record<string, string> = {
  *
  * In a text node "<" would open a tag. ">" and quotes are harmless there.
  * In an attribute value "<" and ">" are safe because the renderer always
- * quotes values containing them, but a double quote is not: it is either
- * re-encoded (making the decoding pointless) or it terminates the value.
+ * quotes values containing them. Handle double quotes separately to avoid
+ * expanding short numeric references into longer named ones.
  * A bare "&" is handled separately by isUnambiguousAmpersand(), and an
  * apostrophe by canRenderApostrophe().
  */
@@ -244,8 +246,7 @@ function isDecodableText(text: string): boolean {
 function decodeLikeParser(text: string, inAttribute: boolean): string {
     // Input-stream normalization happens before character reference decoding.
     // A newly decoded LF must not combine with a preceding literal CR.
-    const normalized = text.replace(/\r\n?/g, '\n');
-    return inAttribute ? decodeHTMLAttribute(normalized) : decodeHTML(normalized);
+    return inAttribute ? decodeAttribute(text) : decodeHTML(text.replace(/\r\n?/g, '\n'));
 }
 
 function resolveReference(reference: string, decodeAll: boolean): string | null {
@@ -377,6 +378,12 @@ function decodeAttributeValue(
     // whole value with a regex.
     if (value.indexOf('&') === -1) {
         return value;
+    }
+
+    // Shorten &quot; only when the renderer can keep the literal double quotes.
+    if (value.includes('&quot;')) {
+        const literal = value.replace(/&quot;/g, '"');
+        if (keepsDoubleQuotes(literal, quoting)) value = literal;
     }
 
     if (!canRenderApostrophe(value, quoting)) {

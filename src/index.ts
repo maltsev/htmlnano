@@ -12,6 +12,7 @@ import type { HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPres
 export { defaultRules as defaultTemplateRules } from './_modules/minifyHtmlTemplate.js';
 export type * from './types';
 export { parser, render };
+export { decodeAttribute, encodeAttribute } from './entities.js';
 export { walk, walkElements } from './tree.js';
 export type { ParserOptions } from './parser.js';
 export type { RenderOptions } from './render.js';

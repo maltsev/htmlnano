@@ -3,11 +3,10 @@ import { render } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
 import type RelateUrl from 'relateurl';
-import { decodeHTMLAttribute } from 'entities';
+import { decodeAttribute, encodeAttribute } from '../entities.js';
 import { Buffer } from 'node:buffer';
 import { getTagName, optionalImport } from '../helpers';
 import { isSrcsetAttribute, parseSrcset } from './collapseAttributeWhitespace.js';
-import { escapeAttributeQuotes } from './helpers/attributeQuoting.js';
 import { collectProtectedNodes, createAttributeReferenceMinifier } from './minifyCharacterReferences.js';
 
 const tagsHasHrefAttributes = new Set([
@@ -83,7 +82,7 @@ const isLinkRelCanonical = (node: HtmlElementNode) => {
 
     for (const [attrName, attrValue] of Object.entries(attrs)) {
         if (attributeName(node, attrName) === 'rel' && typeof attrValue === 'string'
-            && decodeHTMLAttribute(attrValue).toLowerCase().split(/[\t\n\f\r ]+/).includes('canonical')) return true;
+            && decodeAttribute(attrValue).toLowerCase().split(/[\t\n\f\r ]+/).includes('canonical')) return true;
     }
 
     return false;
@@ -107,7 +106,6 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
         // Keep the instance local to this run and retain explicit index resources.
         const relateUrlInstance = RelateUrl ? new RelateUrl(urlBase, { removeDirectoryIndexes: false }) : null;
         const base = URL.parse(urlBase);
-        const decoded = parserOptions.decodeEntities === true;
         const unquote = !parserOptions.xmlMode && options.removeAttributeQuotes;
         const quoting = { ...renderOptions };
         const minifyAttributeReferences = options.minifyCharacterReferences
@@ -116,10 +114,6 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
         if (unquote) {
             if (typeof unquote === 'object' && unquote.force) quoting.quoteAllAttributes = false;
             quoting.quoteAllAttributes ??= false;
-        }
-
-        function encodeUrlAttribute(value: string) {
-            return escapeAttributeQuotes(value.replace(/&/g, '&amp;'), quoting);
         }
 
         let hasBaseHref = false;
@@ -148,13 +142,12 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
                 if (minifyAttributeReferences && protectedNodes?.get(element) !== 'all') {
                     value = minifyAttributeReferences(value, quoting);
                 }
-                const escaped = unquote ? escapeAttributeQuotes(value, quoting) : value;
-                const probe = { ...element, tag: 'div', attrs: { value: escaped }, children: [] };
+                const probe = { ...element, tag: 'div', attrs: { value }, children: [] };
                 return Buffer.byteLength(render(probe, quoting));
             }
 
             function urlSize(value: string) {
-                return attributeSize(encodeUrlAttribute(value));
+                return attributeSize(encodeAttribute(value));
             }
 
             for (const [attrName, attrValue] of Object.entries(node.attrs)) {
@@ -163,7 +156,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
                 if (isUriTypeAttribute(tag, attrNameLower)) {
                     if (typeof attrValue !== 'string') continue;
 
-                    const value = decoded ? attrValue : decodeHTMLAttribute(attrValue);
+                    const value = decodeAttribute(attrValue);
                     const javascriptMatch = getJavaScriptUrlMatch(value);
                     if (javascriptMatch) {
                         promises.push(minifyJavaScriptUrl(node, attrName, javascriptMatch, terser));
@@ -174,7 +167,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
                         const resource = attrNameLower === 'src';
                         const related = relateUrlValue(relateUrlInstance, value, base, resource ? urlSize : undefined);
                         if (related !== value) {
-                            const encoded = resource ? encodeUrlAttribute(related) : related.replace(/&/g, '&amp;');
+                            const encoded = encodeAttribute(related);
                             if (!resource || attributeSize(encoded) < attributeSize(attrValue)) {
                                 node.attrs[attrName] = encoded;
                             }
@@ -187,7 +180,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
                 if (isSrcsetAttribute(attrNameLower, tag)) {
                     if (srcset && typeof attrValue === 'string') {
                         try {
-                            const value = decoded ? attrValue : decodeHTMLAttribute(attrValue);
+                            const value = decodeAttribute(attrValue);
                             const candidates = parseSrcset(value);
                             const parsedSrcset = srcset.parseSrcset(value, { strict: true });
                             const roundTripped = parseSrcset(srcset.stringifySrcset(parsedSrcset));
@@ -212,7 +205,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
                                     : item.url
                             })));
                             if (related !== value) {
-                                const encoded = encodeUrlAttribute(related);
+                                const encoded = encodeAttribute(related);
                                 if (attributeSize(encoded) < attributeSize(attrValue)) node.attrs[attrName] = encoded;
                             }
                         } catch {

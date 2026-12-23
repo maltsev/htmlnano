@@ -99,10 +99,10 @@ describe('removeXmlLeftovers', () => {
         );
     });
 
-    it('should not decode language values twice when the parser decodes entities', () => {
+    it('should not decode language values twice with the legacy decoding option', () => {
         return init(
             '<svg lang="&amp;#101;n" xml:lang="en"></svg>',
-            '<svg lang="&#101;n" xml:lang="en"></svg>',
+            '<svg lang="&amp;#101;n" xml:lang="en"></svg>',
             options,
             { decodeEntities: true }
         );
