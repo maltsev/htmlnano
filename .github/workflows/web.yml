@@ -1,0 +1,24 @@
+name: Real web pages
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    # Same-repository branches already run on push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 30 || 10 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm install
+      - run: node --test scripts/check-page.test.mjs
+      - name: Test live pages
+        run: node scripts/test-web.mjs ${{ github.event_name == 'workflow_dispatch' && '--full' || '' }}
