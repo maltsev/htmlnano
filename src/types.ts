@@ -1,4 +1,3 @@
-import type { match } from './tree.js';
 import type { RenderOptions, render } from './render.js';
 import type { ParserOptions } from './parser.js';
 
@@ -44,24 +43,11 @@ export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions;
 
-export interface ElementMatcher {
-    type?: 'element';
-    tag?: string | RegExp;
-    attrs?: Record<string, string | RegExp | boolean>;
-    content?: NodeMatcher[];
-}
-export interface ValueMatcher {
-    type: 'text' | 'comment' | 'doctype' | 'cdata';
-    value?: string | RegExp;
-}
-export type NodeMatcher = string | RegExp | ElementMatcher | ValueMatcher;
-
 export interface HtmlTree extends Array<HtmlNode> {
     options: ProcessOptions;
     messages: unknown[];
     render: typeof render;
     walk(callback: (node: HtmlNode) => HtmlNode): HtmlTree;
-    match: typeof match;
 }
 
 type MaybeArray<T> = T | Array<T>;

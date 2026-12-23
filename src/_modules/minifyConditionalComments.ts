@@ -17,7 +17,7 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
     let inPlaintext = false;
 
     async function visit(nodes: HtmlNode[]): Promise<void> {
-        // forEach, tree.walk, tree.match just don't support Promise.
+        // Neither forEach nor tree.walk awaits async callbacks.
         for (let i = 0; i < nodes.length; i++) {
             // Plaintext consumes everything to EOF, even beyond its apparent
             // closing tag and ancestors in the parsed tree.

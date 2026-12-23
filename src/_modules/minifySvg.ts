@@ -34,7 +34,9 @@ const mod: HtmlnanoModule<SvgoConfig> = {
         const resolvedSvgoOptions = resolveSvgoOptions(svgoOptions);
         const svgoOptionsWithDefaults = applySvgoDefaults(resolvedSvgoOptions);
 
-        tree.match({ tag: 'svg' }, (node) => {
+        tree.walk((node) => {
+            if (node.type !== 'element' || node.tag !== 'svg') return node;
+
             // SVGO parses/serializes XML, which can corrupt embedded HTML and
             // turn escaped raw-text content into executable markup.
             if (containsHtmlContent(node)) return node;

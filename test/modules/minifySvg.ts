@@ -304,6 +304,14 @@ describe('minifySvg', () => {
     });
 
     // https://github.com/maltsev/htmlnano/issues/129
+    it('should optimize nested SVG even when embedded HTML prevents optimizing the outer SVG', () => {
+        return init(
+            '<svg><foreignObject><div><svg><path></path></svg></div></foreignObject></svg>',
+            '<svg><foreignObject><div><svg><path/></svg></div></foreignObject></svg>',
+            { minifySvg: { plugins: [] } }
+        );
+    });
+
     it('should preserve HTML inside <foreignObject>', async () => {
         const { html } = await htmlnano.process(svgContainsForeignObject, {
             ...options,
