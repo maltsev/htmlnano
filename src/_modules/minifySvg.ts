@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { asciiLowercase } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
@@ -27,7 +28,7 @@ const htmlBreakoutTags = new Set([
 ]);
 
 /** Minify SVG with SVGO */
-export const minifySvgModule: HtmlnanoModule<SvgoConfig | boolean> = (svgoOptions, { options }) => ({
+export const minifySvgModule: HtmlnanoModule<ModuleSettings<'minifySvg'>> = (svgoOptions, { options }) => ({
     async run(tree) {
         const svgo = await optionalImport<typeof import('svgo')>('svgo', 'minifySvg', options.skipInternalWarnings);
 

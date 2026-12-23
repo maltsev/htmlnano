@@ -33,9 +33,11 @@ export type RunTree = (tree: HtmlTree, context: ProcessingContext) => Promise<Ht
 export type InternalModule<T = boolean> = (settings: T, context: ProcessingContext, runTree: RunTree) => ModuleInstance;
 
 export type ModuleName = Exclude<keyof HtmlnanoOptions, keyof HtmlnanoControls>;
+export type ModuleSettings<K extends ModuleName> = NonNullable<HtmlnanoOptions[K]>;
+
 type ModuleRegistry = {
     [K in ModuleName]: {
-        create: InternalModule<NonNullable<HtmlnanoOptions[K]>>;
+        create: InternalModule<ModuleSettings<K>>;
         dependencies?: string[] | ((options: HtmlnanoOptions) => string[]);
     };
 };

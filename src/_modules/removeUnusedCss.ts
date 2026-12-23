@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
@@ -19,7 +20,7 @@ const uncssOptions = {
 // so the scripts of the minified HTML are executed inside the build process.
 let hasWarnedAboutUncss = false;
 
-function warnAboutUncss(options: Partial<HtmlnanoOptions>) {
+function warnAboutUncss(options: HtmlnanoOptions) {
     // Warn only once per process, otherwise a document with many <style> tags would flood the output.
     if (hasWarnedAboutUncss || options.skipInternalWarnings) {
         return;
@@ -161,7 +162,7 @@ export function cssRemovalBackend(settings: HtmlnanoOptions['removeUnusedCss']):
 }
 
 /** Remove unused CSS */
-export const removeUnusedCssModule: HtmlnanoModule<NonNullable<HtmlnanoOptions['removeUnusedCss']>> = (userOptions, { options, state, parserOptions, renderOptions }) => ({
+export const removeUnusedCssModule: HtmlnanoModule<ModuleSettings<'removeUnusedCss'>> = (userOptions, { options, state, parserOptions, renderOptions }) => ({
     async run(tree) {
         const promises: Promise<void>[] = [];
         const emptyStyles = new Set<HtmlNode>();

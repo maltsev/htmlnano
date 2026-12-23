@@ -1,8 +1,9 @@
+import type { ModuleSettings } from './index.js';
 import { attributeName, asciiLowercase, lookupAttributes } from '../names.js';
 import { createAttributeSizer } from './minifyCharacterReferences.js';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
-import { getTagName, hasOwn, normalizeMimeType, transformStringAttributes } from '../helpers.js';
-import type { HtmlnanoMinifyJsonOptions, HtmlnanoModule } from '../types.js';
+import { extractTextContentFromNode, getTagName, hasOwn, normalizeMimeType, transformStringAttributes } from '../helpers.js';
+import type { HtmlnanoModule } from '../types.js';
 
 const rNodeAttrsTypeJson = /(?:\/|\+)json$/i;
 
@@ -20,7 +21,7 @@ function minifyJson(content: string): string | null {
     }
 }
 
-export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = (moduleOptions, context) => ({
+export const minifyJsonModule: HtmlnanoModule<ModuleSettings<'minifyJson'>> = (moduleOptions, context) => ({
     run(tree) {
         const attributes = typeof moduleOptions === 'object' ? moduleOptions.attributes : undefined;
         const autoDetect = typeof moduleOptions === 'object' && moduleOptions.autoDetect === true;
@@ -65,7 +66,7 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
 
         if (nodeType && rNodeAttrsTypeJson.test(nodeType)) {
             if (!content.every(child => child.type === 'text')) return;
-            const minified = minifyJson(content.map(child => child.value).join(''));
+            const minified = minifyJson(extractTextContentFromNode(node));
             if (minified !== null) {
                 // Prevent script breakout and comment/double-escaped states.
                 node.children = [{ type: 'text', value: minified.replace(/</g, '\\u003C') }];

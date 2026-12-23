@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { decodeAttribute } from '../entities.js';
 import type { RenderOptions } from '../render.js';
 import { renderAttribute } from '../render.js';
@@ -6,13 +7,7 @@ import { decodeHTML, decodeHTMLStrict } from 'entities';
 import { getTagName } from '../helpers.js';
 import type { HtmlElement, HtmlnanoModule, HtmlNode, ProcessingContext } from '../types.js';
 
-export interface MinifyCharacterReferencesOptions {
-    /**
-     * Decode any named/numeric reference (except the syntactically required ones),
-     * instead of restricting to the conservative typographic allowlist.
-     */
-    decodeAll?: boolean;
-}
+type MinifyCharacterReferencesOptions = ModuleSettings<'minifyCharacterReferences'>;
 
 /**
  * Raw-text elements do not decode character references. Keep textarea content
@@ -348,7 +343,7 @@ function decodeReferences(text: string, context: DecodeContext): string {
     return result;
 }
 
-function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterReferencesOptions | boolean, options: RenderOptions) {
+function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterReferencesOptions, options: RenderOptions) {
     const decodeAll = typeof moduleOptions === 'object' && moduleOptions.decodeAll === true;
     const context: DecodeContext = { decodeAll, inAttribute: true };
     return (name: string, value: string) => {
@@ -374,7 +369,7 @@ export function createAttributeSizer(tree: HtmlNode[], { options, renderOptions 
     };
 }
 
-export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions | boolean> = function minifyCharacterReferences(moduleOptions, { parserOptions, renderOptions }) {
+export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions> = function minifyCharacterReferences(moduleOptions, { parserOptions, renderOptions }) {
     if (parserOptions.xmlMode) return {};
     let protectedNodes: ReturnType<typeof collectProtectedNodes>;
     const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions, renderOptions);

@@ -69,7 +69,7 @@ export function isStyleNode(node: HtmlElementNode) {
 }
 
 export function extractCssFromStyleNode(node: HtmlElementNode) {
-    return node.children.filter(child => child.type === 'text').map(child => child.value).join(' ');
+    return joinTextChildren(node, ' ');
 }
 
 export function stripCssCdata(css: string): { strippedCss: string; isCdataWrapped: boolean } {
@@ -162,14 +162,18 @@ export function isEventHandlerName(name: string, tagName?: string): boolean {
 }
 
 export function extractTextContentFromNode(node: HtmlElementNode): string {
-    let content = '';
+    return joinTextChildren(node, '');
+}
+
+function joinTextChildren(node: HtmlElementNode, separator: string): string {
+    let content: string | undefined;
     for (const child of node.children) {
         if (child.type === 'text') {
-            content += child.value;
+            content = content === undefined ? child.value : content + separator + child.value;
         }
     }
 
-    return content;
+    return content ?? '';
 }
 
 export async function optionalImport<Module = unknown, Default = Module>(moduleName: string, requestedBy?: string, skipInternalWarnings?: boolean) {

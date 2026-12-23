@@ -171,6 +171,7 @@ export interface HtmlnanoOptions extends HtmlnanoControls {
     minifyCss?: HtmlnanoMinifyCssOptions | boolean;
     minifyHtmlTemplate?: MinifyHtmlTemplateOptions;
     minifyCharacterReferences?: boolean | {
+        /** Decode references beyond the conservative typographic allowlist. */
         decodeAll?: boolean;
     };
     minifyConditionalComments?: boolean;
@@ -178,8 +179,7 @@ export interface HtmlnanoOptions extends HtmlnanoControls {
     minifyJson?: boolean | HtmlnanoMinifyJsonOptions;
     minifyAttributes?: boolean | {
         metaContent?: boolean;
-        /** `'agressive'` is a deprecated alias for `'aggressive'`. */
-        redundantWhitespaces?: 'safe' | 'aggressive' | 'agressive' | false;
+        redundantWhitespaces?: 'safe' | 'aggressive' | false;
     };
     minifySvg?: HtmlnanoMinifySvgOptions | boolean;
     normalizeAttributeValues?: boolean;

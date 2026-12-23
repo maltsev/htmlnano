@@ -1,9 +1,10 @@
+import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { walkElements } from '../tree.js';
 import { getTagName } from '../helpers';
 // class, rel, ping
 import { decodeAttribute } from '../entities.js';
-import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types';
+import type { HtmlAttributes, HtmlnanoModule, HtmlTree } from '../types';
 import { isListAttribute } from './collapseAttributeWhitespace';
 import {
     resolveSortType
@@ -68,7 +69,7 @@ class ListAttributeTokenChain {
 }
 
 /** Sort values inside list-like attributes (e.g. class, rel) */
-export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttributesOption> = moduleOptions => ({
+export const sortAttributesWithListsModule: HtmlnanoModule<ModuleSettings<'sortAttributesWithLists'>> = moduleOptions => ({
     run(tree) {
         const sortType = resolveSortType(moduleOptions);
 

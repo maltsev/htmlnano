@@ -1,3 +1,5 @@
+import { textElements } from './helpers/textElements.js';
+import type { ModuleSettings } from './index.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
 import type { HtmlnanoModule, HtmlNode } from '../types';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
@@ -6,14 +8,7 @@ const MATCH_EXCERPT_REGEXP = /^\s*more\b/i;
 const MATCH_NOINDEX_REGEXP = /^\s*\/?\s*noindex\s*$/i;
 const MATCH_SSE_REGEXP = /^\s*\/?\s*sse\s*$/i;
 
-// Comment-looking content in these elements is literal text. Noscript must
-// also work with scripting enabled, when browsers parse it as raw text.
-const textElements = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript'
-]);
-
-export type RemoveCommentsOptions = boolean | RegExp | ((comment: string) => boolean) | string;
+export type RemoveCommentsOptions = ModuleSettings<'removeComments'>;
 
 /** Removes HTML comments */
 export const removeCommentsModule: HtmlnanoModule<RemoveCommentsOptions> = settings => ({

@@ -1,7 +1,8 @@
+import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { createAttributeSizer } from './minifyCharacterReferences.js';
 import { walkElements } from '../tree.js';
-import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule } from '../types.js';
 import type RelateUrl from 'relateurl';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
 import { getTagName, optionalImport } from '../helpers';
@@ -62,7 +63,7 @@ const isUriTypeAttribute = (tag: string, attr: string) => {
     );
 };
 
-type MinifyUrlsOptions = HtmlnanoOptions['minifyUrls'] | Partial<URL> | undefined;
+type MinifyUrlsOptions = ModuleSettings<'minifyUrls'>;
 
 const processModuleOptions = (options: MinifyUrlsOptions) => {
     // The stable relateurl (0.2.7) works with string base URLs, so normalize a
@@ -89,7 +90,7 @@ const isLinkRelCanonical = (node: HtmlElementNode) => {
 const JAVASCRIPT_URL_PROTOCOL = 'javascript:';
 
 /** Convert absolute url into relative url */
-export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (moduleOptions, context) => ({
+export const minifyUrlsModule: HtmlnanoModule<MinifyUrlsOptions> = (moduleOptions, context) => ({
     async run(tree) {
         const { options } = context;
         const promises: Promise<unknown>[] = [];

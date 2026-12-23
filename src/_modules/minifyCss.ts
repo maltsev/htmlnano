@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { decodeAttribute, encodeAttribute } from '../entities';
 import { attributeKey } from '../names';
 import { walkElements } from '../tree';
@@ -24,9 +25,9 @@ type CssJob = {
 type MinifyCssOptions = CssnanoOptions & { recoverSyntaxErrors?: boolean };
 
 /** Minify CSS with cssnano */
-export const minifyCssModule: HtmlnanoModule<MinifyCssOptions | boolean> = (userOptions, { options, state }) => ({
+export const minifyCssModule: HtmlnanoModule<ModuleSettings<'minifyCss'>> = (userOptions, { options, state }) => ({
     async run(tree) {
-        const { recoverSyntaxErrors, ...cssnanoOptions } = typeof userOptions === 'object' ? userOptions : {};
+        const { recoverSyntaxErrors, ...cssnanoOptions }: MinifyCssOptions = typeof userOptions === 'object' ? userOptions : {};
         const styleJobs = new Map<string, CssJob>();
         const inlineJobs = new Map<string, CssJob>();
 

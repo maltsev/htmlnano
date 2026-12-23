@@ -1,6 +1,7 @@
+import type { ModuleSettings } from './index.js';
 import { asciiLowercase } from '../names.js';
 import { walkElements } from '../tree.js';
-import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types.js';
+import type { HtmlAttributes, HtmlnanoModule, HtmlTree } from '../types.js';
 import { resolveSortType } from './helpers/sortAttributesShared.js';
 
 class AttributeTokenChain {
@@ -49,7 +50,7 @@ class AttributeTokenChain {
 }
 
 /** Sort attributes */
-export const sortAttributesModule: HtmlnanoModule<boolean | SortAttributesOption> = moduleOptions => ({
+export const sortAttributesModule: HtmlnanoModule<ModuleSettings<'sortAttributes'>> = moduleOptions => ({
     run(tree) {
         const sortType = resolveSortType(moduleOptions);
 

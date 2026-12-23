@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { attributeKey, lookupAttributes, attributeName, namespaceOf } from '../names.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule } from '../types.js';
@@ -9,7 +10,7 @@ import { getScriptType } from './helpers/getScriptType.js';
 import type { MinifyOptions } from 'terser';
 
 /** Minify JS with Terser */
-export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings, { options }) => ({
+export const minifyJsModule: HtmlnanoModule<ModuleSettings<'minifyJs'>> = (settings, { options }) => ({
     async run(tree) {
         const terserOptions = typeof settings === 'object' ? settings : {};
         const terser = await optionalImport<typeof import('terser')>('terser', 'minifyJs', options.skipInternalWarnings);

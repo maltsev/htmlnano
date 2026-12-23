@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { attributeKey, attributeName, lookupAttributes } from '../names.js';
 import { getTagName } from '../helpers';
 import { decodeHTMLAttribute } from 'entities';
@@ -6,18 +7,9 @@ import { collapseAttributeWhitespace } from './collapseAttributeWhitespace';
 
 const asciiWhitespace = new Set(['\t', '\n', '\f', '\r', ' ']);
 
-type RedundantWhitespaceMode = 'safe' | 'aggressive' | false;
-
-type MinifyAttributesOptions = {
-    metaContent?: boolean;
-    /** `'agressive'` is a deprecated alias for `'aggressive'`. */
-    redundantWhitespaces?: RedundantWhitespaceMode | 'agressive';
-};
-
-type NormalizedOptions = {
-    metaContent: boolean;
-    redundantWhitespaces: RedundantWhitespaceMode;
-};
+type MinifyAttributesOptions = ModuleSettings<'minifyAttributes'>;
+type NormalizedOptions = Required<Exclude<MinifyAttributesOptions, boolean>>;
+type RedundantWhitespaceMode = NormalizedOptions['redundantWhitespaces'];
 
 const defaultOptions: NormalizedOptions = {
     metaContent: true,
@@ -179,14 +171,11 @@ function isMetaRefresh(attrs: HtmlAttributes, tagName?: string): boolean {
     return httpEquiv.toLowerCase() === 'refresh';
 }
 
-function normalizeOptions(moduleOptions: Partial<MinifyAttributesOptions> | boolean): NormalizedOptions {
+function normalizeOptions(moduleOptions: MinifyAttributesOptions): NormalizedOptions {
     if (moduleOptions && typeof moduleOptions === 'object') {
         let redundantWhitespaces: RedundantWhitespaceMode = defaultOptions.redundantWhitespaces;
 
-        if (moduleOptions.redundantWhitespaces === 'agressive') {
-            // Deprecated alias for 'aggressive'.
-            redundantWhitespaces = 'aggressive';
-        } else if (
+        if (
             moduleOptions.redundantWhitespaces === 'safe'
             || moduleOptions.redundantWhitespaces === 'aggressive'
             || moduleOptions.redundantWhitespaces === false
@@ -226,7 +215,7 @@ function minifyAttributeWhitespace(
     return null;
 }
 
-export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions | boolean> = function minifyAttributes(moduleOptions, { options }) {
+export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions> = function minifyAttributes(moduleOptions, { options }) {
     const normalizedOptions = normalizeOptions(moduleOptions);
     const collapseOptions = options.collapseAttributeWhitespace;
     const collapseStyle = typeof collapseOptions === 'object' && collapseOptions.style;

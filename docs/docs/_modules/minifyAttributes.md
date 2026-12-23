@@ -18,7 +18,7 @@ refresh, only the refresh rewrite is applied to preserve its destination.
 - `metaContent` (`boolean`) - enable minification for `meta[http-equiv="refresh"]` and `meta[name="viewport"]` content.
 - `redundantWhitespaces` - remove redundant whitespace from attribute values.
   - `safe` - collapse whitespace in list-like attributes and trim single-value attributes (similar to `collapseAttributeWhitespace`).
-  - `aggressive` - also trims other attribute values. (`agressive` is a deprecated alias kept for backwards compatibility.)
+  - `aggressive` - also trims other attribute values.
   - `false` - disable this behavior.
 
 #### Example

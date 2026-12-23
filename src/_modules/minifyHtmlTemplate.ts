@@ -1,3 +1,4 @@
+import { textElements } from './helpers/textElements.js';
 import { lookupAttributes, asciiLowercase } from '../names.js';
 import { render } from '../render.js';
 import { createChildContext } from '../context.js';
@@ -7,11 +8,6 @@ import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers.js';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
-
-const textElements = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript', 'plaintext'
-]);
 
 export const defaultRules: HtmlnanoTemplateRule[] = [
     { tag: 'script', attrs: { type: 'text/html' } },

@@ -1,15 +1,10 @@
+import type { ModuleSettings } from './index.js';
 import { attributeName, asciiLowercase } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
-type RemoveWithAttributesOption = boolean | 'presentational' | string[];
-
-interface RemoveEmptyElementsOptions {
-    removeWithAttributes?: RemoveWithAttributesOption;
-}
-
-type RemoveEmptyElementsConfig = boolean | RemoveEmptyElementsOptions;
+type RemoveEmptyElementsConfig = ModuleSettings<'removeEmptyElements'>;
 
 /**
  * `removeWithAttributes` after `presentational` has been expanded into the
@@ -107,7 +102,7 @@ const interactiveElements = new Set([
     'summary'
 ]);
 
-function normalizeOptions(moduleOptions: Partial<RemoveEmptyElementsConfig>): NormalizedOptions {
+function normalizeOptions(moduleOptions: RemoveEmptyElementsConfig): NormalizedOptions {
     if (typeof moduleOptions === 'object' && moduleOptions) {
         const { removeWithAttributes } = moduleOptions;
         if (removeWithAttributes === 'presentational') {

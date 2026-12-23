@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { attributeName, attributeKey } from '../names.js';
 // Source: https://github.com/kangax/html-minifier/issues/63
 // https://html.spec.whatwg.org/#boolean-attribute
@@ -128,11 +129,7 @@ const missingValueDefaultEmptyStringAttributes: Record<string, Record<string, st
 
 const tagsHasMissingValueDefaultEmptyStringAttributes = new Set(Object.keys(missingValueDefaultEmptyStringAttributes));
 
-interface CollapseBooleanAttributesOptions {
-    amphtml?: boolean;
-}
-
-export const collapseBooleanAttributesModule: HtmlnanoModule<CollapseBooleanAttributesOptions> = moduleOptions => ({
+export const collapseBooleanAttributesModule: HtmlnanoModule<ModuleSettings<'collapseBooleanAttributes'>> = moduleOptions => ({
     visit(node) {
         const { attrs } = node;
         const tagName = getTagName(node);

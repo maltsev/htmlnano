@@ -1,3 +1,4 @@
+import type { ModuleSettings } from './index.js';
 import { attributeKey } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
 import { decodeAttribute } from '../entities.js';
@@ -54,7 +55,7 @@ const NONE = '';
 const SINGLE_SPACE = ' ';
 const validOptions = ['all', 'aggressive', 'conservative'];
 
-type CollapseType = 'all' | 'aggressive' | 'conservative';
+type CollapseType = ModuleSettings<'collapseWhitespace'>;
 interface ParentInfo {
     node: HtmlElementNode;
     prevNode: HtmlNode | undefined;

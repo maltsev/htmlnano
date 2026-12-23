@@ -1,7 +1,7 @@
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
 import { init } from '../htmlnano.ts';
-import { minify } from '../../dist/index.mjs';
+import { minify, minifyTree, render } from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import type { HtmlnanoOptions } from '../../dist/index.mjs';
 
@@ -9,6 +9,14 @@ describe('minifyJson', () => {
     const options = {
         minifyJson: safePreset.minifyJson
     };
+
+    it('concatenates split JSON tokens without inserting spaces', async () => {
+        const tree = await minifyTree([{
+            type: 'element', tag: 'script', attrs: { type: 'application/json' },
+            children: [{ type: 'text', value: '[ 1' }, { type: 'text', value: '23 ]' }]
+        }], { preset: {}, skipConfigLoading: true, minifyJson: true });
+        expect(render(tree)).toBe('<script type="application/json">[123]</script>');
+    });
 
     it('should minify JSON inside <script> tags with JSON mime type', () => {
         return init(

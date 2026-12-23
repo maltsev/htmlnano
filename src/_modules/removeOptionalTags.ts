@@ -1,10 +1,11 @@
-import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree, RemoveOptionalTagsOptions } from '../types.js';
+import type { ModuleSettings } from './index.js';
+import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree } from '../types.js';
 import { decodeHTML } from 'entities';
 import { getTagName, isComment } from '../helpers';
 import { selfCloseForeignElements } from './helpers/selfCloseForeignElements.js';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
-type RemoveOptionalTagsConfig = boolean | RemoveOptionalTagsOptions;
+type RemoveOptionalTagsConfig = ModuleSettings<'removeOptionalTags'>;
 
 interface NormalizedOptions {
     removeStartTags: boolean;
@@ -141,7 +142,7 @@ interface OmissionContext {
     inPlaintext: boolean;
 }
 
-function normalizeOptions(moduleOptions: Partial<RemoveOptionalTagsConfig>): NormalizedOptions {
+function normalizeOptions(moduleOptions: RemoveOptionalTagsConfig): NormalizedOptions {
     return {
         removeStartTags: typeof moduleOptions !== 'object' || moduleOptions === null
             || moduleOptions.removeStartTags !== false
@@ -502,7 +503,7 @@ function isNoQuirksDocument(tree: HtmlTree) {
 
 function removeOptionalTags(
     tree: HtmlTree,
-    moduleOptions: Partial<RemoveOptionalTagsConfig>
+    moduleOptions: RemoveOptionalTagsConfig
 ) {
     const normalizedOptions = normalizeOptions(moduleOptions);
 

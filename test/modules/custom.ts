@@ -54,9 +54,9 @@ describe('custom', () => {
     });
 
     it('should pass htmlnano options to the custom function', () => {
-        let received: Partial<HtmlnanoOptions> | undefined;
+        let received: HtmlnanoOptions | undefined;
 
-        function capture(tree: HtmlTree, options: Partial<HtmlnanoOptions>): HtmlTree {
+        function capture(tree: HtmlTree, options: HtmlnanoOptions): HtmlTree {
             received = options;
             return tree;
         }

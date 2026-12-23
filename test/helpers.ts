@@ -96,6 +96,18 @@ describe('[helpers]', () => {
     });
 
     context('extractCssFromStyleNode()', () => {
+        it('separates even empty CSS text nodes and skips non-text children', () => {
+            expect(extractCssFromStyleNode({
+                type: 'element', tag: 'style', attrs: {},
+                children: [
+                    { type: 'text', value: '' },
+                    { type: 'comment', value: 'ignored' },
+                    { type: 'text', value: 'p{}' },
+                    { type: 'text', value: '' }
+                ]
+            })).toBe(' p{} ');
+        });
+
         it('should extract CSS from <style> node', () => {
             expect(extractCssFromStyleNode({
                 type: 'element',
