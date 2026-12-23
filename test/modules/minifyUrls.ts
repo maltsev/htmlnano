@@ -12,7 +12,7 @@ import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 describe('minifyUrls', () => {
     it('shouldn\'t be enabled with safe preset', () => {
         const html = '<a href="https://example.com/foo/bar/baz">bar</a>';
-        expect(safePreset.minifyUrls).toBe(false);
+        expect(safePreset.minifyUrls).toBeUndefined();
         return init(html, html, {
             minifyUrls: false
         });
@@ -20,13 +20,13 @@ describe('minifyUrls', () => {
 
     it('shouldn\'t be enabled with max preset', () => {
         const html = '<a href="https://example.com/foo/bar/baz">bar</a>';
-        expect(maxPreset.minifyUrls).toBe(false);
+        expect(maxPreset.minifyUrls).toBeUndefined();
         return init(html, html, { minifyUrls: false });
     });
 
     it('shouldn\'t be enabled with ampSafe preset', () => {
         const html = '<a href="https://example.com/foo/bar/baz">bar</a>';
-        expect(ampSafePreset.minifyUrls).toBe(false);
+        expect(ampSafePreset.minifyUrls).toBeUndefined();
         return init(html, html, { minifyUrls: false });
     });
 

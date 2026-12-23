@@ -80,5 +80,12 @@ htmlnano compiles and runs.
 
 ### Optional dependency warnings
 
-Some modules depend on optional peer dependencies (for example, `minifyCss` or `minifyJs`).
-If you want to silence missing dependency warnings, set `skipInternalWarnings` to `true`.
+Use `htmlnano.getRequiredOptionalDependencies(options, preset)` to list the packages
+needed by enabled modules. It uses the same config file, preset and overrides as
+`htmlnano.process`. Disabled modules contribute no packages. For `removeUnusedCss`,
+the list includes only the selected backend (`purgecss` by default or `uncss`).
+
+If a package is missing, htmlnano warns and continues without the affected
+optimization. Set `skipInternalWarnings: true` to silence these warnings.
+Errors loading an installed package, including missing dependencies of that
+package, still propagate.

@@ -23,29 +23,15 @@ const presets: Array<{ name: string; preset: HtmlnanoPreset }> = [
 
 describe('safe preset exclusions', () => {
     it('keeps lossy and context-dependent modules disabled by default', () => {
-        expect({
-            sortAttributes: safePreset.sortAttributes,
-            removeRedundantAttributes: safePreset.removeRedundantAttributes,
-            removeXmlLeftovers: safePreset.removeXmlLeftovers,
-            mergeScripts: safePreset.mergeScripts,
-            mergeStyles: safePreset.mergeStyles,
-            removeEmptyElements: safePreset.removeEmptyElements,
-            removeUnusedCss: safePreset.removeUnusedCss,
-            minifyUrls: safePreset.minifyUrls,
-            minifyConditionalComments: safePreset.minifyConditionalComments
-        }).toStrictEqual({
-            sortAttributes: false,
-            removeRedundantAttributes: false,
-            removeXmlLeftovers: false,
-            mergeScripts: false,
-            mergeStyles: false,
-            removeEmptyElements: false,
-            removeUnusedCss: false,
-            minifyUrls: false,
-            minifyConditionalComments: false
-        });
-
-        expect(ampSafePreset.minifyConditionalComments).toBe(false);
+        for (const name of [
+            'sortAttributes', 'removeRedundantAttributes', 'removeXmlLeftovers',
+            'mergeScripts', 'mergeStyles', 'removeEmptyElements', 'removeUnusedCss',
+            'minifyUrls', 'minifyConditionalComments', 'custom'
+        ]) {
+            expect(safePreset).not.toHaveProperty(name);
+        }
+        expect(ampSafePreset).not.toHaveProperty('minifyConditionalComments');
+        expect(ampSafePreset.minifyJs).toBe(false);
     });
 });
 

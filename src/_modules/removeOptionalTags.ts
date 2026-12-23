@@ -1,6 +1,7 @@
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree, RemoveOptionalTagsOptions } from '../types.js';
 import { decodeHTML } from 'entities';
 import { getTagName, isComment } from '../helpers';
+import { selfCloseForeignElements } from './helpers/selfCloseForeignElements.js';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
 type RemoveOptionalTagsConfig = boolean | RemoveOptionalTagsOptions;
@@ -519,8 +520,10 @@ function removeOptionalTags(
 
 // Specification https://html.spec.whatwg.org/multipage/syntax.html#optional-tags
 /** Remove optional tag in the DOM */
-export const removeOptionalTagsModule: HtmlnanoModule<RemoveOptionalTagsConfig> = moduleOptions => ({
-    run(tree) {
-        return removeOptionalTags(tree, moduleOptions);
+export const removeOptionalTagsModule: HtmlnanoModule<RemoveOptionalTagsConfig> = (moduleOptions, context) => ({
+    // CSS analysis and custom replacements must see explicit tags.
+    async finalize(tree) {
+        removeOptionalTags(tree, moduleOptions);
+        await selfCloseForeignElements(tree, context);
     }
 });

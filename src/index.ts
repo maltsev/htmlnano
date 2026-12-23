@@ -1,4 +1,5 @@
 import { createContext } from './context.js';
+import { enabledModules, requiredDependencies } from './_modules/index.js';
 import { processInput } from './pipeline.js';
 import { render } from './render.js';
 import { parser } from './parser.js';
@@ -27,14 +28,14 @@ export function loadConfig(
     options?: HtmlnanoOptions,
     preset?: HtmlnanoPreset
 ): [Partial<HtmlnanoOptions>, HtmlnanoPreset] {
-    const { skipConfigLoading = false, configPath, ...rest } = options || {};
+    const { skipConfigLoading = false, configPath, ...rest } = { ...options };
     let restConfig: Partial<HtmlnanoOptions> = rest;
 
     if (!skipConfigLoading) {
         const explorer = cosmiconfigSync('htmlnano');
         const rc = configPath ? explorer.load(configPath) : explorer.search();
-        if (rc) {
-            const { preset: presetName, ...config } = rc.config as HtmlnanoOptionsConfigFile;
+        if (rc?.config) {
+            const { preset: presetName, ...config } = { ...rc.config as HtmlnanoOptionsConfigFile };
             if (presetName && !preset && hasOwn(presets, presetName)) {
                 preset = presets[presetName];
             }
@@ -43,17 +44,16 @@ export function loadConfig(
     }
 
     return [
-        restConfig || {},
+        restConfig,
         preset || safePreset
     ];
 }
 
-const optionalDependencies = {
-    minifyCss: ['cssnano', 'postcss'],
-    minifyJs: ['terser'],
-    minifyUrls: ['relateurl', 'srcset', 'terser'],
-    minifySvg: ['svgo']
-} satisfies Partial<Record<keyof HtmlnanoOptions, string[]>>;
+function resolveConfig(overrides?: HtmlnanoOptions, preset?: HtmlnanoPreset) {
+    const [configured, defaults] = loadConfig(overrides, preset);
+    const { skipConfigLoading: _skip, configPath: _path, ...options } = { ...defaults, ...configured };
+    return { options, enabled: enabledModules(options) };
+}
 
 /** Minify an existing tree in place, including its nested nodes and arrays. */
 export function createMinifier(options?: HtmlnanoOptions, preset?: HtmlnanoPreset) {
@@ -64,26 +64,15 @@ export function createMinifier(options?: HtmlnanoOptions, preset?: HtmlnanoPrese
 }
 
 function createProcessor(optionsRun?: HtmlnanoOptions, presetRun?: HtmlnanoPreset) {
-    const [configuredOptions, preset] = loadConfig(optionsRun, presetRun);
-
-    const options = { ...preset, ...configuredOptions };
+    const { options, enabled } = resolveConfig(optionsRun, presetRun);
     return function run(input: HtmlInput, settings: ProcessOptions = {}) {
-        return processInput(input, createContext(options, settings));
+        return processInput(input, createContext(options, settings), enabled);
     };
 }
 
-export function getRequiredOptionalDependencies(optionsRun: HtmlnanoOptions, presetRun: HtmlnanoPreset) {
-    const [options] = loadConfig(optionsRun, presetRun);
-
-    const dependencies = Object.keys(options).flatMap((moduleName) => {
-        if (hasOwn(optionalDependencies, moduleName)) {
-            return optionalDependencies[moduleName as keyof typeof optionalDependencies];
-        }
-
-        return [];
-    });
-
-    return [...new Set(dependencies)];
+export function getRequiredOptionalDependencies(optionsRun?: HtmlnanoOptions, presetRun?: HtmlnanoPreset): string[] {
+    const { options, enabled } = resolveConfig(optionsRun, presetRun);
+    return requiredDependencies(options, enabled);
 }
 
 /** Parse a string or minify a supplied array and its descendants in place. */
@@ -102,7 +91,7 @@ export function htmlMinimizerWebpackPluginMinify(
     minimizerOptions?: HtmlnanoOptions
 ) {
     const [[, code]] = Object.entries(input);
-    return process(code, minimizerOptions, presets.safe)
+    return process(code, minimizerOptions)
         .then((result) => {
             return {
                 code: result.html

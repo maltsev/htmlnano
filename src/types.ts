@@ -147,10 +147,16 @@ export interface HtmlnanoPurgeCssOptions {
 
 export type SortAttributesOption = 'alphabetical' | 'frequency';
 
-export interface HtmlnanoOptions {
+export interface HtmlnanoControls {
     skipConfigLoading?: boolean;
     configPath?: string;
     skipInternalWarnings?: boolean;
+    removeAttributeQuotes?: boolean | {
+        force?: boolean;
+    };
+}
+
+export interface HtmlnanoOptions extends HtmlnanoControls {
     collapseAttributeWhitespace?: boolean | { style?: boolean };
     collapseBooleanAttributes?: {
         amphtml?: boolean;
@@ -177,9 +183,6 @@ export interface HtmlnanoOptions {
     minifySvg?: HtmlnanoMinifySvgOptions | boolean;
     normalizeAttributeValues?: boolean;
     normalizeDoctype?: boolean | 'html5';
-    removeAttributeQuotes?: boolean | {
-        force?: boolean;
-    };
     removeComments?: boolean | RegExp | ((comment: string) => boolean) | string;
     removeEmptyAttributes?: boolean;
     removeEmptyElements?: boolean | {
@@ -225,6 +228,8 @@ export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions, context: P
 export interface ModuleInstance {
     /** Mutate the tree in place or supply a replacement for subsequent passes. */
     run?: (tree: HtmlTree) => TreeResult | Promise<TreeResult>;
+    /** Run after all shared visitors have seen the final tree. */
+    finalize?: (tree: HtmlTree) => void | Promise<void>;
     /** Synchronous, in-place work during the shared pre-order traversal. */
     visit?: (element: HtmlElement) => undefined;
 }

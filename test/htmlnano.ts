@@ -38,11 +38,48 @@ describe('[htmlnano]', () => {
         });
     }
 
-    it('getRequiredOptionalDependencies', () => {
-        expect(htmlnano.getRequiredOptionalDependencies({
-            minifyUrls: true,
-            minifyJs: {}
-        })).toStrictEqual(['relateurl', 'srcset', 'terser']);
+    it('reports preset dependencies and respects explicit overrides', () => {
+        const dependencies = htmlnano.getRequiredOptionalDependencies;
+        const options = { skipConfigLoading: true };
+        expect(dependencies(options)).toEqual(['cssnano', 'postcss', 'terser', 'svgo']);
+        expect(dependencies(options, ampSafePreset)).toEqual(['cssnano', 'postcss', 'svgo']);
+        expect(dependencies(options, maxPreset)).toEqual(['cssnano', 'postcss', 'terser', 'svgo', 'purgecss']);
+        expect(dependencies({ ...options, minifyCss: false, minifyJs: false, minifySvg: false, removeUnusedCss: false }, maxPreset)).toEqual([]);
+        expect(dependencies({ ...options, minifyUrls: 'https://example.org', minifyJs: {} }, {})).toEqual(['relateurl', 'srcset', 'terser']);
+        expect(dependencies({ ...options, removeUnusedCss: true }, {})).toEqual(['purgecss']);
+        expect(dependencies({ ...options, removeUnusedCss: { tool: 'uncss' } }, { removeUnusedCss: true })).toEqual(['uncss']);
+    });
+
+    it('uses only an own CSS backend setting and rejects unknown tools', async () => {
+        const removeUnusedCss = Object.create({ tool: 'uncss' }) as HtmlnanoOptions['removeUnusedCss'];
+        expect(htmlnano.getRequiredOptionalDependencies({ removeUnusedCss }, {})).toEqual(['purgecss']);
+        const invalid = { removeUnusedCss: { tool: 'other' } } as unknown as HtmlnanoOptions;
+        expect(() => htmlnano.getRequiredOptionalDependencies(invalid, {})).toThrow('Unknown removeUnusedCss tool');
+        await expect(htmlnano.process('', invalid, {})).rejects.toThrow('Unknown removeUnusedCss tool');
+    });
+
+    it('ignores inherited settings and rejects unknown own keys even when disabled', async () => {
+        const options = Object.create({ minifyJs: true, unknown: true, configPath: 'missing.json' }) as HtmlnanoOptions;
+        expect(htmlnano.getRequiredOptionalDependencies(options, {})).toEqual([]);
+        await init('<script>var a = 1;</script>', '<script>var a = 1;</script>', options);
+        for (const name of ['unknown', '__proto__', 'constructor', 'toString']) {
+            const invalid = { [name]: false };
+            expect(() => htmlnano.getRequiredOptionalDependencies(invalid, {})).toThrow(`Module "${name}" is not defined`);
+            await expect(htmlnano.process('', invalid, {})).rejects.toThrow(`Module "${name}" is not defined`);
+        }
+    });
+
+    it('applies file settings over presets and direct settings over files on every load', async () => {
+        const options = Object.freeze({ configPath: './test/fixtures/config.cjs', minifyCss: false });
+        const input = '<script>var a = 1;</script>';
+        for (let i = 0; i < 2; i++) {
+            expect(loadConfig(options)).toEqual([{ minifyCss: false, minifySvg: false }, ampSafePreset]);
+            expect(htmlnano.getRequiredOptionalDependencies(options)).toEqual([]);
+            expect(htmlnano.getRequiredOptionalDependencies(options, safePreset)).toEqual(['terser']);
+            expect((await htmlnano.process(input, options)).html).toBe(input);
+            expect(await htmlnano.htmlMinimizerWebpackPluginMinify({ 'index.html': input }, options)).toEqual({ code: input });
+            expect((await htmlnano.process(input, options, safePreset)).html).toBe('<script>var a=1;</script>');
+        }
     });
 
     it('htmlMinimizerWebpackPluginMinify', () => {

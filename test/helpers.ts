@@ -144,6 +144,11 @@ describe('[helpers]', () => {
             }
         });
 
+        it('surfaces missing transitive dependencies even with warnings disabled', async () => {
+            const moduleUrl = `${process.cwd()}/test/fixtures/optionalImportNested.cjs`;
+            await expect(optionalImport(moduleUrl, 'example', true)).rejects.toThrow('missing-htmlnano-transitive-dependency');
+        });
+
         it('should rethrow non-module-not-found errors', async () => {
             const moduleUrl = `${process.cwd()}/test/fixtures/optionalImportThrows.cjs`;
 

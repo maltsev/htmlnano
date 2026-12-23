@@ -39,6 +39,16 @@ describe('[cli]', () => {
         expect(stdout.trim()).toBe(html);
     });
 
+    it('uses the configured preset unless --preset overrides it', () => {
+        const config = path.resolve(__dirname, 'fixtures/config.cjs');
+        const input = '<script>var a = 1;</script>';
+        function run(...args: string[]) {
+            return execFileSync(process.execPath, [bin, '--config', config, ...args], { input, encoding: 'utf8' }).trim();
+        }
+        expect(run()).toBe(input);
+        expect(run('--preset', 'safe')).toBe('<script>var a=1;</script>');
+    });
+
     it('--preset invalid', () => {
         const res = spawnSync(process.execPath, [bin, '-p', 'invalid'], {
             input: inputHtml,

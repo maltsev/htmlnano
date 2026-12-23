@@ -82,7 +82,7 @@ function commonBaseDir(files: string[]): string {
     return common.join(path.sep) || path.sep;
 }
 
-async function minify(html: string, options: CliOptions, chosenPreset: HtmlnanoPreset): Promise<string> {
+async function minify(html: string, options: CliOptions, chosenPreset?: HtmlnanoPreset): Promise<string> {
     const htmlnanoOptions: HtmlnanoOptions = {};
     if (options.config) {
         // An explicit --config wins: the file the user pointed at is always
@@ -112,18 +112,18 @@ program
     .option('-o, --output <file>', 'output file (single input only)', '-')
     .option('-d, --output-dir <dir>', 'write each input into <dir>, preserving relative structure')
     .option('--in-place', 'rewrite each input file in place')
-    .option('-p, --preset <preset>', 'preset to use', 'safe')
+    .option('-p, --preset <preset>', 'preset to use')
     .option('-c, --config <file>', 'path to config file')
     .option('--no-config-search', 'do not look for a config file in the working directory and its parents')
     .action(async (inputs: string[], options: CliOptions) => {
         const { preset } = options;
 
-        if (!preset || !hasOwn(presets, preset)) {
+        if (preset !== undefined && !hasOwn(presets, preset)) {
             const available = Object.keys(presets).join(', ');
             fail(`Unknown preset: ${preset}. Available presets: ${available}`);
         }
 
-        const chosenPreset: HtmlnanoPreset = presets[preset as keyof typeof presets];
+        const chosenPreset = preset ? presets[preset as keyof typeof presets] : undefined;
 
         const outputDirSet = options.outputDir !== undefined;
         const outputSet = options.output !== undefined && options.output !== '-';

@@ -3,7 +3,7 @@ import { render } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeAttribute } from '../entities.js';
-import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
+import { extractCssFromStyleNode, getTagName, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { ExtractorResultDetailed, UserDefinedOptions as PurgeCSSOptions } from 'purgecss';
 import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
@@ -153,6 +153,13 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
     return userOptions;
 }
 
+export function cssRemovalBackend(settings: HtmlnanoOptions['removeUnusedCss']): 'purgecss' | 'uncss' {
+    const tool = settings && typeof settings === 'object' && hasOwn(settings, 'tool') ? settings.tool : undefined;
+    if (tool === 'uncss') return 'uncss';
+    if (tool === undefined || tool === 'purgeCSS') return 'purgecss';
+    throw new TypeError('Unknown removeUnusedCss tool');
+}
+
 /** Remove unused CSS */
 export const removeUnusedCssModule: HtmlnanoModule<NonNullable<HtmlnanoOptions['removeUnusedCss']>> = (userOptions, { options, state, parserOptions, renderOptions }) => ({
     async run(tree) {
@@ -163,9 +170,9 @@ export const removeUnusedCssModule: HtmlnanoModule<NonNullable<HtmlnanoOptions['
         let selectors: ExtractorResultDetailed;
 
         const settings = typeof userOptions === 'object' ? userOptions : {};
-        const tool = settings.tool ?? 'purgeCSS';
-        const purgecss = tool === 'purgeCSS' && await optionalImport<typeof import('purgecss')>('purgecss');
-        const uncss = tool === 'uncss' && await optionalImport<Uncss>('uncss');
+        const tool = cssRemovalBackend(settings);
+        const purgecss = tool === 'purgecss' && await optionalImport<typeof import('purgecss')>(tool, 'removeUnusedCss', options.skipInternalWarnings);
+        const uncss = tool === 'uncss' && await optionalImport<Uncss>(tool, 'removeUnusedCss', options.skipInternalWarnings);
 
         if (!purgecss && !uncss) return;
 

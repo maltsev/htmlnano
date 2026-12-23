@@ -177,7 +177,11 @@ export async function optionalImport<Module = unknown, Default = Module>(moduleN
         const module = (await import(moduleName)) as Module & { default?: Default };
         return module.default || module;
     } catch (e) {
-        if (typeof e === 'object' && e && 'code' in e && (e.code === 'MODULE_NOT_FOUND' || e.code === 'ERR_MODULE_NOT_FOUND')) {
+        // A dependency of an installed package can fail with the same error code.
+        if (e instanceof Error && 'code' in e
+            && (e.code === 'MODULE_NOT_FOUND' || e.code === 'ERR_MODULE_NOT_FOUND')
+            && (e.message.startsWith(`Cannot find package '${moduleName}'`)
+                || e.message.startsWith(`Cannot find module '${moduleName}'`))) {
             if (requestedBy && !skipInternalWarnings) {
                 console.warn(`You have to install "${moduleName}" in order to use htmlnano's "${requestedBy}" module`);
             }

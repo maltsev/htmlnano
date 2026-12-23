@@ -1,6 +1,8 @@
 # Presets
 
-A preset is just an object with modules config.
+A preset is an object containing module settings. The safe preset omits disabled
+modules. Derived presets can explicitly set a module to `false` to disable an
+inherited setting, as `ampSafe` does for `minifyJs`.
 
 Currently the following presets are available:
 

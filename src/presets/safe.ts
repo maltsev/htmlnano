@@ -15,12 +15,6 @@ export default {
     // Attribute presence and source spelling are not guaranteed when browser behavior is unchanged.
     removeEmptyAttributes: true,
     collapseAttributeWhitespace: true,
-    // Opt-in: removing a redundant attribute changes selectors and hasAttribute(),
-    // while the cached corpus showed only about 0.03% raw savings.
-    removeRedundantAttributes: false,
-    // Opt-in: XML leftovers do not affect browser HTML behavior, but removing them
-    // erases source compatibility metadata.
-    removeXmlLeftovers: false,
     // Equivalent HTML syntax changes, including collapsed boolean attributes, are allowed.
     // collapseBooleanAttributes will also collapse those default state can be omitted.
     collapseBooleanAttributes: {
@@ -32,12 +26,6 @@ export default {
         metaContent: true,
         redundantWhitespaces: 'safe'
     },
-    // URL rewriting is context-dependent and requires a caller-supplied base URL.
-    minifyUrls: false,
-
-    // Attribute sorting left raw size unchanged but hurt cached-corpus compression:
-    // alphabetical was about +0.94% gzip/+0.65% Brotli; frequency also regressed both.
-    sortAttributes: false,
     sortAttributesWithLists: 'alphabetical',
 
     /* ----------------------------------------
@@ -49,11 +37,6 @@ export default {
     minifyCharacterReferences: true,
     // Comments covered by the safe mode are an explicit exception to DOM/source preservation.
     removeComments: 'safe',
-    // Whether an empty element is unused depends on application behavior.
-    removeEmptyElements: false,
-    // Opt-in: 8 targeted fixtures saved 26/671 raw bytes but roughly doubled their
-    // warm median processing time; the cached corpus changed only 2/20 pages (~9 bytes).
-    minifyConditionalComments: false,
     // Omit eligible end tags, but retain every explicit start tag.
     removeOptionalTags: {
         removeStartTags: false
@@ -64,10 +47,6 @@ export default {
     /* ----------------------------------------
      * Minify inline <style>, <script> and <svg> tag
      * ---------------------------------------- */
-    // Merging changes DOM node boundaries and observable CSSOM/script execution;
-    // special at-rules and script-boundary behavior can also prevent safe merging.
-    mergeStyles: false,
-    mergeScripts: false,
     minifyCss: {},
     minifyHtmlTemplate: true,
     minifyJs: {},
@@ -84,12 +63,5 @@ export default {
                 }
             }
         ]
-    },
-    // Determining whether CSS is unused requires application-level knowledge.
-    removeUnusedCss: false,
-
-    /* ----------------------------------------
-     * Miscellaneous
-     * ---------------------------------------- */
-    custom: (tree, _options) => tree
+    }
 } as HtmlnanoPreset;

@@ -1,4 +1,5 @@
-import { process as processHtml } from '../index.js';
+import { createContext } from '../context.js';
+import { processInput } from '../pipeline.js';
 import { getTagName, isConditionalComment } from '../helpers';
 import type { HtmlnanoModule, ProcessingContext, HtmlNode, HtmlTree } from '../types';
 
@@ -104,7 +105,8 @@ async function minifyContentInsideConditionalComments(text: string, context: Pro
     const content = text.slice(open.length, -close.length);
     if (shouldPreserveContent(content)) return text;
 
-    const processed = await processHtml(content, { ...context.options, skipConfigLoading: true }, {}, { ...context.parserOptions, ...context.renderOptions });
+    const nested = createContext(context.options, { ...context.parserOptions, ...context.renderOptions });
+    const processed = await processInput(content, nested);
     let minified = processed.html;
     if (hasHtmlOpeningWithoutClosing(content) && /<\/html>/i.test(minified)) {
         minified = minified.replace(/<\/html>/i, '');

@@ -37,3 +37,35 @@ for (const api of [esm, commonjs]) {
     }, {});
     assert.equal(result.html, '<template><!--[if IE]><p>A B</p><![endif]--></template>');
 }
+
+// Simulate absent optional packages without modifying node_modules.
+const missing = new Set(['purgecss', 'uncss']);
+const attempts = [];
+registerHooks({
+    resolve(name, context, next) {
+        if (missing.has(name)) {
+            attempts.push(name);
+            throw Object.assign(new Error(`Cannot find package '${name}'`), { code: 'ERR_MODULE_NOT_FOUND' });
+        }
+        return next(name, context);
+    }
+});
+const warnings = [];
+const warn = console.warn;
+try {
+    console.warn = message => warnings.push(message);
+    for (const tool of ['purgeCSS', 'uncss']) {
+        for (const skipInternalWarnings of [false, true]) {
+            const result = await minify('<style>a{color:red}</style><!--comment-->', {
+                skipConfigLoading: true, removeUnusedCss: { tool }, skipInternalWarnings, removeComments: true
+            }, {});
+            assert.equal(result.html, '<style>a{color:red}</style>');
+        }
+    }
+} finally {
+    console.warn = warn;
+}
+assert.deepEqual(attempts, ['purgecss', 'purgecss', 'uncss', 'uncss']);
+assert.equal(warnings.length, 2);
+assert.match(warnings[0], /"purgecss".*"removeUnusedCss"/);
+assert.match(warnings[1], /"uncss".*"removeUnusedCss"/);

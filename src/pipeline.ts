@@ -1,37 +1,18 @@
 import { walkElements } from './tree.js';
 import { render } from './render.js';
 import { parser, prepareTree } from './parser.js';
-import { hasOwn } from './helpers.js';
-import type { HtmlnanoModule, ModuleInstance, HtmlnanoOptions, ProcessingContext, HtmlInput, HtmlTree } from './types.js';
-import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
-import * as modules from './_modules/index.js';
-
-type ModuleName = keyof typeof modules;
-type ModuleRegistry = {
-    [K in ModuleName]: HtmlnanoModule<NonNullable<HtmlnanoOptions[K]>>;
-};
-
-// The order here governs both tree passes and the subsequent shared walk.
-// Attribute visitors precede character references and JSON script content.
-const transformOrder = [
-    'normalizeAttributeValues', 'removeEmptyAttributes', 'collapseAttributeWhitespace',
-    'removeRedundantAttributes', 'removeXmlLeftovers', 'collapseBooleanAttributes',
-    'deduplicateAttributeValues', 'minifyAttributes', 'minifyUrls', 'sortAttributes',
-    'sortAttributesWithLists', 'collapseWhitespace', 'minifyCharacterReferences',
-    'removeComments', 'removeEmptyElements', 'minifyConditionalComments', 'normalizeDoctype',
-    'mergeStyles', 'mergeScripts', 'minifyCss', 'minifyHtmlTemplate', 'minifyJs',
-    'minifyJson', 'minifySvg', 'removeUnusedCss', 'custom'
-] as const satisfies readonly ModuleName[];
+import type { ModuleInstance, ProcessingContext, HtmlInput, HtmlTree } from './types.js';
+import { enabledModules, modules } from './_modules/index.js';
+import type { ModuleName } from './_modules/index.js';
 
 function createModule<K extends ModuleName>(name: K, context: ProcessingContext): ModuleInstance | undefined {
     const settings = context.options[name];
-    const registry: ModuleRegistry = modules;
-    return settings ? registry[name](settings, context) : undefined;
+    return settings ? modules[name].create(settings, context) : undefined;
 }
 
-export async function processInput(input: HtmlInput, context: ProcessingContext) {
+export async function processInput(input: HtmlInput, context: ProcessingContext, enabled = enabledModules(context.options)) {
     const tree = typeof input === 'string' ? parser(input, context.parserOptions) : prepareTree(input, context.parserOptions);
-    const result = await minifyTree(tree, context);
+    const result = await minifyTree(tree, context, enabled);
     return {
         tree: result,
         get html() {
@@ -40,19 +21,14 @@ export async function processInput(input: HtmlInput, context: ProcessingContext)
     };
 }
 
-async function minifyTree(tree: HtmlTree, context: ProcessingContext): Promise<HtmlTree> {
-    const { options } = context;
-    for (const [name, value] of Object.entries(options)) {
-        if (value && name !== 'skipInternalWarnings' && name !== 'removeAttributeQuotes' && !hasOwn(modules, name)) {
-            throw new Error('Module "' + name + '" is not defined');
-        }
-    }
-
+async function minifyTree(tree: HtmlTree, context: ProcessingContext, enabled: ModuleName[]): Promise<HtmlTree> {
     const visitors: NonNullable<ModuleInstance['visit']>[] = [];
-    for (const name of transformOrder) {
+    const finalizers: NonNullable<ModuleInstance['finalize']>[] = [];
+    for (const name of enabled) {
         const instance = createModule(name, context);
         if (instance?.run) tree = await instance.run(tree) ?? tree;
         if (instance?.visit) visitors.push(instance.visit);
+        if (instance?.finalize) finalizers.push(instance.finalize);
     }
 
     if (visitors.length) {
@@ -61,12 +37,6 @@ async function minifyTree(tree: HtmlTree, context: ProcessingContext): Promise<H
         });
     }
 
-    // CSS analysis and custom replacements must see explicit tags. Decide
-    // omissions on the final structure.
-    const optionalTags = createModule('removeOptionalTags', context);
-    if (optionalTags?.run) {
-        tree = await optionalTags.run(tree) ?? tree;
-        await selfCloseForeignElements(tree, context);
-    }
+    for (const finalize of finalizers) await finalize(tree);
     return tree;
 }
