@@ -16,18 +16,22 @@ const options = {
     collapseWhitespace: 'conservative'
 };
 
-// See PostHTML docs
-const postHtmlOptions = {
-    sync: true,
+// Parser and renderer options
+const processOptions = {
     lowerCaseTags: true,
     quoteAllAttributes: false
 };
 
 // "preset" arg might be skipped (see "Presets" section below for more info)
-// "postHtmlOptions" arg might be skipped
-const result = await htmlnano.process(html, options, presets.safe, postHtmlOptions);
+// "processOptions" arg might be skipped
+const result = await htmlnano.process(html, options, presets.safe, processOptions);
 // result.html is minified
 ```
+
+The fourth argument accepts [parser options](https://github.com/posthtml/posthtml-parser#options)
+and renderer options. You can also pass a parsed array to `htmlnano.process`
+to skip parsing. The result exposes the mutable `tree`, its `messages`, and an
+`html` getter that renders the current tree on demand.
 
 ### CommonJS
 
@@ -51,7 +55,7 @@ htmlnano
 
 ## PostHTML
 
-Add `htmlnano` as a final plugin:
+Install `posthtml` separately and add `htmlnano` as the final plugin:
 
 ```js
 const posthtml = require('posthtml');

@@ -42,8 +42,8 @@ const mod: HtmlnanoModule = {
         // A tree pass preserves unrelated attribute names and case variants of
         // duplicates, which the shared onAttrs walk would otherwise fold together.
         tree.walk((node) => {
-            if (!node.attrs) return node;
-            const attrsRecord = node.attrs as Attrs;
+            if (typeof node === 'string' || !node.attrs) return node;
+            const attrsRecord = node.attrs;
 
             // Remove xmlns="http://www.w3.org/1999/xhtml" from <html>.
             // The HTML parser ignores it — <html> is always in the HTML namespace.

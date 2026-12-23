@@ -78,7 +78,6 @@ describe('custom', () => {
             return new Promise((resolve) => {
                 setTimeout(() => {
                     tree.match({ tag: 'span' }, (node) => {
-                        // @ts-expect-error tag should be a string
                         node.tag = false;
                         return node;
                     });
@@ -90,7 +89,7 @@ describe('custom', () => {
         return init(
             '<div><span>hello</span></div>',
             '<div>hello</div>',
-            { custom: asyncRemoveSpan as unknown as HtmlnanoOptions['custom'] }
+            { custom: asyncRemoveSpan }
         );
     });
 
@@ -111,7 +110,7 @@ describe('custom', () => {
         return init(
             '<div></div>',
             '<div></div>',
-            { custom: [asyncStep('a'), asyncStep('b')] as unknown as HtmlnanoOptions['custom'] }
+            { custom: [asyncStep('a'), asyncStep('b')] }
         ).then(() => {
             expect(order).toEqual(['a', 'b']);
         });
@@ -123,7 +122,7 @@ describe('custom', () => {
         }
 
         return posthtml([
-            htmlnano({ custom: throwing as unknown as HtmlnanoOptions['custom'] }, {})
+            htmlnano({ custom: throwing }, {})
         ]).process('<div></div>').then(
             () => {
                 throw new Error('should have thrown');
@@ -140,7 +139,7 @@ describe('custom', () => {
         }
 
         return posthtml([
-            htmlnano({ custom: rejecting as unknown as HtmlnanoOptions['custom'] }, {})
+            htmlnano({ custom: rejecting }, {})
         ]).process('<div></div>').then(
             () => {
                 throw new Error('should have rejected');
@@ -157,7 +156,6 @@ function getRemoveTagFunction(tag: string) {
         expect(options?.custom).toBeTruthy();
 
         tree.match({ tag }, (node) => {
-            // @ts-expect-error tag should be a string
             node.tag = false;
             return node;
         });

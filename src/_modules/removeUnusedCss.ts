@@ -1,7 +1,6 @@
-import type PostHTML from 'posthtml';
+import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
 import type { ExtractorResultDetailed, Options as PurgeCSSOptions } from 'purgecss';
 import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
@@ -28,7 +27,7 @@ function warnAboutUncss(options: Partial<HtmlnanoOptions>) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss has no types
-function processStyleNodeUnCSS(html: string, styleNode: PostHTML.Node, uncssOptions: object, uncss: any) {
+function processStyleNodeUnCSS(html: string, styleNode: HtmlElement, uncssOptions: object, uncss: any) {
     const css = extractCssFromStyleNode(styleNode)!;
     const { strippedCss, isCdataWrapped } = stripCssCdata(css);
 
@@ -38,10 +37,9 @@ function processStyleNodeUnCSS(html: string, styleNode: PostHTML.Node, uncssOpti
     });
 }
 
-function updateStyleNode(styleNode: PostHTML.Node, css: string, isCdataWrapped: boolean): void {
+function updateStyleNode(styleNode: HtmlElement, css: string, isCdataWrapped: boolean): void {
     // Removing unused rules may have left the style tag empty.
     if (css.trim().length === 0) {
-        // @ts-expect-error -- explicitly remove the tag
         styleNode.tag = false;
         styleNode.content = [];
         return;
@@ -74,7 +72,7 @@ function runUncss(html: string, css: string, userOptions: object, uncss: (...arg
     });
 }
 
-function purgeFromHtml(tree: PostHTMLTreeLike): ExtractorResultDetailed {
+function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
     const classes = new Set<string>();
     const ids = new Set<string>();
     const tags = new Set<string>();
@@ -88,6 +86,7 @@ function purgeFromHtml(tree: PostHTMLTreeLike): ExtractorResultDetailed {
     }
 
     tree.walk((node) => {
+        if (typeof node === 'string') return node;
         for (const [name, rawValue] of Object.entries(node.attrs ?? {})) {
             const attributeName = tree.options?.xmlMode ? name : name.toLowerCase();
             attributeNames.add(attributeName);
@@ -120,7 +119,7 @@ function purgeFromHtml(tree: PostHTMLTreeLike): ExtractorResultDetailed {
     };
 }
 
-function processStyleNodePurgeCSS(tree: PostHTMLTreeLike, styleNode: PostHTML.Node, purgecssOptions: object, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
+function processStyleNodePurgeCSS(tree: HtmlTree, styleNode: HtmlElement, purgecssOptions: object, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
     const css = extractCssFromStyleNode(styleNode)!;
     const { strippedCss, isCdataWrapped } = stripCssCdata(css);
     return runPurgecss(tree, strippedCss, purgecssOptions, purgecss, selectors)
@@ -129,7 +128,7 @@ function processStyleNodePurgeCSS(tree: PostHTMLTreeLike, styleNode: PostHTML.No
         });
 }
 
-function runPurgecss(tree: PostHTMLTreeLike, css: string, userOptions: Partial<PurgeCSSOptions>, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
+function runPurgecss(tree: HtmlTree, css: string, userOptions: Partial<PurgeCSSOptions>, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
     if (typeof userOptions !== 'object') {
         userOptions = {};
     }
@@ -161,7 +160,7 @@ function runPurgecss(tree: PostHTMLTreeLike, css: string, userOptions: Partial<P
         });
 }
 
-function resolvePurgecssOptions(tree: PostHTMLTreeLike, userOptions: Partial<PurgeCSSOptions>): Partial<PurgeCSSOptions> {
+function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOptions>): Partial<PurgeCSSOptions> {
     if (!userOptions.keyframes && !userOptions.fontFace && !userOptions.variables) {
         return userOptions;
     }
@@ -169,6 +168,7 @@ function resolvePurgecssOptions(tree: PostHTMLTreeLike, userOptions: Partial<Pur
     let styleCount = 0;
     let hasInlineStyles = false;
     tree.walk((node) => {
+        if (typeof node === 'string') return node;
         // Include protected styles too: they can refer to definitions in another block.
         if (getTagName(node) === 'style' && isCssStyleType(node)) {
             styleCount += 1;
@@ -210,7 +210,7 @@ const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
             : stripToolOption(resolvedOptions);
         const recoveredNodes = recoveredStyles.get(options);
 
-        function visit(nodes: PostHTMLNodeLike[]): void {
+        function visit(nodes: HtmlNode[]): void {
             for (const node of nodes) {
                 // The document-level extractors lack the shadow root's selector context.
                 if (!node || typeof node === 'string' || isDeclarativeShadowTemplate(node)) {

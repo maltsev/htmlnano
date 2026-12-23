@@ -235,7 +235,6 @@ describe('removeOptionalTags', () => {
         function wrapContentInATaglessNode(tree: PostHTMLTreeLike) {
             tree.walk((node) => {
                 if (typeof node !== 'string' && node.tag === 'div') {
-                    // @ts-expect-error -- a node without a tag renders as its content only
                     node.content = [{ tag: false, content: node.content }];
                 }
 
@@ -462,10 +461,8 @@ describe('removeOptionalTags', () => {
             function wrapComments(tree: PostHTMLTreeLike) {
                 tree.forEach((node, index) => {
                     if (typeof node === 'string') {
-                        // @ts-expect-error -- plugins can insert tagless wrappers
                         tree[index] = { tag: false, content: [node] };
                     } else if (node.tag === 'body') {
-                        // @ts-expect-error -- plugins can insert tagless wrappers
                         node.content = [{ tag: false, content: node.content }];
                     }
                 });

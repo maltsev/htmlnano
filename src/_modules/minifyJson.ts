@@ -28,7 +28,7 @@ const mod: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
         const attributeNames = new Set((attributes ?? []).map(name => name.toLowerCase()));
 
         tree.walk((node) => {
-            if (!node.attrs) return node;
+            if (typeof node === 'string' || !node.attrs) return node;
 
             for (const [name, value] of Object.entries(node.attrs)) {
                 if (typeof value !== 'string') continue;

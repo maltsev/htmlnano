@@ -1,7 +1,6 @@
-import type PostHTML from 'posthtml';
+import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlTree, RemoveOptionalTagsOptions } from '../types.js';
 import { decodeHTML } from 'entities';
 import { getTagName, isComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike, PostHTMLTreeLike, RemoveOptionalTagsOptions } from '../types';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
 type RemoveOptionalTagsConfig = boolean | RemoveOptionalTagsOptions;
@@ -18,7 +17,7 @@ const startWithWhitespacePattern = /^\s/;
  * start tag and the content of a node, but no end tag. That is the only way to
  * omit an end tag on its own, since `tag = false` always drops both tags.
  */
-type OptionalTagNode = PostHTML.Node & {
+type OptionalTagNode = HtmlElement & {
     optionalTagName?: string;
     closeAs?: 'default';
 };
@@ -145,7 +144,7 @@ const textContentTags = new Set([
 
 interface OmissionContext {
     /** Nodes whose end tag is not rendered anymore. */
-    endTagOmittedNodes: WeakSet<PostHTML.Node>;
+    endTagOmittedNodes: WeakSet<HtmlElement>;
     /** Whether the render options allow omitting an end tag on its own. */
     canOmitEndTagAlone: boolean;
     /** Whether the document is parsed in no-quirks mode. */
@@ -172,13 +171,13 @@ function startsWithWhitespace(text: string) {
 }
 
 /** Empty strings are dropped by the renderer, so they can't separate two nodes. */
-function isRenderedNode(node: PostHTMLNodeLike | undefined) {
+function isRenderedNode(node: HtmlNode | undefined) {
     if (node === undefined || node === null) return false;
     if (typeof node === 'string') return node.length > 0;
     return true;
 }
 
-function getFirstRenderedChild(node: PostHTML.Node): PostHTMLNodeLike | null {
+function getFirstRenderedChild(node: HtmlElement): HtmlNode | null {
     if (!node.content) return null;
 
     for (const childNode of node.content) {
@@ -188,7 +187,7 @@ function getFirstRenderedChild(node: PostHTML.Node): PostHTMLNodeLike | null {
     return null;
 }
 
-function getPrevRenderedNode(nodes: PostHTMLNodeLike[], currentNodeIndex: number): PostHTMLNodeLike | null {
+function getPrevRenderedNode(nodes: HtmlNode[], currentNodeIndex: number): HtmlNode | null {
     for (let i = currentNodeIndex - 1; i >= 0; i--) {
         if (isRenderedNode(nodes[i])) return nodes[i];
     }
@@ -196,7 +195,7 @@ function getPrevRenderedNode(nodes: PostHTMLNodeLike[], currentNodeIndex: number
     return null;
 }
 
-function getNextRenderedNode(nodes: PostHTMLNodeLike[], currentNodeIndex: number): PostHTMLNodeLike | null {
+function getNextRenderedNode(nodes: HtmlNode[], currentNodeIndex: number): HtmlNode | null {
     for (let i = currentNodeIndex + 1; i < nodes.length; i++) {
         if (isRenderedNode(nodes[i])) return nodes[i];
     }
@@ -204,20 +203,19 @@ function getNextRenderedNode(nodes: PostHTMLNodeLike[], currentNodeIndex: number
     return null;
 }
 
-function omitTag(node: PostHTML.Node) {
+function omitTag(node: HtmlElement) {
     const optionalTagNode = node as OptionalTagNode;
     optionalTagNode.optionalTagName = typeof node.tag === 'string' ? node.tag : undefined;
-    // @ts-expect-error -- deliberately set tag to false
     node.tag = false;
 }
 
-function getNodeTagName(node: PostHTML.Node) {
+function getNodeTagName(node: HtmlElement) {
     if (node.tag) return node.tag;
     const optionalTagNode = node as OptionalTagNode;
     return optionalTagNode.optionalTagName || false;
 }
 
-function getTagNameOf(node: PostHTMLNodeLike | null) {
+function getTagNameOf(node: HtmlNode | null) {
     if (node === null || typeof node === 'string') return false;
     return getNodeTagName(node);
 }
@@ -233,7 +231,7 @@ function getTagNameOf(node: PostHTMLNodeLike | null) {
  * allows keeps the omission meaningful in exactly the cases the specification
  * talks about.
  */
-function canOmitLastChildEndTag(tagName: string, parent: PostHTML.Node | null) {
+function canOmitLastChildEndTag(tagName: string, parent: HtmlElement | null) {
     if (!parent) return false;
 
     const allowedParentTags = lastChildEndTagParentTags[tagName];
@@ -250,7 +248,7 @@ function canOmitLastChildEndTag(tagName: string, parent: PostHTML.Node | null) {
  * unless that parent is one of the elements listed in the specification or an
  * autonomous custom element.
  */
-function isParentAllowingLastChildPEndTagOmission(parent: PostHTML.Node | null) {
+function isParentAllowingLastChildPEndTagOmission(parent: HtmlElement | null) {
     if (!parent) return false;
 
     const parentTagName = getNodeTagName(parent);
@@ -279,8 +277,8 @@ function isParentAllowingLastChildPEndTagOmission(parent: PostHTML.Node | null) 
  */
 function canOmitEndTag(
     tagName: string,
-    nextNode: PostHTMLNodeLike | null,
-    parent: PostHTML.Node | null,
+    nextNode: HtmlNode | null,
+    parent: HtmlElement | null,
     context: OmissionContext,
     isStartTagOmittable: boolean
 ) {
@@ -398,9 +396,9 @@ function canOmitEndTag(
  * there would be nowhere left to put them.
  */
 function canOmitStartTag(
-    node: PostHTML.Node,
+    node: HtmlElement,
     tagName: string,
-    prevNode: PostHTMLNodeLike | null,
+    prevNode: HtmlNode | null,
     isPrevEndTagOmitted: boolean
 ) {
     if (node.attrs && Object.keys(node.attrs).length) return false;
@@ -461,7 +459,7 @@ function canOmitStartTag(
     }
 }
 
-function removeOptionalTagsFrom(nodes: PostHTMLNodeLike[], parent: PostHTML.Node | null, context: OmissionContext) {
+function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, context: OmissionContext) {
     nodes.forEach((node, index) => {
         if (context.inPlaintext) return;
         if (typeof node === 'string') return;
@@ -482,6 +480,7 @@ function removeOptionalTagsFrom(nodes: PostHTMLNodeLike[], parent: PostHTML.Node
          * where its missing tag name blocks every "no more content in the parent
          * element" rule: what its content really ends up nested in is unknown.
          */
+        if (typeof node.content === 'string') node.content = [node.content];
         if (typeof node.tag !== 'string') {
             if (node.content && node.content.length) {
                 removeOptionalTagsFrom(node.content, node, context);
@@ -522,12 +521,12 @@ function removeOptionalTagsFrom(nodes: PostHTMLNodeLike[], parent: PostHTML.Node
 }
 
 interface TextBoundaryContext {
-    previousText: { nodes: PostHTMLNodeLike[]; index: number } | null;
+    previousText: { nodes: HtmlNode[]; index: number } | null;
     inPlaintext: boolean;
 }
 
 /** Follow rendered boundaries, including nested omitted tags and tagless nodes. */
-function escapeJoinedText(nodes: PostHTMLNodeLike[], omission: OmissionContext, context: TextBoundaryContext) {
+function escapeJoinedText(nodes: HtmlNode[], omission: OmissionContext, context: TextBoundaryContext) {
     nodes.forEach((node, index) => {
         if (context.inPlaintext) return;
 
@@ -546,7 +545,7 @@ function escapeJoinedText(nodes: PostHTMLNodeLike[], omission: OmissionContext, 
         if (tagName === 'plaintext') context.inPlaintext = true;
         if (context.inPlaintext || foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
 
-        if (node.content) escapeJoinedText(node.content, omission, context);
+        if (Array.isArray(node.content)) escapeJoinedText(node.content, omission, context);
         if (tagName && !omission.endTagOmittedNodes.has(node)) context.previousText = null;
     });
 }
@@ -556,7 +555,7 @@ function escapeJoinedText(nodes: PostHTMLNodeLike[], omission: OmissionContext, 
  * A tree without one is either quirks mode or a fragment of an unknown document,
  * so both are treated as "not no-quirks".
  */
-function isNoQuirksDocument(tree: PostHTMLTreeLike) {
+function isNoQuirksDocument(tree: HtmlTree) {
     for (const node of tree) {
         if (typeof node === 'string' && (asciiWhitespacePattern.test(node) || node.startsWith('<!--'))) continue;
         // A doctype after content or another doctype is ignored by browsers.
@@ -567,7 +566,7 @@ function isNoQuirksDocument(tree: PostHTMLTreeLike) {
 }
 
 function removeOptionalTags(
-    tree: PostHTMLTreeLike,
+    tree: HtmlTree,
     _options: unknown,
     moduleOptions: Partial<RemoveOptionalTagsConfig>
 ) {

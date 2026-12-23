@@ -1,6 +1,6 @@
-import type PostHTML from 'posthtml';
+import type { HtmlAttributes } from '../../types.js';
 
-export function getScriptType(attrs: PostHTML.NodeAttributes): string {
+export function getScriptType(attrs: HtmlAttributes): string {
     if ('type' in attrs) {
         const type = typeof attrs.type === 'string' ? attrs.type : '';
         // Only an actually empty type defaults to JavaScript. Whitespace alone

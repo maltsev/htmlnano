@@ -1,4 +1,4 @@
-import type PostHTML from 'posthtml';
+import type { HtmlAttributes } from '../../types.js';
 
 type NormalizeAttrsForKeyConfig = {
     baseAttrs?: Record<string, string | boolean>;
@@ -7,7 +7,7 @@ type NormalizeAttrsForKeyConfig = {
 };
 
 export function normalizeAttrsForKey(
-    attrs: PostHTML.NodeAttributes,
+    attrs: HtmlAttributes,
     config: NormalizeAttrsForKeyConfig
 ) {
     const normalized: Record<string, string | boolean> = { ...config.baseAttrs };

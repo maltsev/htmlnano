@@ -1,5 +1,4 @@
-import type PostHTML from 'posthtml';
-import type { PostHTMLNodeLike } from './types';
+import type { HtmlElement, HtmlNode } from './types.js';
 
 const ampBoilerplateAttributes = [
     'amp-boilerplate',
@@ -21,13 +20,13 @@ export function hasOwn(object: object, key: PropertyKey): boolean {
     return Object.prototype.hasOwnProperty.call(object, key);
 }
 
-export function getTagName(node: PostHTMLNodeLike | null | undefined): string {
+export function getTagName(node: HtmlNode | null | undefined): string {
     return node && typeof node === 'object' && typeof node.tag === 'string'
         ? node.tag.toLowerCase()
         : '';
 }
 
-export function isAmpBoilerplate(node: PostHTML.Node) {
+export function isAmpBoilerplate(node: HtmlElement) {
     if (!node.attrs) {
         return false;
     }
@@ -39,7 +38,7 @@ export function isAmpBoilerplate(node: PostHTML.Node) {
     return false;
 }
 
-export function isComment(content: PostHTMLNodeLike | null) {
+export function isComment(content: HtmlNode | null) {
     if (typeof content === 'string') {
         return content.trim().startsWith('<!--');
     }
@@ -51,11 +50,11 @@ export function isConditionalComment(content: string) {
     return clean.startsWith('<!--[if') || clean === '<!--<![endif]-->';
 }
 
-export function isStyleNode(node: PostHTML.Node) {
+export function isStyleNode(node: HtmlElement) {
     return node.tag === 'style' && !isAmpBoilerplate(node) && 'content' in node && node.content && node.content.length > 0;
 }
 
-export function extractCssFromStyleNode(node: PostHTML.Node) {
+export function extractCssFromStyleNode(node: HtmlElement) {
     return Array.isArray(node.content) ? (node.content as string[]).join(' ') : node.content;
 }
 
@@ -76,7 +75,7 @@ export function wrapCssCdata(css: string, isCdataWrapped: boolean): string {
     return `${cssCdataStart}${css}${cssCdataEnd}`;
 }
 
-export function isCssStyleType(node: PostHTML.Node): boolean {
+export function isCssStyleType(node: HtmlElement): boolean {
     if (!node.attrs || !('type' in node.attrs)) {
         return true;
     }
@@ -144,7 +143,7 @@ export function isEventHandler(attributeName: string, tagName?: string): boolean
             && (tagName === undefined || tagName.toLowerCase() === 'body' || tagName.toLowerCase() === 'frameset'));
 }
 
-export function extractTextContentFromNode(node: PostHTML.Node): string {
+export function extractTextContentFromNode(node: HtmlElement): string {
     if (!node.content) {
         return '';
     }

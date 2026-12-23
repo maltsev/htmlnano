@@ -1,6 +1,6 @@
 import { process as processHtml } from '../index.js';
 import { getTagName, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
+import type { HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types';
 
 // Spec: https://docs.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/ms537512(v=vs.85)
 const CONDITIONAL_COMMENT_OPEN_REGEXP = /<!--\[if\s+[^<>\s[\]][^<>[\]]*]>(<!-->)?/g;
@@ -13,10 +13,10 @@ const textElements = new Set([
     'noembed', 'noframes', 'noscript'
 ]);
 
-async function minifyConditionalComments(tree: PostHTMLTreeLike, htmlnanoOptions: Partial<HtmlnanoOptions>): Promise<PostHTMLTreeLike> {
+async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partial<HtmlnanoOptions>): Promise<HtmlTree> {
     let inPlaintext = false;
 
-    async function visit(nodes: PostHTMLNodeLike[]): Promise<void> {
+    async function visit(nodes: HtmlNode[]): Promise<void> {
         // forEach, tree.walk, tree.match just don't support Promise.
         for (let i = 0; i < nodes.length; i++) {
             // Plaintext consumes everything to EOF, even beyond its apparent
@@ -36,6 +36,7 @@ async function minifyConditionalComments(tree: PostHTMLTreeLike, htmlnanoOptions
                 }
                 if (textElements.has(tag)) continue;
                 if (node.content && node.content.length) {
+                    if (typeof node.content === 'string') node.content = [node.content];
                     await visit(node.content);
                 }
             }

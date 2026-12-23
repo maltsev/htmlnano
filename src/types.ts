@@ -1,17 +1,40 @@
-import type { RenderOptions } from './render.js';
-import type PostHTML from 'posthtml';
+import type { match } from './tree.js';
+import type { RenderOptions, render } from './render.js';
+import type { Options as ParserOptions, parser } from 'posthtml-parser';
 
-export type PostHTMLNodeLike = PostHTML.Node | string;
+export type HtmlAttributes = Record<string, string | boolean | void>;
+export interface HtmlElement {
+    tag?: string | false;
+    attrs?: HtmlAttributes;
+    content?: string | HtmlNode[];
+}
+export type HtmlNode = HtmlElement | string;
+export type HtmlInput = string | HtmlNode[] | ReturnType<typeof parser>;
 
-export type PostHTMLTreeLike = [PostHTMLNodeLike] & PostHTML.NodeAPI & {
-    options?: RenderOptions & {
-        xmlMode?: boolean;
-        decodeEntities?: boolean;
-    } | undefined;
-
-    render(): string;
-    render(node: PostHTMLNodeLike | PostHTMLTreeLike, renderOptions?: RenderOptions): string;
+export type ProcessOptions = ParserOptions & RenderOptions & {
+    parser?: typeof parser;
+    skipParse?: boolean;
 };
+
+export interface ElementMatcher {
+    tag?: string | RegExp;
+    attrs?: Record<string, string | RegExp | boolean>;
+    content?: NodeMatcher[];
+}
+export type NodeMatcher = string | RegExp | ElementMatcher;
+
+export interface HtmlTree extends Array<HtmlNode> {
+    options: ProcessOptions;
+    messages: unknown[];
+    parser: typeof parser;
+    render: typeof render;
+    walk(callback: (node: HtmlNode) => HtmlNode): HtmlTree;
+    match: typeof match;
+}
+
+// Keep existing custom module type imports working.
+export type PostHTMLNodeLike = HtmlNode;
+export type PostHTMLTreeLike = HtmlTree;
 
 type MaybeArray<T> = T | Array<T>;
 
@@ -94,8 +117,7 @@ export interface HtmlnanoOptions {
         amphtml?: boolean;
     };
     collapseWhitespace?: 'conservative' | 'all' | 'aggressive';
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- custom options depend on consumer
-    custom?: MaybeArray<(tree: PostHTMLTreeLike, options?: any) => (PostHTML.Node | PostHTMLTreeLike)>;
+    custom?: MaybeArray<CustomModule>;
     deduplicateAttributeValues?: boolean;
     minifyUrls?: URL | string | false;
     mergeStyles?: boolean;
@@ -157,9 +179,10 @@ export type HtmlnanoOptionsConfigFile = Omit<HtmlnanoOptions, 'skipConfigLoading
     preset?: HtmlnanoPredefinedPreset;
 };
 
-export type HtmlnanoModuleAttrsHandler = (attrs: Record<string, string | boolean | void>, node: PostHTML.Node) => Record<string, string | boolean | void>;
-export type HtmlnanoModuleContentHandler = (content: Array<PostHTMLNodeLike>, node: PostHTML.Node) => MaybeArray<PostHTMLNodeLike>;
-export type HtmlnanoModuleNodeHandler = (node: PostHTMLNodeLike) => PostHTML.Node | string;
+export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions) => HtmlTree | Promise<HtmlTree>;
+export type HtmlnanoModuleAttrsHandler = (attrs: HtmlAttributes, node: HtmlElement) => HtmlAttributes;
+export type HtmlnanoModuleContentHandler = (content: Array<HtmlNode>, node: HtmlElement) => MaybeArray<HtmlNode>;
+export type HtmlnanoModuleNodeHandler = (node: HtmlNode) => HtmlNode;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- match any functions deliberately
 type OptionalOptions<T> = T extends boolean | string | Function | number | null | undefined
@@ -175,8 +198,8 @@ export type HtmlnanoModule<Options = any> = {
     onContent?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleContentHandler;
     onNode?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleNodeHandler;
     default?: (
-        tree: PostHTMLTreeLike,
+        tree: HtmlTree,
         options: Partial<HtmlnanoOptions>,
         moduleOptions: OptionalOptions<Options>
-    ) => PostHTMLTreeLike | Promise<PostHTMLTreeLike>;
+    ) => HtmlTree | Promise<HtmlTree>;
 };

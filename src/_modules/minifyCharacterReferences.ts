@@ -1,6 +1,6 @@
 import { decodeHTML, decodeHTMLAttribute, decodeHTMLStrict } from 'entities';
 import { getTagName, isComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
+import type { HtmlnanoModule, HtmlNode } from '../types';
 import { canRenderApostrophe, isJsonLikeValue } from './helpers/attributeQuoting.js';
 import type { RenderQuotingOptions } from './helpers/attributeQuoting.js';
 
@@ -182,11 +182,11 @@ const runContexts = new WeakMap<object, {
 }>();
 
 /** PostHTML may parse raw-text content as elements that the browser never sees. */
-export function collectProtectedNodes(content: PostHTMLNodeLike[]): WeakMap<object, 'content' | 'all'> {
+export function collectProtectedNodes(content: HtmlNode[]): WeakMap<object, 'content' | 'all'> {
     const protectedNodes = new WeakMap<object, 'content' | 'all'>();
     let inPlaintext = false;
 
-    function visit(nodes: PostHTMLNodeLike[], protectedContent: boolean): void {
+    function visit(nodes: HtmlNode[], protectedContent: boolean): void {
         for (const node of nodes) {
             if (!node || typeof node !== 'object') continue;
 
@@ -434,7 +434,7 @@ const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
                 return content;
             }
 
-            return content.map((child: PostHTMLNodeLike) => {
+            return content.map((child: HtmlNode) => {
                 if (typeof child === 'string') {
                     // Browsers do not entity-decode comment data, and decoding
                     // `--&gt;` there would terminate the comment early.

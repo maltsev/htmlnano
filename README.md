@@ -3,7 +3,7 @@
 [![npm version](https://badge.fury.io/js/htmlnano.svg)](http://badge.fury.io/js/htmlnano)
 ![CI](https://github.com/maltsev/htmlnano/actions/workflows/ci.yml/badge.svg)
 
-Modular HTML minifier, built on top of the [PostHTML](https://github.com/posthtml/posthtml). Inspired by [cssnano](https://github.com/cssnano/cssnano).
+Modular HTML minifier using [posthtml-parser](https://github.com/posthtml/posthtml-parser). Inspired by [cssnano](https://github.com/cssnano/cssnano).
 
 ## Documentation
 
@@ -22,15 +22,15 @@ const options = {
     collapseWhitespace: 'conservative' // Pass options to the module "collapseWhitespace"
 };
 // Parser and renderer options
-const postHtmlOptions = {
+const processOptions = {
     lowerCaseTags: true, // https://github.com/posthtml/posthtml-parser#options
     quoteAllAttributes: false // Omit quotes where HTML allows it
 };
 
 htmlnano
     // "preset" arg might be skipped (see "Presets" section below for more info)
-    // "postHtmlOptions" arg might be skipped
-    .process(html, options, preset, postHtmlOptions)
+    // "processOptions" arg might be skipped
+    .process(html, options, preset, processOptions)
     .then(function (result) {
         // result.html is minified
     })

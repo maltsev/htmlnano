@@ -1,5 +1,5 @@
 import { getTagName } from '../../helpers';
-import type { PostHTMLNodeLike } from '../../types';
+import type { HtmlNode } from '../../types';
 
 // <noscript> content applies only when scripting is disabled, and <template>
 // content is inert until it's cloned into the document. Both therefore form a
@@ -8,11 +8,11 @@ import type { PostHTMLNodeLike } from '../../types';
 // when — they apply.
 const isolatedScopeTags = new Set(['noscript', 'template']);
 
-export function isIsolatedScope(node: PostHTMLNodeLike) {
+export function isIsolatedScope(node: HtmlNode) {
     return isolatedScopeTags.has(getTagName(node));
 }
 
-export function isDeclarativeShadowTemplate(node: PostHTMLNodeLike) {
+export function isDeclarativeShadowTemplate(node: HtmlNode) {
     return typeof node !== 'string' && getTagName(node) === 'template'
         && Object.keys(node.attrs ?? {}).some(name => name.toLowerCase() === 'shadowrootmode');
 }

@@ -1,7 +1,6 @@
-import type PostHTML from 'posthtml';
+import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { getTagName, isComment } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
 
 const noWhitespaceCollapseElements = new Set([
     'script',
@@ -56,9 +55,9 @@ const validOptions = ['all', 'aggressive', 'conservative'];
 
 type CollapseType = 'all' | 'aggressive' | 'conservative';
 interface ParentInfo {
-    node: PostHTML.Node;
-    prevNode: PostHTML.Node | string | undefined;
-    nextNode: PostHTML.Node | string | undefined;
+    node: HtmlElement;
+    prevNode: HtmlElement | string | undefined;
+    nextNode: HtmlElement | string | undefined;
     /**
      * 'all' only: whether whitespace at the very start / end of this node's
      * content is rendered as a space separating two pieces of inline content.
@@ -69,9 +68,9 @@ interface ParentInfo {
 }
 
 /** Collapses redundant whitespaces */
-function collapseWhitespace(tree: PostHTMLTreeLike, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): PostHTMLTreeLike;
-function collapseWhitespace(tree: Array<PostHTML.Node | string>, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): Array<PostHTML.Node | string>;
-function collapseWhitespace(tree: PostHTMLTreeLike | Array<PostHTML.Node | string>, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo) {
+function collapseWhitespace(tree: HtmlTree, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): HtmlTree;
+function collapseWhitespace(tree: Array<HtmlElement | string>, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): Array<HtmlElement | string>;
+function collapseWhitespace(tree: HtmlTree | Array<HtmlElement | string>, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo) {
     collapseType = validOptions.includes(collapseType) ? collapseType : 'conservative';
     tree.forEach((node, index) => {
         if (typeof node === 'string') {
@@ -105,6 +104,7 @@ function collapseWhitespace(tree: PostHTMLTreeLike | Array<PostHTML.Node | strin
                  */
                 const isInlineContent = collapseType === 'all' && hasInlineContent(node);
 
+                if (typeof node.content === 'string') node.content = [node.content];
                 node.content = collapseWhitespace(node.content, options, collapseType, {
                     node,
                     prevNode: getAdjacentNode(tree, index, -1),
@@ -122,7 +122,7 @@ function collapseWhitespace(tree: PostHTMLTreeLike | Array<PostHTML.Node | strin
 
 function collapseRedundantWhitespaces(
     text: string, collapseType: CollapseType, shouldTrim = false, parent: ParentInfo | undefined,
-    prevNode: PostHTMLNodeLike | undefined, nextNode: PostHTMLNodeLike | undefined
+    prevNode: HtmlNode | undefined, nextNode: HtmlNode | undefined
 ) {
     if (!text || text.length === 0) {
         return NONE;
@@ -210,7 +210,7 @@ function collapseRedundantWhitespaces(
  * *is* rendered — it is what keeps the words apart — so exactly one space is
  * kept there, and nowhere else.
  */
-function collapseAllWhitespaces(text: string, tree: ArrayLike<PostHTMLNodeLike>, index: number, parent: ParentInfo | undefined) {
+function collapseAllWhitespaces(text: string, tree: ArrayLike<HtmlNode>, index: number, parent: ParentInfo | undefined) {
     if (!text) {
         return NONE;
     }
@@ -241,7 +241,7 @@ function collapseAllWhitespaces(text: string, tree: ArrayLike<PostHTMLNodeLike>,
  * that already ends with a whitespace brings its own separator, and once the
  * siblings run out the answer is the one the parent element inherited.
  */
-function isRenderedSpaceBefore(tree: ArrayLike<PostHTMLNodeLike>, index: number, parent: ParentInfo | undefined) {
+function isRenderedSpaceBefore(tree: ArrayLike<HtmlNode>, index: number, parent: ParentInfo | undefined) {
     for (let i = index - 1; i >= 0; i--) {
         const sibling = tree[i];
 
@@ -269,7 +269,7 @@ function isRenderedSpaceBefore(tree: ArrayLike<PostHTMLNodeLike>, index: number,
  * `false`, since a trailing space of theirs is their own text rather than a
  * separator.
  */
-function endsWithRenderedWhitespace(node: PostHTML.Node): boolean {
+function endsWithRenderedWhitespace(node: HtmlElement): boolean {
     if (noWhitespaceCollapseElements.has(getTagName(node))) {
         return false;
     }
@@ -298,7 +298,7 @@ function endsWithRenderedWhitespace(node: PostHTML.Node): boolean {
  * haven't been collapsed yet: when the next one is a text node that starts with
  * a whitespace, it keeps that separator itself, so this one doesn't have to.
  */
-function isRenderedSpaceAfter(tree: ArrayLike<PostHTMLNodeLike>, index: number, parent: ParentInfo | undefined) {
+function isRenderedSpaceAfter(tree: ArrayLike<HtmlNode>, index: number, parent: ParentInfo | undefined) {
     for (let i = index + 1; i < tree.length; i++) {
         const sibling = tree[i];
 
@@ -314,11 +314,11 @@ function isRenderedSpaceAfter(tree: ArrayLike<PostHTMLNodeLike>, index: number, 
     return parent?.spaceAfter ?? false;
 }
 
-function isNonRenderingNode(node: PostHTMLNodeLike) {
+function isNonRenderingNode(node: HtmlNode) {
     return nonRenderingElements.has(getTagName(node));
 }
 
-function getAdjacentNode(tree: ArrayLike<PostHTMLNodeLike>, index: number, direction: -1 | 1) {
+function getAdjacentNode(tree: ArrayLike<HtmlNode>, index: number, direction: -1 | 1) {
     for (let i = index + direction; i >= 0 && i < tree.length; i += direction) {
         const sibling = tree[i];
         // Unprocessed whitespace ahead is subject to the same block boundary.
@@ -335,13 +335,13 @@ function getAdjacentNode(tree: ArrayLike<PostHTMLNodeLike>, index: number, direc
  * renders as its content only, whatever that content is, so it is treated as
  * inline content — keeping a space that isn't needed is the harmless mistake.
  */
-function isInlineNode(node: PostHTML.Node) {
+function isInlineNode(node: HtmlElement) {
     if (typeof node.tag !== 'string') return true;
     const tag = getTagName(node);
     return noTrimWhitespacesArroundElements.has(tag) || tag.includes('-');
 }
 
-function hasInlineContent(node: PostHTML.Node) {
+function hasInlineContent(node: HtmlElement) {
     const tag = getTagName(node);
     return noTrimWhitespacesInsideElements.has(tag) || tag.includes('-');
 }
@@ -352,19 +352,19 @@ function hasInlineContent(node: PostHTML.Node) {
  * together with their whole subtree, are treated like <pre> and skipped, because
  * the recursion into `node.content` is what collapses descendant whitespace.
  */
-function hasWhitespacePreservingStyle(node: PostHTML.Node) {
+function hasWhitespacePreservingStyle(node: HtmlElement) {
     const styleAttribute = Object.keys(node.attrs ?? {}).find(name => name.toLowerCase() === 'style');
     const style = styleAttribute === undefined ? undefined : node.attrs?.[styleAttribute];
     return typeof style === 'string' && whitespacePreservingStylePattern.test(decodeHTMLAttribute(style));
 }
 
-function isTrimmableAroundNode(node: PostHTML.Node | string | undefined) {
+function isTrimmableAroundNode(node: HtmlElement | string | undefined) {
     if (!node) return true;
     if (typeof node === 'string') return isComment(node);
     return typeof node.tag === 'string' && !isInlineNode(node);
 }
 
-function isCommentNode(node: PostHTML.Node | string | undefined) {
+function isCommentNode(node: HtmlElement | string | undefined) {
     return typeof node === 'string' && isComment(node);
 }
 

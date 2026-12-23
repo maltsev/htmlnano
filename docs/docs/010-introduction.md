@@ -5,7 +5,7 @@ slug: /
 
 # Introduction
 
-htmlnano is a modular HTML minifier built on top of [PostHTML](https://github.com/posthtml/posthtml).
+htmlnano is a modular HTML minifier using [posthtml-parser](https://github.com/posthtml/posthtml-parser).
 Inspired by [cssnano](http://cssnano.co/).
 
 ## Why htmlnano
@@ -27,7 +27,7 @@ In most setups, the typical flow is:
 
 1. Start with a preset (`safe`, `ampSafe`, or `max`).
 2. Override only the modules you care about.
-3. Run htmlnano as the final PostHTML step.
+3. Run `htmlnano.process()` or add htmlnano as the final plugin in a PostHTML pipeline.
 
 ## Next steps
 

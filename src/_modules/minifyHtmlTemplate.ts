@@ -1,6 +1,5 @@
-import type PostHTML from 'posthtml';
+import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode, HtmlTree } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
 
 type NormalizedRule = {
@@ -48,7 +47,7 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
         const promises: Promise<void>[] = [];
         let inPlaintext = false;
 
-        function visit(nodes: PostHTMLNodeLike[], minify = true, inShadowRoot = false): void {
+        function visit(nodes: HtmlNode[], minify = true, inShadowRoot = false): void {
             for (const node of nodes) {
                 if (inPlaintext) return;
                 if (!node || typeof node === 'string') continue;
@@ -90,7 +89,6 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                 const templateOptions = nodeInShadowRoot ? shadowRootOptions : innerOptions;
                 const promise = (isTextElement
                     ? processHtml(collectNodeContent(tree, node), templateOptions, {}, { ...tree.options, skipParse: false })
-                    // @ts-expect-error -- PostHTML supports trees with skipParse, but its types accept only strings
                     : processHtml(content, templateOptions, {}, { ...tree.options, skipParse: true }))
                     .then((result) => {
                         if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
@@ -100,7 +98,7 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                         // not interpret serialized attribute values as text.
                         node.content = isTextElement
                             ? [result.html]
-                            : [...result.tree as unknown as PostHTMLNodeLike[]];
+                            : [...result.tree];
                     });
 
                 promises.push(promise);
@@ -178,7 +176,7 @@ function normalizeRule(rule: HtmlnanoTemplateRule): NormalizedRule | null {
     return null;
 }
 
-function matchesTemplateRule(node: PostHTML.Node, attrs: Record<string, string | boolean | void>, rules: NormalizedRule[]): boolean {
+function matchesTemplateRule(node: HtmlElement, attrs: Record<string, string | boolean | void>, rules: NormalizedRule[]): boolean {
     const tag = getTagName(node);
     if (!tag) {
         return false;
@@ -221,7 +219,7 @@ function matchesTemplateRule(node: PostHTML.Node, attrs: Record<string, string |
     return false;
 }
 
-function normalizeNodeAttrs(node: PostHTML.Node): Record<string, string | boolean | void> {
+function normalizeNodeAttrs(node: HtmlElement): Record<string, string | boolean | void> {
     if (!node.attrs) {
         return {};
     }
@@ -246,7 +244,7 @@ function normalizeAttrValue(attrName: string, value: string | boolean | void): s
     return value;
 }
 
-function collectNodeContent(tree: PostHTMLTreeLike, node: PostHTML.Node) {
+function collectNodeContent(tree: HtmlTree, node: HtmlElement) {
     if (!node.content) {
         return '';
     }

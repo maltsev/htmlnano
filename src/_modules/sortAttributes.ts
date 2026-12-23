@@ -1,4 +1,4 @@
-import type { HtmlnanoModule, PostHTMLTreeLike, SortAttributesOption } from '../types.js';
+import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types.js';
 import { resolveSortType } from './helpers/sortAttributesShared.js';
 
 class AttributeTokenChain {
@@ -6,7 +6,7 @@ class AttributeTokenChain {
     freqData = new Map<string, number>();
     sortOrder: Map<string, number> | null = null;
 
-    addFromNodeAttrs(nodeAttrs: Record<string, string | void>) {
+    addFromNodeAttrs(nodeAttrs: HtmlAttributes) {
         Object.keys(nodeAttrs).forEach((attrName) => {
             const attrNameLower = attrName.toLowerCase();
 
@@ -30,7 +30,7 @@ class AttributeTokenChain {
         this.sortOrder = new Map(_sortOrder.map(([attrName], index) => [attrName, index]));
     }
 
-    sortFromNodeAttrs(nodeAttrs: Record<string, string | void>) {
+    sortFromNodeAttrs(nodeAttrs: HtmlAttributes) {
         if (!this.sortOrder) {
             this.createSortOrder();
         }
@@ -66,9 +66,9 @@ const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
 
 export default mod;
 
-function sortAttributesInAlphabeticalOrder(tree: PostHTMLTreeLike) {
+function sortAttributesInAlphabeticalOrder(tree: HtmlTree) {
     tree.walk((node) => {
-        if (!node.attrs) {
+        if (typeof node === 'string' || !node.attrs) {
             return node;
         }
 
@@ -85,12 +85,12 @@ function sortAttributesInAlphabeticalOrder(tree: PostHTMLTreeLike) {
     return tree;
 }
 
-function sortAttributesByFrequency(tree: PostHTMLTreeLike) {
+function sortAttributesByFrequency(tree: HtmlTree) {
     const tokenchain = new AttributeTokenChain();
 
     // Traverse through tree to get frequency
     tree.walk((node) => {
-        if (!node.attrs) {
+        if (typeof node === 'string' || !node.attrs) {
             return node;
         }
 
@@ -101,7 +101,7 @@ function sortAttributesByFrequency(tree: PostHTMLTreeLike) {
 
     // Traverse through tree again, this time sort the attributes
     tree.walk((node) => {
-        if (!node.attrs) {
+        if (typeof node === 'string' || !node.attrs) {
             return node;
         }
 

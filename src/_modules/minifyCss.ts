@@ -30,6 +30,7 @@ const mod: HtmlnanoModule<MinifyCssOptions> = {
         const inlineJobs = new Map<string, CssJob>();
 
         tree.walk((node) => {
+            if (typeof node === 'string') return node;
             // Skip SRI, reasons are documented in "minifyJs" module
             if (node.attrs && 'integrity' in node.attrs) {
                 return node;

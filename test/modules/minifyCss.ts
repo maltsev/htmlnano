@@ -1,7 +1,6 @@
 import { expect } from 'expect';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import posthtml from 'posthtml';
 import { CssSyntaxError } from 'postcss';
 import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
@@ -10,7 +9,6 @@ import htmlnano from '../../dist/index.mjs';
 import advanced from 'cssnano/presets/advanced';
 import lite from 'cssnano/presets/lite';
 import minifyCssModule from '../../src/_modules/minifyCss.ts';
-import type { PostHTMLTreeLike } from '../../src/types.ts';
 
 describe('minifyCss', function () {
     this.timeout(3000);
@@ -102,8 +100,7 @@ describe('minifyCss', function () {
             '/*! keep */ font-weight: normal; padding: 0px 0px 0px 0px'
         ];
         const html = styles.map(style => `<div style='${style}'></div>`).join('');
-        const { tree } = await posthtml([]).process(html);
-        const sourceTree = tree as PostHTMLTreeLike;
+        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
         // An explicit per-plugin options object retains separate processing.
         await minifyCssModule.default!(sourceTree, {}, { options: {} });
 
@@ -120,8 +117,7 @@ describe('minifyCss', function () {
 
     it('should process nested inline rules separately', async () => {
         const html = '<div style="color: #ff0000; @media print { color: #0000ff; }"></div><div style="margin: 10px 10px 10px 10px"></div>';
-        const { tree } = await posthtml([]).process(html);
-        const sourceTree = tree as PostHTMLTreeLike;
+        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
         await minifyCssModule.default!(sourceTree, {}, { options: {} });
 
         await init(html, sourceTree.render(sourceTree), options);
@@ -248,15 +244,13 @@ describe('minifyCss', function () {
         const minifyCss = { recoverSyntaxErrors: true };
         await init(input, input, { minifyCss });
 
-        const { tree } = await posthtml([]).process(input);
-        const sourceTree = tree as PostHTMLTreeLike;
+        const { tree: sourceTree } = await htmlnano.process(input, {}, {});
         await minifyCssModule.default!(sourceTree, {}, minifyCss);
         expect(sourceTree.render(sourceTree)).toBe(input);
     });
 
     it('should retain the original if raw style closing text would be serialized', async () => {
-        const { tree } = await posthtml([]).process('<style></style>');
-        const sourceTree = tree as PostHTMLTreeLike;
+        const { tree: sourceTree } = await htmlnano.process('<style></style>', {}, {});
         const style = sourceTree[0];
         if (typeof style === 'string') throw new TypeError('Expected a style node');
         const css = 'p{--bad name: red;content:"</sTyLe >"}';
@@ -393,8 +387,7 @@ describe('minifyCss', function () {
 
     it('should skip empty inline and style-node content in source module execution', async () => {
         const html = '<style>   </style><div style=""></div><div integrity="example" style="color: #ff0000"></div>';
-        const { tree } = await posthtml([]).process(html);
-        const sourceTree = tree as PostHTMLTreeLike;
+        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
         const result = await minifyCssModule.default!(sourceTree, {}, safePreset.minifyCss);
 
@@ -403,8 +396,7 @@ describe('minifyCss', function () {
 
     it('should process style nodes and style attributes in source module execution', async () => {
         const html = '<style>h1 { color: #ff0000; margin: 10px 10px 10px 10px; }</style><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #0000ff"></div>';
-        const { tree } = await posthtml([]).process(html);
-        const sourceTree = tree as PostHTMLTreeLike;
+        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
         await minifyCssModule.default!(sourceTree, {}, safePreset.minifyCss);
 

@@ -372,8 +372,8 @@ describe('mergeStyles', () => {
             {
                 custom: [(tree) => {
                     tree.walk((node) => {
-                        if (node.tag === 'style' && Array.isArray(node.content)) {
-                            node.content = node.content.filter(child => typeof child === 'string').join('') as unknown as typeof node.content;
+                        if (typeof node !== 'string' && node.tag === 'style' && Array.isArray(node.content)) {
+                            node.content = node.content.filter(child => typeof child === 'string').join('');
                         }
 
                         return node;

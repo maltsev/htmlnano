@@ -1,4 +1,4 @@
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLTreeLike } from '../types';
+import type { HtmlnanoModule, HtmlnanoOptions, HtmlTree } from '../types';
 
 // In HTML, the first `>` ends a doctype even inside a quoted identifier.
 // Match the whole node so trailing content is never discarded.
@@ -18,10 +18,10 @@ const shortDoctype = '<!doctype html>';
  * compatibility.
  */
 function normalizeDoctype(
-    tree: PostHTMLTreeLike,
+    tree: HtmlTree,
     _options: Partial<HtmlnanoOptions>,
     moduleOptions: NonNullable<HtmlnanoOptions['normalizeDoctype']>
-): PostHTMLTreeLike {
+): HtmlTree {
     const doctypePattern = moduleOptions === 'html5' ? rHtml5Doctype : rDoctype;
 
     tree.forEach((node, index) => {

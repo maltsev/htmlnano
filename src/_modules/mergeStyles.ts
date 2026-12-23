@@ -1,14 +1,13 @@
-import type PostHTML from 'posthtml';
+import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractTextContentFromNode, getTagName, isAmpBoilerplate } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
 import { isIsolatedScope } from './helpers/isolatedScopes';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 
 const booleanAttrs = new Set(['amp-custom', 'disabled']);
 const skippedAttrs = new Set(['type', 'media']);
 
-function normalizeStyleType(attrs: PostHTML.NodeAttributes) {
+function normalizeStyleType(attrs: HtmlAttributes) {
     if (!attrs || typeof attrs.type !== 'string') {
         return 'text/css';
     }
@@ -16,7 +15,7 @@ function normalizeStyleType(attrs: PostHTML.NodeAttributes) {
     return attrs.type === '' ? 'text/css' : attrs.type.replace(/[A-Z]/g, letter => letter.toLowerCase());
 }
 
-function normalizeStyleMedia(attrs: PostHTML.NodeAttributes) {
+function normalizeStyleMedia(attrs: HtmlAttributes) {
     if (!attrs || typeof attrs.media !== 'string') {
         return 'all';
     }
@@ -30,8 +29,8 @@ function normalizeStyleMedia(attrs: PostHTML.NodeAttributes) {
     return media ? media.replace(/[\t\n\f\r ]+/g, ' ').replace(/[A-Z]/g, letter => letter.toLowerCase()) : 'all';
 }
 
-function normalizeStyleAttrs(attrs: PostHTML.NodeAttributes) {
-    const normalized = new Map<string, PostHTML.NodeAttributes[string]>();
+function normalizeStyleAttrs(attrs: HtmlAttributes) {
+    const normalized = new Map<string, HtmlAttributes[string]>();
     for (const [name, value] of Object.entries(attrs)) {
         const lowerName = name.replace(/[A-Z]/g, letter => letter.toLowerCase());
         // HTML ignores later attributes with the same ASCII case-insensitive name.
@@ -43,14 +42,14 @@ function normalizeStyleAttrs(attrs: PostHTML.NodeAttributes) {
     return Object.fromEntries(normalized);
 }
 
-function normalizeStyleAttrsForKey(attrs: PostHTML.NodeAttributes) {
+function normalizeStyleAttrsForKey(attrs: HtmlAttributes) {
     return normalizeAttrsForKey(attrs, {
         booleanAttrs,
         skippedAttrs
     });
 }
 
-function buildStyleKey(attrs: PostHTML.NodeAttributes) {
+function buildStyleKey(attrs: HtmlAttributes) {
     const keyObject: Record<string, string | boolean> = {
         type: normalizeStyleType(attrs),
         media: normalizeStyleMedia(attrs),
@@ -60,7 +59,7 @@ function buildStyleKey(attrs: PostHTML.NodeAttributes) {
     return JSON.stringify(Object.fromEntries(Object.entries(keyObject).sort()));
 }
 
-function extractStyleTextContent(node: PostHTML.Node) {
+function extractStyleTextContent(node: HtmlElement) {
     if (typeof node.content === 'string') {
         return node.content;
     }
@@ -130,7 +129,7 @@ function needsStyleBoundary(css: string) {
 // A <link rel="stylesheet"> pulls in external CSS at its position in the
 // document, so it participates in the cascade. Other rel values (e.g.
 // "preload") do not apply styles and must not break a merge group.
-function isStylesheetLink(attrs: PostHTML.NodeAttributes) {
+function isStylesheetLink(attrs: HtmlAttributes) {
     return typeof attrs.rel === 'string' && attrs.rel
         .replace(/[A-Z]/g, letter => letter.toLowerCase())
         .split(/[\t\n\f\r ]+/)
@@ -146,7 +145,7 @@ function isStylesheetLink(attrs: PostHTML.NodeAttributes) {
 // time and flush it whenever such a source is encountered.
 type MergeGroup = {
     key: string | null;
-    node: PostHTML.Node | null;
+    node: HtmlElement | null;
 };
 
 function flushGroup(group: MergeGroup) {
@@ -154,7 +153,7 @@ function flushGroup(group: MergeGroup) {
     group.node = null;
 }
 
-function mergeStylesInScope(nodes: Array<PostHTMLNodeLike>, group: MergeGroup) {
+function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
     nodes.forEach((node, index) => {
         if (typeof node !== 'object' || !node.tag) {
             return;

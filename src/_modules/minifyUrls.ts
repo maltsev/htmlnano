@@ -1,9 +1,8 @@
+import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
 import type RelateUrl from 'relateurl';
-import type PostHTML from 'posthtml';
 import { decodeHTMLAttribute } from 'entities';
 import { Buffer } from 'node:buffer';
 import { getTagName, optionalImport } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
 import { isSrcsetAttribute, parseSrcset } from './collapseAttributeWhitespace.js';
 import { escapeAttributeQuotes } from './helpers/attributeQuoting.js';
 import { collectProtectedNodes, createAttributeReferenceMinifier } from './minifyCharacterReferences.js';
@@ -75,7 +74,7 @@ const processModuleOptions = (options: MinifyUrlsOptions) => {
     return false;
 };
 
-const isLinkRelCanonical = (node: PostHTML.Node) => {
+const isLinkRelCanonical = (node: HtmlElement) => {
     const { attrs } = node;
     if (getTagName(node) !== 'link' || !attrs) return false;
 
@@ -123,6 +122,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
 
         let hasBaseHref = false;
         tree.walk((node) => {
+            if (typeof node === 'string') return node;
             if (getTagName(node) === 'base' && node.attrs
                 && Object.keys(node.attrs).some(name => name.toLowerCase() === 'href')) {
                 hasBaseHref = true;
@@ -132,7 +132,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
 
         const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
         tree.walk((node) => {
-            if (!node.attrs) return node;
+            if (typeof node === 'string' || !node.attrs) return node;
 
             const tag = getTagName(node);
             if (!tag) return node;
@@ -144,13 +144,14 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
             // Can't be excluded by isUriTypeAttribute()
             if (isLinkRelCanonical(node)) return node;
 
+            const element = node;
             function attributeSize(value: string) {
                 // Measure the attribute after character reference and quote handling.
-                if (minifyAttributeReferences && protectedNodes?.get(node) !== 'all') {
+                if (minifyAttributeReferences && protectedNodes?.get(element) !== 'all') {
                     value = minifyAttributeReferences(value, quoting);
                 }
                 const escaped = unquote ? escapeAttributeQuotes(value, quoting) : value;
-                const probe = { ...node, tag: 'div', attrs: { value: escaped }, content: [] };
+                const probe = { ...element, tag: 'div', attrs: { value: escaped }, content: [] };
                 return Buffer.byteLength(tree.render(probe, quoting));
             }
 
@@ -298,7 +299,7 @@ function relateUrlValue(relateUrl: RelateUrl, value: string, base: URL, getSize?
 }
 
 function minifyJavaScriptUrl(
-    node: PostHTML.Node,
+    node: HtmlElement,
     attrName: string,
     match: JavaScriptUrlMatch,
     terser: typeof import('terser') | null

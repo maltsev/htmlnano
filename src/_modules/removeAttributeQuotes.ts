@@ -26,7 +26,7 @@ const mod: HtmlnanoModule<RemoveAttributeQuotesOptions> = {
 
         const quoting = tree.options;
         tree.walk((node) => {
-            if (!node.attrs) return node;
+            if (typeof node === 'string' || !node.attrs) return node;
 
             for (const [name, value] of Object.entries(node.attrs)) {
                 if (typeof value !== 'string') continue;

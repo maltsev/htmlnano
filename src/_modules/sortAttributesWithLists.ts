@@ -1,7 +1,7 @@
 import { getTagName } from '../helpers';
 // class, rel, ping
 import { decodeHTMLAttribute } from 'entities';
-import type { HtmlnanoModule, PostHTMLTreeLike, SortAttributesOption } from '../types';
+import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types';
 import { isListAttribute } from './collapseAttributeWhitespace';
 import { canRenderApostrophe } from './helpers/attributeQuoting.js';
 import {
@@ -90,7 +90,7 @@ function splitListAttributeValues(attrValue: string) {
     return attrValue.split(/[\t\n\f\r ]+/).filter(Boolean);
 }
 
-function stringifyListAttributeValues(values: string[], tree: PostHTMLTreeLike) {
+function stringifyListAttributeValues(values: string[], tree: HtmlTree) {
     const value = values.join(' ');
     // Sorting can create a JSON-like value, which the renderer single-quotes
     // without escaping apostrophes. Keep them inside the attribute value.
@@ -100,11 +100,11 @@ function stringifyListAttributeValues(values: string[], tree: PostHTMLTreeLike) 
 }
 
 function walkListAttributes(
-    tree: PostHTMLTreeLike,
-    walkFn: (nodeAttrs: Record<string, string | void>, attrName: string, attrValues: string) => void
+    tree: HtmlTree,
+    walkFn: (nodeAttrs: HtmlAttributes, attrName: string, attrValues: string) => void
 ) {
     tree.walk((node) => {
-        if (!node.attrs) {
+        if (typeof node === 'string' || !node.attrs) {
             return node;
         }
 
@@ -132,7 +132,7 @@ function walkListAttributes(
     });
 }
 
-function sortAttributesWithListsInAlphabeticalOrder(tree: PostHTMLTreeLike) {
+function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree) {
     walkListAttributes(tree, (nodeAttrs, attrName, attrValues) => {
         const values = splitListAttributeValues(attrValues);
         if (values.length < 2) {
@@ -148,7 +148,7 @@ function sortAttributesWithListsInAlphabeticalOrder(tree: PostHTMLTreeLike) {
     return tree;
 }
 
-function sortAttributesWithListsByFrequency(tree: PostHTMLTreeLike) {
+function sortAttributesWithListsByFrequency(tree: HtmlTree) {
     const tokenChainObj: Record<string, ListAttributeTokenChain> = {};
 
     // Traverse through tree to get frequency

@@ -1,10 +1,9 @@
+import type { HtmlElement, HtmlNode, HtmlTree } from '../../types.js';
 import { html, parse } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';
-import type PostHTML from 'posthtml';
 import { getTagName } from '../../helpers.js';
-import type { PostHTMLNodeLike, PostHTMLTreeLike } from '../../types.js';
 
-type ForeignCandidate = PostHTML.Node & { closeAs?: 'slash' };
+type ForeignCandidate = HtmlElement & { closeAs?: 'slash' };
 
 // PostHTML's parser ignores self-closing slashes on these integration points
 // and their descendants, unless it enters another SVG or MathML root.
@@ -14,7 +13,7 @@ const postHtmlIntegrationPoints = new Set([
 
 const marker = '<!--htmlnano:empty-foreign-element-->';
 
-function collectCandidates(nodes: PostHTMLNodeLike[], inForeignContent: boolean, candidates: Set<ForeignCandidate>) {
+function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candidates: Set<ForeignCandidate>) {
     for (const node of nodes) {
         if (Array.isArray(node)) {
             collectCandidates(node, inForeignContent, candidates);
@@ -36,9 +35,9 @@ function collectCandidates(nodes: PostHTMLNodeLike[], inForeignContent: boolean,
 }
 
 /** Place markers on a copy so the original content stays intact. */
-function markCandidates(nodes: PostHTMLNodeLike[], candidates: Set<ForeignCandidate>): PostHTMLNodeLike[] {
+function markCandidates(nodes: HtmlNode[], candidates: Set<ForeignCandidate>): HtmlNode[] {
     return nodes.map((node) => {
-        if (Array.isArray(node)) return markCandidates(node, candidates) as unknown as PostHTMLNodeLike;
+        if (Array.isArray(node)) return markCandidates(node, candidates) as unknown as HtmlNode;
         if (!node || typeof node !== 'object') return node;
         if (candidates.has(node)) return { ...node, content: [marker] };
         const { content } = node;
@@ -65,7 +64,7 @@ function emptyForeignOffsets(markup: string, scriptingEnabled: boolean): Set<num
     return offsets;
 }
 
-export function selfCloseForeignElements(tree: PostHTMLTreeLike) {
+export function selfCloseForeignElements(tree: HtmlTree) {
     const options = tree.options;
     if (!options || options.xmlMode || options.singleTags
         || (options.closingSingleTag !== undefined && options.closingSingleTag !== 'closeAs')) return;
@@ -77,7 +76,7 @@ export function selfCloseForeignElements(tree: PostHTMLTreeLike) {
     // Record where the renderer puts each candidate's content, then parse the
     // exact markup with the markers removed. A PostHTML ancestor alone can't
     // establish namespace after an integration point, breakout or ignored tag.
-    const markedTree = markCandidates(tree, candidates) as PostHTMLTreeLike;
+    const markedTree = markCandidates(tree, candidates) as HtmlTree;
     const parts = tree.render(markedTree, options).split(marker);
     if (parts.length !== candidates.size + 1) return;
 

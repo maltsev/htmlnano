@@ -1,6 +1,6 @@
 import { getTagName, optionalImport } from '../helpers';
 import { decodeHTMLStrict, decodeXML } from 'entities';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
+import type { HtmlnanoModule, HtmlNode } from '../types';
 import type { Config as SvgoConfig, PluginConfig } from 'svgo';
 import { serializedContentNodes } from './helpers/serializedContent.js';
 
@@ -44,7 +44,6 @@ const mod: HtmlnanoModule<SvgoConfig> = {
 
             try {
                 const result = svgo.optimize(svgStr, svgoOptionsWithDefaults);
-                // @ts-expect-error -- remove this node
                 node.tag = false;
                 node.attrs = {};
                 // result.data is a string, we need to cast it to an array
@@ -69,7 +68,6 @@ const mod: HtmlnanoModule<SvgoConfig> = {
                     } catch {
                         fallbackSvgStr = svgStr;
                     }
-                    // @ts-expect-error -- remove this node
                     node.tag = false;
                     node.attrs = {};
                     node.content = [fallbackSvgStr];
@@ -96,7 +94,7 @@ function hasUnsafeNumericReferences(svg: string): boolean {
     return false;
 }
 
-function containsHtmlContent(node: PostHTMLNodeLike): boolean {
+function containsHtmlContent(node: HtmlNode): boolean {
     if (!node || typeof node !== 'object') return false;
 
     const tag = getTagName(node);

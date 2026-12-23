@@ -1,11 +1,10 @@
-import type PostHTML from 'posthtml';
+import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
 import { extractTextContentFromNode, getTagName } from '../helpers';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 import { getScriptType } from './helpers/getScriptType.js';
 
-function normalizeAsyncAttr(attrs: PostHTML.NodeAttributes) {
+function normalizeAsyncAttr(attrs: HtmlAttributes) {
     if (attrs.async === '') {
         (attrs as Record<string, string | boolean>).async = true;
     }
@@ -15,8 +14,8 @@ function normalizeAsyncAttr(attrs: PostHTML.NodeAttributes) {
     }
 }
 
-function normalizeScriptAttrs(attrs: PostHTML.NodeAttributes) {
-    const normalized = Object.create(null) as PostHTML.NodeAttributes;
+function normalizeScriptAttrs(attrs: HtmlAttributes) {
+    const normalized = Object.create(null) as HtmlAttributes;
 
     for (const [name, value] of Object.entries(attrs)) {
         const normalizedName = name.replace(/[A-Z]/g, letter => letter.toLowerCase());
@@ -37,7 +36,7 @@ const booleanAttrs = new Set(['async', 'defer', 'nomodule']);
 const skippedAttrs = new Set(['src', 'integrity', 'type']);
 const untouchedTags = new Set(['noscript', 'template', 'svg', 'math']);
 
-function normalizeScriptAttrsForKey(attrs: PostHTML.NodeAttributes, scriptType: string) {
+function normalizeScriptAttrsForKey(attrs: HtmlAttributes, scriptType: string) {
     return normalizeAttrsForKey(attrs, {
         baseAttrs: { type: scriptType },
         booleanAttrs,
@@ -45,7 +44,7 @@ function normalizeScriptAttrsForKey(attrs: PostHTML.NodeAttributes, scriptType: 
     });
 }
 
-function buildScriptKey(attrs: PostHTML.NodeAttributes, scriptType: string) {
+function buildScriptKey(attrs: HtmlAttributes, scriptType: string) {
     const normalizedAttrs = normalizeScriptAttrsForKey(attrs, scriptType);
     const keyObject: Record<string, string | boolean | number> = {
         ...normalizedAttrs
@@ -69,8 +68,8 @@ function needsScriptBoundary(scriptContent: string) {
 // Only sibling scripts separated by whitespace can share a merge group.
 // Moving code across another script or markup changes execution order or the
 // DOM available when it runs (including a meta CSP's position).
-function mergeScriptsInScope(nodes: PostHTMLNodeLike[]) {
-    let previousScript: PostHTML.Node | null = null;
+function mergeScriptsInScope(nodes: HtmlNode[]) {
+    let previousScript: HtmlElement | null = null;
     let previousIndex = -1;
     let previousKey: string | null = null;
 
@@ -114,7 +113,7 @@ function mergeScriptsInScope(nodes: PostHTMLNodeLike[]) {
                 // HTML close comments in the next script. No lexer is needed.
                 scriptContent += '\n;\n';
 
-                node.content = node.content || [];
+                node.content = typeof node.content === 'string' ? [node.content] : node.content ?? [];
                 node.content.unshift(scriptContent);
             }
 

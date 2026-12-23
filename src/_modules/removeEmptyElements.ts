@@ -1,6 +1,5 @@
-import type PostHTML from 'posthtml';
+import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
 export type RemoveWithAttributesOption = boolean | 'presentational' | string[];
@@ -128,11 +127,11 @@ function normalizeOptions(moduleOptions: Partial<RemoveEmptyElementsConfig>): No
     };
 }
 
-function hasAttributes(node: PostHTML.Node) {
+function hasAttributes(node: HtmlElement) {
     return !!node.attrs && Object.keys(node.attrs).length > 0;
 }
 
-function hasOnlyAllowedAttributes(node: PostHTML.Node, allowedAttributes: string[]) {
+function hasOnlyAllowedAttributes(node: HtmlElement, allowedAttributes: string[]) {
     return Object.keys(node.attrs || {})
         .every(attribute => allowedAttributes.includes(attribute.toLowerCase()));
 }
@@ -141,7 +140,7 @@ function isCustomElement(tag: string) {
     return tag.includes('-');
 }
 
-function isEmptyContent(content: PostHTML.Node['content'], ignoreComments: boolean) {
+function isEmptyContent(content: HtmlElement['content'], ignoreComments: boolean) {
     if (!content) {
         return true;
     }
@@ -155,7 +154,7 @@ function isEmptyContent(content: PostHTML.Node['content'], ignoreComments: boole
         && (child === '' || ignoreComments && isComment(child) && !isConditionalComment(child.toLowerCase())));
 }
 
-function shouldRemoveNode(node: PostHTML.Node, options: NormalizedOptions) {
+function shouldRemoveNode(node: HtmlElement, options: NormalizedOptions) {
     const tag = getTagName(node);
     if (!tag) {
         return false;
@@ -186,8 +185,8 @@ function shouldRemoveNode(node: PostHTML.Node, options: NormalizedOptions) {
     return isEmptyContent(node.content, !textElements.has(tag));
 }
 
-function pruneNodes(nodes: PostHTMLNodeLike[], options: NormalizedOptions, state: { inPlaintext: boolean }) {
-    const result: PostHTMLNodeLike[] = [];
+function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPlaintext: boolean }) {
+    const result: HtmlNode[] = [];
     let removedElement = false;
 
     for (const node of nodes) {

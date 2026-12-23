@@ -1,5 +1,5 @@
 import { getTagName, isComment, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
+import type { HtmlnanoModule, HtmlNode } from '../types';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
 const MATCH_EXCERPT_REGEXP = /^\s*more\b/i;
@@ -22,7 +22,7 @@ const mod: HtmlnanoModule<RemoveCommentsOptions> = {
         const preserveAstroComments = removeType === 'safe';
         let inPlaintext = false;
 
-        function visit(nodes: PostHTMLNodeLike[], inAstroIsland = false): void {
+        function visit(nodes: HtmlNode[], inAstroIsland = false): void {
             let writeIndex = 0;
             let removedComment = false;
             const leadingAstroComments = preserveAstroComments && !inAstroIsland
@@ -67,7 +67,7 @@ const mod: HtmlnanoModule<RemoveCommentsOptions> = {
 
 export default mod;
 
-function findLeadingAstroComments(nodes: PostHTMLNodeLike[]): Set<number> {
+function findLeadingAstroComments(nodes: HtmlNode[]): Set<number> {
     const comments = new Set<number>();
     let beforeIsland = false;
 
@@ -91,7 +91,7 @@ function findLeadingAstroComments(nodes: PostHTMLNodeLike[]): Set<number> {
     return comments;
 }
 
-function isCommentToRemove(text: PostHTMLNodeLike, removeType: Partial<RemoveCommentsOptions>): boolean {
+function isCommentToRemove(text: HtmlNode, removeType: Partial<RemoveCommentsOptions>): boolean {
     if (typeof text !== 'string') {
         return false;
     }

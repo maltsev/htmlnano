@@ -1,7 +1,6 @@
-import type PostHTML from 'posthtml';
+import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractTextContentFromNode, getTagName, isEventHandler, optionalImport } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
 import { getScriptType } from './helpers/getScriptType.js';
 
@@ -20,6 +19,7 @@ const mod: HtmlnanoModule<MinifyOptions> = {
         let p: Promise<void> | undefined;
 
         tree.walk((node) => {
+            if (typeof node === 'string') return node;
             const nodeAttrs = normalizeScriptAttrs(node.attrs || {}, tree.options?.decodeEntities === true);
 
             /**
@@ -66,8 +66,8 @@ const mod: HtmlnanoModule<MinifyOptions> = {
 
 export default mod;
 
-function normalizeScriptAttrs(attrs: PostHTML.NodeAttributes, decoded: boolean) {
-    const normalized = Object.create(null) as PostHTML.NodeAttributes;
+function normalizeScriptAttrs(attrs: HtmlAttributes, decoded: boolean) {
+    const normalized = Object.create(null) as HtmlAttributes;
     for (const [name, value] of Object.entries(attrs)) {
         const normalizedName = name.toLowerCase();
         if (!(normalizedName in normalized)) {
@@ -154,7 +154,7 @@ function resolveOnAttrTerserOptions(terserOptions: MinifyOptions) {
     return resolved;
 }
 
-function applySmartQuoteOptions(tree: PostHTMLTreeLike) {
+function applySmartQuoteOptions(tree: HtmlTree) {
     const quoteState = analyzeTreeQuotes(tree);
     if (!quoteState.needsSmartQuotes || quoteState.hasMixedQuotes) {
         return;
@@ -165,12 +165,12 @@ function applySmartQuoteOptions(tree: PostHTMLTreeLike) {
     tree.options.replaceQuote ??= false;
 }
 
-function analyzeTreeQuotes(tree: PostHTMLTreeLike) {
+function analyzeTreeQuotes(tree: HtmlTree) {
     let needsSmartQuotes = false;
     let hasMixedQuotes = false;
 
     tree.walk((node) => {
-        if (!node || !node.attrs) {
+        if (!node || typeof node === 'string' || !node.attrs) {
             return node;
         }
 
@@ -204,7 +204,7 @@ function analyzeTreeQuotes(tree: PostHTMLTreeLike) {
     };
 }
 
-function collectSvgScripts(nodes: PostHTMLNodeLike[], inSvg = false, scripts = new WeakSet<object>()): WeakSet<object> {
+function collectSvgScripts(nodes: HtmlNode[], inSvg = false, scripts = new WeakSet<object>()): WeakSet<object> {
     for (const node of nodes) {
         if (!node || typeof node !== 'object') continue;
         const tag = getTagName(node);
@@ -215,7 +215,7 @@ function collectSvgScripts(nodes: PostHTMLNodeLike[], inSvg = false, scripts = n
     return scripts;
 }
 
-function processScriptNode(scriptNode: PostHTML.Node, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {
+function processScriptNode(scriptNode: HtmlElement, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {
     let js = extractTextContentFromNode(scriptNode).trim();
     if (!js.length) {
         return;
@@ -268,7 +268,7 @@ function processScriptNode(scriptNode: PostHTML.Node, terserOptions: MinifyOptio
         });
 }
 
-function processNodeWithOnAttrs(node: PostHTML.Node, terserOptions: MinifyOptions, terser: typeof import('terser'), decoded = false) {
+function processNodeWithOnAttrs(node: HtmlElement, terserOptions: MinifyOptions, terser: typeof import('terser'), decoded = false) {
     const onAttrTerserOptions = resolveOnAttrTerserOptions(terserOptions);
 
     const promises: Promise<void>[] = [];

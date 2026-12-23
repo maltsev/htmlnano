@@ -26,7 +26,6 @@ describe('[helpers]', () => {
         });
 
         it('should return an empty string for tagless nodes', () => {
-            // @ts-expect-error -- PostHTML supports tag: false wrappers at runtime
             expect(getTagName({ tag: false })).toBe('');
             expect(getTagName({ content: ['text'] })).toBe('');
             expect(getTagName({ tag: '' })).toBe('');

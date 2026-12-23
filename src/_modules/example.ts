@@ -61,7 +61,7 @@ const mod: HtmlnanoModule<ModuleOptions> = {
      * If you need to access the entire tree (for context like previous and next nodes, parent nodes, etc.)
      * Modify the entire tree. Optional.
      *
-     * @param {import('../types').PostHTMLTreeLike} tree - PostHTML tree (https://github.com/posthtml/posthtml/blob/master/README.md)
+     * @param {import('../types').HtmlTree} tree - Parsed HTML tree
      * @param {Partial<import('../types').HtmlnanoOptions>} options - Options that were passed to htmlnano
      * @param {ModuleOptions} moduleOptions — Module options. For most modules this is just "true" (indication that the module was enabled)
      * @return {object | Promise} - Return the modified tree.

@@ -1,6 +1,4 @@
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLTreeLike } from '../types';
-
-type CustomModule = (tree: PostHTMLTreeLike, options: Partial<HtmlnanoOptions>) => PostHTMLTreeLike | Promise<PostHTMLTreeLike>;
+import type { CustomModule, HtmlnanoModule } from '../types.js';
 
 /** Meta-module that runs custom modules */
 const mod: HtmlnanoModule<CustomModule[]> = {

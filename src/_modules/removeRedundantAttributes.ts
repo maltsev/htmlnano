@@ -190,7 +190,7 @@ const mod: HtmlnanoModule = {
             if (!node.tag) return attrs;
 
             const newAttrs = attrs;
-            const attrsRecord = attrs as Attrs;
+            const attrsRecord = attrs;
 
             if (tagsHaveMissingValueDefaultAttributes.has(node.tag)) {
                 const tagRedundantAttributes = missingValueDefaultAttributes[node.tag];

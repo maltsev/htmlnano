@@ -1,15 +1,12 @@
-import posthtml from 'posthtml';
+import { createTree } from './tree.js';
 import { render } from './render.js';
-import type { RenderOptions } from './render.js';
 import { parser } from 'posthtml-parser';
-import type { Options as ParserOptions } from 'posthtml-parser';
 import { cosmiconfigSync } from 'cosmiconfig';
 import { hasOwn } from './helpers.js';
 import safePreset from './presets/safe.js';
 import ampSafePreset from './presets/ampSafe.js';
 import maxPreset from './presets/max.js';
-import type { HtmlnanoModule, HtmlnanoModuleAttrsHandler, HtmlnanoModuleContentHandler, HtmlnanoModuleNodeHandler, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, PostHTMLTreeLike } from './types';
-import type PostHTML from 'posthtml';
+import type { HtmlnanoModule, HtmlnanoModuleAttrsHandler, HtmlnanoModuleContentHandler, HtmlnanoModuleNodeHandler, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessOptions, HtmlInput, HtmlTree } from './types';
 import { serializedContentNodes } from './_modules/helpers/serializedContent.js';
 import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
 
@@ -179,13 +176,14 @@ const modules = {
 const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {}, presetRun?: HtmlnanoPreset) {
     const [configuredOptions, preset] = loadConfig(optionsRun, presetRun);
 
-    const minifier: PostHTML.Plugin<never> = async (_tree) => {
-        const tree = (_tree as unknown) as PostHTMLTreeLike;
+    const minifier = async (input: { walk: unknown }) => {
+        // PostHTML's plugin types describe the root array as a single node.
+        const tree = input as HtmlTree;
 
         const nodeHandlers: HtmlnanoModuleNodeHandler[] = [];
         const attrsHandlers: HtmlnanoModuleAttrsHandler[] = [];
         const contentsHandlers: HtmlnanoModuleContentHandler[] = [];
-        const finalPasses: Array<(tree: PostHTMLTreeLike) => Promise<PostHTMLTreeLike>> = [];
+        const finalPasses: Array<(tree: HtmlTree) => Promise<HtmlTree>> = [];
 
         // Each invocation needs its own identity for state shared by module hooks.
         const options = { ...preset, ...configuredOptions };
@@ -244,7 +242,7 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
                 nodeHandlers.push(mod.onNode(options, typedModuleOptions));
             }
             if (typeof mod.default === 'function') {
-                const runModule = async (tree: PostHTMLTreeLike) => await mod.default!(tree, options, typedModuleOptions);
+                const runModule = async (tree: HtmlTree) => await mod.default!(tree, options, typedModuleOptions);
 
                 if (finalPassModules.has(moduleName)) {
                     finalPasses.push(runModule);
@@ -254,7 +252,7 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
             }
         }
 
-        const runFinalPasses = async (tree: PostHTMLTreeLike) => {
+        const runFinalPasses = async (tree: HtmlTree) => {
             for (const runModule of finalPasses) {
                 tree = await runModule(tree);
             }
@@ -269,7 +267,7 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
         return promise.then((tree) => {
             tree.walk((node) => {
                 if (node) {
-                    if (node.attrs && typeof node.attrs === 'object') {
+                    if (typeof node !== 'string' && node.attrs && typeof node.attrs === 'object') {
                         // Convert all attrs' key to lower case
                         let newAttrsObj: Record<string, string | boolean | void> = {};
                         Object.entries(node.attrs).forEach(([attrName, attrValue]) => {
@@ -280,10 +278,10 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
                             newAttrsObj = handler(newAttrsObj, node);
                         }
 
-                        node.attrs = newAttrsObj as PostHTML.NodeAttributes;
+                        node.attrs = newAttrsObj;
                     }
 
-                    if (node.content && !serializedContentNodes.has(node)) {
+                    if (typeof node !== 'string' && node.content && !serializedContentNodes.has(node)) {
                         node.content = typeof node.content === 'string' ? [node.content] : node.content;
 
                         if (Array.isArray(node.content) && node.content.length > 0) {
@@ -296,7 +294,7 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
 
                     for (const handler of nodeHandlers) {
                         if (handler) {
-                            node = handler(node) as PostHTML.Node;
+                            node = handler(node);
                         }
                     }
                 }
@@ -333,25 +331,21 @@ export function getRequiredOptionalDependencies(optionsRun: HtmlnanoOptions, pre
     return [...new Set(dependencies)];
 }
 
-export function process(
-    html: string,
+export async function process(
+    html: HtmlInput,
     options?: HtmlnanoOptions,
     preset?: HtmlnanoPreset,
-    postHtmlOptions?: Omit<PostHTML.Options, 'render'> & ParserOptions & RenderOptions
+    processOptions: ProcessOptions = {}
 ) {
-    // PostHTML's bundled parser treats textarea content as HTML rather than RCDATA.
-    const settings = { ...postHtmlOptions, parser: postHtmlOptions?.parser ?? parser, render: undefined };
-    const processor = posthtml([htmlnano(options, preset)]);
-    // PostHTML stores options.render globally, even for concurrent processors.
-    // Bind the renderer to this instance for tree.render and the lazy HTML getter.
-    Object.assign(processor, { render });
-    return processor.process(html, settings).then(({ tree, messages }) => ({
+    const minify = htmlnano(options, preset);
+    const tree = await minify(createTree(html, processOptions));
+    return {
         tree,
-        messages,
+        messages: tree.messages,
         get html() {
-            return render(tree, settings);
+            return render(tree, tree.options);
         }
-    }));
+    };
 }
 
 // https://github.com/webpack-contrib/html-minimizer-webpack-plugin/blob/faca00f2219514bc671c5942685721f0b5dbaa70/src/utils.js#L74
