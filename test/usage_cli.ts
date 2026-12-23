@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 describe('[cli]', () => {
-    const distDir = path.resolve(__dirname, '../dist');
-    const bin = path.resolve(distDir, 'bin.js');
+    const { bin: executable } = require('../package.json') as { bin: string };
+    const bin = path.resolve(__dirname, '..', executable);
+    const distDir = path.dirname(bin);
 
     const inputHtml = ' <div><!-- foo --><i>Hello</i> <i>world!</i></div> \n';
     const minifiedHtml = '<div><i>Hello</i> <i>world!</i></div>';

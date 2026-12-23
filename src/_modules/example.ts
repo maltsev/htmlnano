@@ -9,7 +9,7 @@ export interface ModuleOptions {
     // Define module options here, if needed
 }
 
-const mod: HtmlnanoModule<ModuleOptions> = {
+export const exampleModule: HtmlnanoModule<ModuleOptions> = {
     /**
      * Modify attributes of node. Optional.
      *
@@ -66,10 +66,7 @@ const mod: HtmlnanoModule<ModuleOptions> = {
      * @param {ModuleOptions} moduleOptions — Module options. For most modules this is just "true" (indication that the module was enabled)
      * @return {object | Promise} - Return the modified tree.
      */
-    default(tree, moduleOptions) {
-        // Module filename (example.es6), exported default function name (example),
-        // and test filename (example.js) must be the same.
-
+    onTree(tree, options, moduleOptions) {
         // You can traverse the tree...
         tree.walk((node) => {
             // ...and make some minifications
@@ -80,6 +77,3 @@ const mod: HtmlnanoModule<ModuleOptions> = {
         return tree;
     },
 };
-
-// Finally, export the module, you can use either default or named export, depends on how you will import your module later.
-export default mod;

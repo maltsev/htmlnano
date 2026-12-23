@@ -2,7 +2,7 @@ import { init } from '../htmlnano.ts';
 import { expect } from 'expect';
 import { parse, serialize } from 'parse5';
 import { render } from '../../dist/index.mjs';
-import normalizeDoctypeModule from '../../src/_modules/normalizeDoctype.ts';
+import { normalizeDoctypeModule } from '../../src/_modules/normalizeDoctype.ts';
 import type { HtmlTree } from '../../src/types.ts';
 
 describe('normalizeDoctype', () => {
@@ -165,7 +165,7 @@ describe('normalizeDoctype', () => {
 
         for (const { name, input, expected } of cases) {
             it(`handles ${name}`, () => {
-                const result = normalizeDoctypeModule.default!(input, {}, 'html5');
+                const result = normalizeDoctypeModule.onTree!(input, {}, 'html5');
 
                 expect(result).toStrictEqual(expected);
             });
@@ -187,7 +187,7 @@ describe('normalizeDoctype', () => {
             for (const { name, input } of cases) {
                 it(`should preserve a string containing ${name}`, () => {
                     const tree = [{ type: 'doctype', value: input }] as HtmlTree;
-                    const result = normalizeDoctypeModule.default!(tree, {}, mode);
+                    const result = normalizeDoctypeModule.onTree!(tree, {}, mode);
 
                     expect(result).toBe(tree);
                     expect(result).toStrictEqual([{ type: 'doctype', value: input }]);
@@ -200,7 +200,7 @@ describe('normalizeDoctype', () => {
                     { type: 'element', tag: 'script', content: [{ type: 'text', value: 'alert(1)' }] }
                 ] as unknown as HtmlTree;
                 const original = render(tree);
-                const normalized = render(await normalizeDoctypeModule.default!(tree, {}, mode));
+                const normalized = render(await normalizeDoctypeModule.onTree!(tree, {}, mode));
 
                 expect(normalized).toBe(original);
                 expect(serialize(parse(normalized))).toBe(

@@ -2,9 +2,9 @@ import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
-export type RemoveWithAttributesOption = boolean | 'presentational' | string[];
+type RemoveWithAttributesOption = boolean | 'presentational' | string[];
 
-export interface RemoveEmptyElementsOptions {
+interface RemoveEmptyElementsOptions {
     removeWithAttributes?: RemoveWithAttributesOption;
 }
 
@@ -226,13 +226,11 @@ function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPl
     return result;
 }
 
-const mod: HtmlnanoModule<RemoveEmptyElementsConfig> = {
-    default(tree, _options, moduleOptions) {
+export const removeEmptyElementsModule: HtmlnanoModule<RemoveEmptyElementsConfig> = {
+    onTree(tree, _options, moduleOptions) {
         const normalizedOptions = normalizeOptions(moduleOptions);
         const pruned = pruneNodes(tree, normalizedOptions, { inPlaintext: false });
         tree.splice(0, tree.length, ...pruned);
         return tree;
     }
 };
-
-export default mod;

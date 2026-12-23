@@ -1,6 +1,6 @@
 import { expect } from 'expect';
 import { defaultTreeAdapter, html, parse, parseFragment } from 'parse5';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { initIdempotent } from '../htmlnano.ts';
 
 describe('self-closing foreign elements with minifySvg disabled', () => {

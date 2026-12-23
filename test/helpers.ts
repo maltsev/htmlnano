@@ -137,6 +137,19 @@ describe('[helpers]', () => {
             expect(await optionalImport('null')).toBe(null);
         });
 
+        it('warns about a missing dependency only when requested', async () => {
+            const warnings: string[] = [];
+            const warn = console.warn;
+            console.warn = (message: string) => warnings.push(message);
+            try {
+                expect(await optionalImport('missing-htmlnano-dependency', 'example')).toBeNull();
+                expect(await optionalImport('missing-htmlnano-dependency', 'example', true)).toBeNull();
+                expect(warnings).toEqual([`You have to install "missing-htmlnano-dependency" in order to use htmlnano's "example" module`]);
+            } finally {
+                console.warn = warn;
+            }
+        });
+
         it('should rethrow non-module-not-found errors', async () => {
             const moduleUrl = `${process.cwd()}/test/fixtures/optionalImportThrows.cjs`;
 

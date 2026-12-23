@@ -16,8 +16,8 @@ const textElements = new Set([
 export type RemoveCommentsOptions = boolean | RegExp | ((comment: string) => boolean) | string;
 
 /** Removes HTML comments */
-const mod: HtmlnanoModule<RemoveCommentsOptions> = {
-    default(tree, _, removeType) {
+export const removeCommentsModule: HtmlnanoModule<RemoveCommentsOptions> = {
+    onTree(tree, _, removeType) {
         removeType = normalizeRemoveType(removeType);
         const preserveAstroComments = removeType === 'safe';
         let inPlaintext = false;
@@ -64,8 +64,6 @@ const mod: HtmlnanoModule<RemoveCommentsOptions> = {
         return tree;
     }
 };
-
-export default mod;
 
 function findLeadingAstroComments(nodes: HtmlNode[]): Set<number> {
     const comments = new Set<number>();

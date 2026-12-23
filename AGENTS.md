@@ -99,7 +99,7 @@ You can only omit `npm run build` if you haven't changed the main code, only the
 
 ## Project Conventions
 
-- Modules live in `src/_modules/` and export a default `HtmlnanoModule`.
+- Modules live in `src/_modules/` and export a named `HtmlnanoModule`. Register it in `src/_modules/index.ts` under its option name.
 - Presets live in `src/presets/` and list enabled module keys.
 - Add tests in `test/modules/` for new modules.
 - Update docs for new modules or preset changes. `docs/versioned_docs/` contains the docs for the released version, so don't update them unless it also applies for the currently released version.

@@ -16,7 +16,8 @@ npm install htmlnano
 ```
 
 ```js
-const htmlnano = require('htmlnano');
+import { process as processHtml, presets } from 'htmlnano';
+
 const options = {
     removeEmptyAttributes: false, // Disable the module "removeEmptyAttributes"
     collapseWhitespace: 'conservative' // Pass options to the module "collapseWhitespace"
@@ -27,10 +28,7 @@ const processOptions = {
     quoteAllAttributes: false // Omit quotes where HTML allows it
 };
 
-htmlnano
-    // "preset" arg might be skipped (see "Presets" section below for more info)
-    // "processOptions" arg might be skipped
-    .process(html, options, preset, processOptions)
+processHtml(html, options, presets.safe, processOptions)
     .then(function (result) {
         // result.html is minified
     })

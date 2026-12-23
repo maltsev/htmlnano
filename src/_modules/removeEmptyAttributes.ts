@@ -79,7 +79,7 @@ const whitespaceOnlyAttrs = new Set([
 // Checkbox/radio default to "on"; submit/reset buttons have default labels.
 const inputTypesWithValueDefaults = new Set(['checkbox', 'radio', 'submit', 'reset']);
 
-const mod: HtmlnanoModule = {
+export const removeEmptyAttributesModule: HtmlnanoModule = {
     onAttrs() {
         return (attrs, node) => {
             const newAttrs = { ...attrs };
@@ -132,4 +132,3 @@ const mod: HtmlnanoModule = {
         };
     }
 };
-export default mod;

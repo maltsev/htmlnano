@@ -127,11 +127,11 @@ const missingValueDefaultEmptyStringAttributes: Record<string, Record<string, st
 
 const tagsHasMissingValueDefaultEmptyStringAttributes = new Set(Object.keys(missingValueDefaultEmptyStringAttributes));
 
-export interface CollapseBooleanAttributesOptions {
+interface CollapseBooleanAttributesOptions {
     amphtml: boolean;
 }
 
-const mod: HtmlnanoModule<CollapseBooleanAttributesOptions> = {
+export const collapseBooleanAttributesModule: HtmlnanoModule<CollapseBooleanAttributesOptions> = {
     onAttrs(options, moduleOptions) {
         return (attrs, node) => {
             const tagName = getTagName(node);
@@ -226,5 +226,3 @@ const mod: HtmlnanoModule<CollapseBooleanAttributesOptions> = {
         };
     }
 };
-
-export default mod;

@@ -9,7 +9,9 @@ import maxPreset from './presets/max.js';
 import type { HtmlnanoModule, HtmlnanoModuleAttrsHandler, HtmlnanoModuleContentHandler, HtmlnanoModuleNodeHandler, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessOptions, HtmlInput, HtmlTree } from './types';
 import { serializedContentNodes } from './_modules/helpers/serializedContent.js';
 import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
+import * as modules from './_modules/index.js';
 
+export { defaultRules as defaultTemplateRules } from './_modules/minifyHtmlTemplate.js';
 export type * from './types';
 export { parser, render };
 export type { ParserOptions } from './parser.js';
@@ -83,98 +85,8 @@ const optionalDependencies = {
     minifySvg: ['svgo']
 } satisfies Partial<Record<keyof HtmlnanoOptions, string[]>>;
 
-/**
- * And the old mixing named export and default export again.
- *
- * TL; DR: our bundler has bundled our mixed default/named export module into a "exports" object,
- * and when dynamically importing a CommonJS module using "import" instead of "require", Node.js wraps
- * another layer of default around the "exports" object.
- *
- * The longer version:
- *
- * The bundler we are using outputs:
- *
- * ESM: export { [named], xxx as default }
- * CJS: exports.default = xxx; exports.[named] = ...; exports.__esModule = true;
- *
- * With ESM, the Module object looks like this:
- *
- * ```js
- * Module {
- *   default: xxx,
- *   [named]: ...,
- * }
- * ```
- *
- * With CJS, Node.js handles dynamic import differently. Node.js doesn't respect `__esModule`,
- * and will wrongly treat a CommonJS module as ESM, i.e. assign the "exports" object on its
- * own "default" on the "Module" object.
- *
- * Now we have:
- *
- * ```js
- * Module {
- *   // this is actually the "exports" inside among "exports.__esModule", "exports.[named]", and "exports.default"
- *   default: {
- *     __esModule: true,
- *     // This is the actual "exports.default"
- *     default: xxx
- *   }
- * }
- * ```
- */
-const interop = <T>(imported: Promise<object>): Promise<HtmlnanoModule<T>> => imported.then((mod) => {
-    let htmlnanoModule;
-    while ('default' in mod) {
-        htmlnanoModule = mod;
-        mod = mod.default as object;
-        // If we find any htmlnano module hook methods, we know this object is a htmlnano module, return directly
-        if ('onAttrs' in mod || 'onContent' in mod || 'onNode' in mod) {
-            return mod as HtmlnanoModule<T>;
-        }
-    }
-
-    if (htmlnanoModule && typeof htmlnanoModule.default === 'function') {
-        return htmlnanoModule as HtmlnanoModule<T>;
-    }
-
-    throw new TypeError('The imported module is not a valid htmlnano module');
-});
-
-const modules = {
-    collapseAttributeWhitespace: () => interop(import('./_modules/collapseAttributeWhitespace')),
-    collapseBooleanAttributes: () => interop(import('./_modules/collapseBooleanAttributes')),
-    collapseWhitespace: () => interop(import('./_modules/collapseWhitespace')),
-    custom: () => interop(import('./_modules/custom')),
-    deduplicateAttributeValues: () => interop(import('./_modules/deduplicateAttributeValues')),
-    // example: () => import('./_modules/example.mjs'),
-    mergeScripts: () => interop(import('./_modules/mergeScripts')),
-    mergeStyles: () => interop(import('./_modules/mergeStyles')),
-    minifyCharacterReferences: () => interop(import('./_modules/minifyCharacterReferences')),
-    minifyConditionalComments: () => interop(import('./_modules/minifyConditionalComments')),
-    minifyCss: () => interop(import('./_modules/minifyCss')),
-    minifyHtmlTemplate: () => interop(import('./_modules/minifyHtmlTemplate')),
-    minifyJs: () => interop(import('./_modules/minifyJs')),
-    minifyJson: () => interop(import('./_modules/minifyJson')),
-    minifyAttributes: () => interop(import('./_modules/minifyAttributes')),
-    minifySvg: () => interop(import('./_modules/minifySvg')),
-    minifyUrls: () => interop(import('./_modules/minifyUrls')),
-    normalizeAttributeValues: () => interop(import('./_modules/normalizeAttributeValues')),
-    normalizeDoctype: () => interop(import('./_modules/normalizeDoctype')),
-    removeAttributeQuotes: () => interop(import('./_modules/removeAttributeQuotes')),
-    removeComments: () => interop(import('./_modules/removeComments')),
-    removeEmptyAttributes: () => interop(import('./_modules/removeEmptyAttributes')),
-    removeEmptyElements: () => interop(import('./_modules/removeEmptyElements')),
-    removeOptionalTags: () => interop(import('./_modules/removeOptionalTags')),
-    removeRedundantAttributes: () => interop(import('./_modules/removeRedundantAttributes')),
-    removeUnusedCss: () => interop(import('./_modules/removeUnusedCss')),
-    removeXmlLeftovers: () => interop(import('./_modules/removeXmlLeftovers')),
-    sortAttributes: () => interop(import('./_modules/sortAttributes')),
-    sortAttributesWithLists: () => interop(import('./_modules/sortAttributesWithLists'))
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- module options vary per module
-} satisfies Record<string, () => Promise<HtmlnanoModule<any>>>;
-
-const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {}, presetRun?: HtmlnanoPreset) {
+/** Create a reusable pipeline for existing HTML trees. */
+export function createMinifier(optionsRun: HtmlnanoOptions = {}, presetRun?: HtmlnanoPreset) {
     const [configuredOptions, preset] = loadConfig(optionsRun, presetRun);
 
     return async function minifier(tree: HtmlTree): Promise<HtmlTree> {
@@ -187,10 +99,8 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
         const options = { ...preset, ...configuredOptions };
         let promise = Promise.resolve(tree);
 
-        const nonModuleOptions = new Set(['skipInternalWarnings']);
-
         for (const [moduleName, moduleOptions] of Object.entries(options)) {
-            if (nonModuleOptions.has(moduleName)) {
+            if (moduleName === 'skipInternalWarnings') {
                 continue;
             }
             if (!moduleOptions) {
@@ -198,49 +108,28 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
                 continue;
             }
 
-            if (!hasOwn(safePreset, moduleName)) {
+            if (!hasOwn(modules, moduleName)) {
                 throw new Error('Module "' + moduleName + '" is not defined');
             }
 
-            if (hasOwn(optionalDependencies, moduleName)) {
-                const modules = optionalDependencies[moduleName as keyof typeof optionalDependencies];
-                await Promise.all(modules.map(async (dependency) => {
-                    try {
-                        await import(dependency);
-                    } catch (e: unknown) {
-                        if (typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'string') {
-                            if (e.code === 'MODULE_NOT_FOUND' || e.code === 'ERR_MODULE_NOT_FOUND') {
-                                if (!options.skipInternalWarnings) {
-                                    console.warn(`You have to install "${dependency}" in order to use htmlnano's "${moduleName}" module`);
-                                    return;
-                                }
-                            }
+            const mod: HtmlnanoModule = modules[moduleName as keyof typeof modules];
 
-                            throw e;
-                        }
-                    }
-                }));
-            }
-
-            const mod: HtmlnanoModule = hasOwn(modules, moduleName)
-                ? (await (modules[moduleName as keyof typeof modules]())) as HtmlnanoModule
-                : (await import(`./_modules/${moduleName}.mjs`)) as HtmlnanoModule;
-
-            // `moduleName` is a validated module key (see the `safePreset` check
+            // `moduleName` is a validated module key (see the `modules` check
             // above), so the corresponding option value is typed by HtmlnanoOptions.
-            const typedModuleOptions = moduleOptions as ModuleOptions[keyof ModuleOptions];
+            const typedModuleOptions = moduleOptions as ModuleOptions[keyof typeof modules];
 
-            if (typeof mod.onAttrs === 'function') {
+            if (mod.onAttrs) {
                 attrsHandlers.push(mod.onAttrs(options, typedModuleOptions));
             }
-            if (typeof mod.onContent === 'function') {
+            if (mod.onContent) {
                 contentsHandlers.push(mod.onContent(options, typedModuleOptions));
             }
-            if (typeof mod.onNode === 'function') {
+            if (mod.onNode) {
                 nodeHandlers.push(mod.onNode(options, typedModuleOptions));
             }
-            if (typeof mod.default === 'function') {
-                const runModule = async (tree: HtmlTree) => await mod.default!(tree, options, typedModuleOptions);
+            const { onTree } = mod;
+            if (onTree) {
+                const runModule = async (tree: HtmlTree) => onTree(tree, options, typedModuleOptions);
 
                 if (finalPassModules.has(moduleName)) {
                     finalPasses.push(runModule);
@@ -254,7 +143,7 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
             for (const runModule of finalPasses) {
                 tree = await runModule(tree);
             }
-            if (options.removeOptionalTags) selfCloseForeignElements(tree);
+            if (options.removeOptionalTags) await selfCloseForeignElements(tree);
             return tree;
         };
 
@@ -297,15 +186,7 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
             return tree;
         }).then(runFinalPasses);
     };
-}, {
-    presets,
-    parser,
-    render,
-    getRequiredOptionalDependencies,
-    process,
-    htmlMinimizerWebpackPluginMinify,
-    loadConfig
-});
+}
 
 export function getRequiredOptionalDependencies(optionsRun: HtmlnanoOptions, presetRun: HtmlnanoPreset) {
     const [options] = loadConfig(optionsRun, presetRun);
@@ -327,7 +208,7 @@ export async function process(
     preset?: HtmlnanoPreset,
     processOptions: ProcessOptions = {}
 ) {
-    const minify = htmlnano(options, preset);
+    const minify = createMinifier(options, preset);
     const tree = await minify(createTree(html, processOptions));
     return {
         tree,
@@ -350,13 +231,4 @@ export function htmlMinimizerWebpackPluginMinify(
                 code: result.html
             };
         });
-}
-
-export default htmlnano;
-
-if (typeof module !== 'undefined') {
-    // exporting the callable replaces the exports object, dropping the bundler's
-    // exports.default, so re-attach it for interop consumers and for internal
-    // modules that import htmlnano itself
-    module.exports = Object.assign(htmlnano, { default: htmlnano });
 }

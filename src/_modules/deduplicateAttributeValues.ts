@@ -19,7 +19,7 @@ function getDeduplicationKey(attrNameLower: string, attrValue: string) {
 }
 
 /** Deduplicate values inside list-like attributes (e.g. class, rel) */
-const mod: HtmlnanoModule = {
+export const deduplicateAttributeValuesModule: HtmlnanoModule = {
     onAttrs() {
         return (attrs, node) => {
             const newAttrs = attrs;
@@ -70,5 +70,3 @@ const mod: HtmlnanoModule = {
         };
     }
 };
-
-export default mod;

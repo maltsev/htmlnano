@@ -5,10 +5,10 @@ import { CssSyntaxError } from 'postcss';
 import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import advanced from 'cssnano/presets/advanced';
 import lite from 'cssnano/presets/lite';
-import minifyCssModule from '../../src/_modules/minifyCss.ts';
+import { minifyCssModule } from '../../src/_modules/minifyCss.ts';
 
 describe('minifyCss', function () {
     this.timeout(3000);
@@ -102,7 +102,7 @@ describe('minifyCss', function () {
         const html = styles.map(style => `<div style='${style}'></div>`).join('');
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
         // An explicit per-plugin options object retains separate processing.
-        await minifyCssModule.default!(sourceTree, {}, { options: {} });
+        await minifyCssModule.onTree!(sourceTree, {}, { options: {} });
 
         await init(html, sourceTree.render(sourceTree), options);
     });
@@ -118,7 +118,7 @@ describe('minifyCss', function () {
     it('should process nested inline rules separately', async () => {
         const html = '<div style="color: #ff0000; @media print { color: #0000ff; }"></div><div style="margin: 10px 10px 10px 10px"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
-        await minifyCssModule.default!(sourceTree, {}, { options: {} });
+        await minifyCssModule.onTree!(sourceTree, {}, { options: {} });
 
         await init(html, sourceTree.render(sourceTree), options);
     });
@@ -251,7 +251,7 @@ describe('minifyCss', function () {
         await init(input, input, { minifyCss });
 
         const { tree: sourceTree } = await htmlnano.process(input, {}, {});
-        await minifyCssModule.default!(sourceTree, {}, minifyCss);
+        await minifyCssModule.onTree!(sourceTree, {}, minifyCss);
         expect(sourceTree.render(sourceTree)).toBe(input);
     });
 
@@ -262,7 +262,7 @@ describe('minifyCss', function () {
         const css = 'p{--bad name: red;content:"</sTyLe >"}';
         style.content = [{ type: 'text', value: css }];
 
-        await minifyCssModule.default!(sourceTree, {}, { recoverSyntaxErrors: true });
+        await minifyCssModule.onTree!(sourceTree, {}, { recoverSyntaxErrors: true });
 
         expect(style.content).toEqual([{ type: 'text', value: css }]);
     });
@@ -395,7 +395,7 @@ describe('minifyCss', function () {
         const html = '<style>   </style><div style=""></div><div integrity="example" style="color: #ff0000"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
-        const result = await minifyCssModule.default!(sourceTree, {}, safePreset.minifyCss);
+        const result = await minifyCssModule.onTree!(sourceTree, {}, safePreset.minifyCss);
 
         expect(result.render(result)).toBe(html);
     });
@@ -404,7 +404,7 @@ describe('minifyCss', function () {
         const html = '<style>h1 { color: #ff0000; margin: 10px 10px 10px 10px; }</style><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #0000ff"></div>';
         const { tree: sourceTree } = await htmlnano.process(html, {}, {});
 
-        await minifyCssModule.default!(sourceTree, {}, safePreset.minifyCss);
+        await minifyCssModule.onTree!(sourceTree, {}, safePreset.minifyCss);
 
         expect(sourceTree.render(sourceTree)).toBe('<style>h1{color:red;margin:10px}</style><div style="color:red;margin:10px"></div><div style="color:red;margin:10px"></div><div style="color:#00f"></div>');
     });

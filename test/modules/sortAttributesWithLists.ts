@@ -1,6 +1,6 @@
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
 import { describe, it } from 'mocha';
 

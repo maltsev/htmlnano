@@ -3,7 +3,8 @@ import { performance } from 'node:perf_hooks';
 import { spawnSync } from 'node:child_process';
 import { parseFragment } from 'parse5';
 import { init } from '../htmlnano.ts';
-import htmlnano, { process as processHtml } from '../../dist/index.mjs';
+import { process as processHtml } from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import type { HtmlnanoOptions } from '../../src/types.js';
 

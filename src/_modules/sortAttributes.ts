@@ -47,8 +47,8 @@ class AttributeTokenChain {
 }
 
 /** Sort attributes */
-const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
-    default(tree, options, moduleOptions) {
+export const sortAttributesModule: HtmlnanoModule<boolean | SortAttributesOption> = {
+    onTree(tree, options, moduleOptions) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
@@ -63,8 +63,6 @@ const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
         return tree;
     }
 };
-
-export default mod;
 
 function sortAttributesInAlphabeticalOrder(tree: HtmlTree) {
     tree.walk((node) => {

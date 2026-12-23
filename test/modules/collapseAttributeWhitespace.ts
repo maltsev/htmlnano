@@ -1,6 +1,6 @@
 import { expect } from 'expect';
 import { init, initIdempotent } from '../htmlnano.ts';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 
 describe('collapseAttributeWhitespace', () => {

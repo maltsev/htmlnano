@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init } from '../htmlnano.ts';
 import type { HtmlTree, HtmlnanoOptions } from '../../src/types.js';
 

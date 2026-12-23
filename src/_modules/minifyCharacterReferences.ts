@@ -412,8 +412,8 @@ export function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterR
         decodeAttributeValue(value, quoting, withApostrophe, withoutApostrophe);
 }
 
-const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
-    default: function minifyCharacterReferences(tree, options) {
+export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
+    onTree: function minifyCharacterReferences(tree, options) {
         runContexts.set(options, {
             quoting: tree.options ?? {},
             protectedNodes: collectProtectedNodes(tree)
@@ -458,5 +458,3 @@ const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
         };
     }
 };
-
-export default mod;

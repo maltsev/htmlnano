@@ -7,9 +7,9 @@ import { getScriptType } from './helpers/getScriptType.js';
 import type { MinifyOptions } from 'terser';
 
 /** Minify JS with Terser */
-const mod: HtmlnanoModule<MinifyOptions> = {
-    async default(tree, _, terserOptions) {
-        const terser = await optionalImport<typeof import('terser')>('terser');
+export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
+    async onTree(tree, options, terserOptions) {
+        const terser = await optionalImport<typeof import('terser')>('terser', 'minifyJs', options.skipInternalWarnings);
 
         if (!terser) return tree;
 
@@ -63,8 +63,6 @@ const mod: HtmlnanoModule<MinifyOptions> = {
         });
     }
 };
-
-export default mod;
 
 function normalizeScriptAttrs(attrs: HtmlAttributes, decoded: boolean) {
     const normalized = Object.create(null) as HtmlAttributes;

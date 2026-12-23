@@ -354,8 +354,6 @@ function isTrimmableAroundNode(node: HtmlNode | undefined) {
     return isComment(node) || node.type === 'element' && !!node.tag && !isInlineNode(node);
 }
 
-const mod: HtmlnanoModule<CollapseType> = {
-    default: collapseWhitespace
+export const collapseWhitespaceModule: HtmlnanoModule<CollapseType> = {
+    onTree: collapseWhitespace
 };
-
-export default mod;

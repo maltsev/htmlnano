@@ -1,6 +1,6 @@
 import { expect } from 'expect';
 import { init } from '../htmlnano.ts';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 import { parse, serialize } from 'parse5';

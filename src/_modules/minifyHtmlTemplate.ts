@@ -1,3 +1,4 @@
+import { process as processHtml } from '../index.js';
 import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
@@ -27,14 +28,12 @@ export const defaultRules: HtmlnanoTemplateRule[] = [
     { tag: 'template' }
 ];
 
-const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
-    async default(tree, options, moduleOptions) {
+export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
+    async onTree(tree, options, moduleOptions) {
         const rules = resolveTemplateRules(moduleOptions);
         if (!rules.length) {
             return tree;
         }
-
-        const { process: processHtml } = await import('../index.js');
 
         const innerOptions: HtmlnanoOptions = {
             ...options,
@@ -109,8 +108,6 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
         return Promise.all(promises).then(() => tree);
     }
 };
-
-export default mod;
 
 function hasUnsafeTextContent(tag: string, html: string): boolean {
     // Text-only elements ignore HTML attribute quotes. Decoding a reference

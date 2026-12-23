@@ -187,24 +187,24 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
     return userOptions;
 }
 
-export interface RemoveUnusedCssOptions {
+interface RemoveUnusedCssOptions {
     tool?: 'purgeCSS' | 'uncss';
     [key: string]: unknown;
 }
 
 /** Remove unused CSS */
-const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
-    async default(tree, options, userOptions) {
+export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
+    async onTree(tree, options, userOptions) {
         const promises: Promise<unknown>[] = [];
 
         let html: string;
         let selectors: ExtractorResultDetailed;
 
-        const purgecss = await optionalImport<typeof import('purgecss')>('purgecss');
-        const uncss = await optionalImport('uncss');
-
         const resolvedOptions = resolveUserOptions(userOptions);
         const tool = resolvedOptions.tool ?? 'purgeCSS';
+        const purgecss = tool === 'purgeCSS' && await optionalImport<typeof import('purgecss')>('purgecss');
+        const uncss = tool === 'uncss' && await optionalImport('uncss');
+
         const toolOptions = tool === 'purgeCSS'
             ? resolvePurgecssOptions(tree, stripToolOption(resolvedOptions))
             : stripToolOption(resolvedOptions);
@@ -238,8 +238,6 @@ const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
         return Promise.all(promises).then(() => tree);
     }
 };
-
-export default mod;
 
 function preserveInvalidCss(error: unknown): void {
     // Both tools report malformed stylesheets as CssSyntaxError.

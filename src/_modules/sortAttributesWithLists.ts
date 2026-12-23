@@ -67,8 +67,8 @@ class ListAttributeTokenChain {
 }
 
 /** Sort values inside list-like attributes (e.g. class, rel) */
-const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
-    default(tree, options, moduleOptions) {
+export const sortAttributesWithListsModule: HtmlnanoModule<boolean | SortAttributesOption> = {
+    onTree(tree, options, moduleOptions) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
@@ -83,8 +83,6 @@ const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
         return tree;
     }
 };
-
-export default mod;
 
 function splitListAttributeValues(attrValue: string) {
     return attrValue.split(/[\t\n\f\r ]+/).filter(Boolean);

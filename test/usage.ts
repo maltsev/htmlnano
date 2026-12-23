@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import htmlnano from '../dist/index.mjs';
+import * as htmlnano from 'htmlnano';
 
 describe('[usage]', () => {
     const html = ' <div><!-- foo --><i>Hello</i> <i>world!</i></div> ';
@@ -22,7 +22,7 @@ describe('[usage]', () => {
 
     it('runs the minifier on an existing tree', async () => {
         const { tree } = await htmlnano.process(html, {}, {});
-        const result = await htmlnano()(tree);
+        const result = await htmlnano.createMinifier()(tree);
         expect(htmlnano.render(result, result.options)).toBe(minifiedHtml);
     });
 });

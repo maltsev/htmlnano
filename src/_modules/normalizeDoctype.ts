@@ -30,8 +30,6 @@ function normalizeDoctype(
     return tree;
 }
 
-const mod: HtmlnanoModule<NonNullable<HtmlnanoOptions['normalizeDoctype']>> = {
-    default: normalizeDoctype
+export const normalizeDoctypeModule: HtmlnanoModule<NonNullable<HtmlnanoOptions['normalizeDoctype']>> = {
+    onTree: normalizeDoctype
 };
-
-export default mod;

@@ -21,11 +21,11 @@ htmlnano.process(html, {
 Passing any array replaces the built-in rules. To keep defaults and add more, spread them in:
 
 ```js
-import { modules } from 'htmlnano';
+import { defaultTemplateRules, process as processHtml } from 'htmlnano';
 
-htmlnano.process(html, {
+processHtml(html, {
     minifyHtmlTemplate: [
-        ...modules.minifyHtmlTemplate.defaultRules,
+        ...defaultTemplateRules,
         { tag: 'script', attrs: { id: 'my-template' } }
     ]
 });

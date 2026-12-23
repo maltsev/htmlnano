@@ -1,5 +1,6 @@
 import { expect } from 'expect';
-import htmlnano, { parser, presets } from '../dist/index.mjs';
+import { parser, presets } from '../dist/index.mjs';
+import * as htmlnano from '../dist/index.mjs';
 
 describe('textarea parsing', () => {
     const inputs = [

@@ -1,6 +1,6 @@
 import { init, initIdempotent } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import type { HtmlnanoOptions } from '../../src/types.js';
 import { parseFragment } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';

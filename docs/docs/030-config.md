@@ -54,7 +54,7 @@ npx htmlnano test.html --no-config-search
 
 ### Security note: config auto-discovery runs code
 
-Unless `skipConfigLoading` is set, every `htmlnano()` / `htmlnano.process()` call
+Unless `skipConfigLoading` is set, every `htmlnano.createMinifier()` / `htmlnano.process()` call
 searches for a config file, walking up from `process.cwd()` until one is found.
 The search accepts executable config forms as well as static ones: `.htmlnanorc.js`,
 `.htmlnanorc.cjs`, `htmlnano.config.js`, and a `htmlnano` key in `package.json` are

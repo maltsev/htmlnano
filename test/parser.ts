@@ -1,5 +1,6 @@
 import { expect } from 'expect';
-import htmlnano, { parser } from '../dist/index.mjs';
+import { parser } from '../dist/index.mjs';
+import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano parser', () => {
     it('preserves fragments, casing, entity spelling and comment boundaries', () => {

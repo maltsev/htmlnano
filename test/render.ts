@@ -1,5 +1,6 @@
 import { expect } from 'expect';
-import htmlnano, { render } from '../dist/index.mjs';
+import { render } from '../dist/index.mjs';
+import * as htmlnano from '../dist/index.mjs';
 
 describe('render', () => {
     it('preserves raw text, nested fragments and scalar content without mutating nodes', () => {

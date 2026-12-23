@@ -47,11 +47,9 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
 }
 
 /** Minify content inside conditional comments */
-const mod: HtmlnanoModule = {
-    default: minifyConditionalComments
+export const minifyConditionalCommentsModule: HtmlnanoModule = {
+    onTree: minifyConditionalComments
 };
-
-export default mod;
 
 type ConditionalCommentMatch = {
     start: number;

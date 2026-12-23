@@ -6,10 +6,14 @@ npm install htmlnano
 
 ## JavaScript API
 
+The package exposes named exports in both ESM and CommonJS. In v4, replace
+a default import with `import * as htmlnano from 'htmlnano'`. To minify an
+existing tree, call `htmlnano.createMinifier(options, preset)(tree)`.
+
 ### ESM
 
 ```js
-import htmlnano, { presets } from 'htmlnano';
+import * as htmlnano from 'htmlnano';
 
 const options = {
     removeEmptyAttributes: false,
@@ -24,7 +28,7 @@ const processOptions = {
 
 // "preset" arg might be skipped (see "Presets" section below for more info)
 // "processOptions" arg might be skipped
-const result = await htmlnano.process(html, options, presets.safe, processOptions);
+const result = await htmlnano.process(html, options, htmlnano.presets.safe, processOptions);
 // result.html is minified
 ```
 

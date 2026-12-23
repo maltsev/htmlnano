@@ -1,6 +1,6 @@
 import { expect } from 'expect';
 import { init } from '../htmlnano.ts';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 
 // The warning is printed only once per process, so these tests have to run before

@@ -17,7 +17,7 @@
     "lint:knip": "knip",
     "lint": "npm run lint:eslint && npm run lint:duplicates && npm run lint:knip",
     "test:types": "tsc --noEmit -p tsconfig.typecheck.json",
-    "test:package": "npm run compile && publint && attw --pack .",
+    "test:package": "npm run compile && node test/package.mjs && publint && attw --pack .",
     "test:mocha": "mocha --timeout 5000 --require @swc-node/register --recursive --ignore 'test/typecheck/**/*.ts' --check-leaks --globals addresses 'test/**/*.ts'",
     "pretest": "npm run lint && npm run compile && npm run test:types",
     "test": "c8 -r text -r html npm run test:mocha",
@@ -29,6 +29,7 @@
     "dist"
   ],
   "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "module": "./dist/index.mjs",
   "bin": "./dist/bin.js",
   "exports": {

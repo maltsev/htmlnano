@@ -1,5 +1,5 @@
 const { expect } = require('expect') as typeof import('expect');
-const htmlnano = require('../dist/index.js') as typeof import('../src').default;
+const htmlnano = require('htmlnano') as typeof import('../dist/index.js');
 
 describe('[commonjs usage]', () => {
     const html = ' <div><!-- foo --><i>Hello</i> <i>world!</i></div> ';
@@ -13,7 +13,7 @@ describe('[commonjs usage]', () => {
 
     it('runs the minifier on an existing tree', async () => {
         const { tree } = await htmlnano.process(html, {}, {});
-        const result = await htmlnano()(tree);
+        const result = await htmlnano.createMinifier()(tree);
         expect(htmlnano.render(result, result.options)).toBe(minifiedHtml);
     });
 
@@ -21,12 +21,6 @@ describe('[commonjs usage]', () => {
         const html = '<textarea><input disabled="disabled"></textarea>';
         expect((await htmlnano.process(html)).html).toBe(html);
         expect((await htmlnano.process(htmlnano.parser(html))).html).toBe(html);
-    });
-
-    it('default export', () => {
-        // assigning module.exports drops the bundler's exports.default, which breaks interop
-        // consumers and the modules that reach back into htmlnano itself
-        expect((htmlnano as unknown as { default: unknown }).default).toBe(htmlnano);
     });
 
     it('minifyHtmlTemplate module', () => {

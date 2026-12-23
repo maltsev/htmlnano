@@ -84,7 +84,7 @@ htmlnano.process(html, { collapseWhitespace: 'conservative' }, ampSafePreset)
 You can also import presets directly:
 
 ```js
-import htmlnano from 'htmlnano';
+import * as htmlnano from 'htmlnano';
 import ampSafe from 'htmlnano/presets/ampSafe';
 
 const result = await htmlnano.process(html, {}, ampSafe);

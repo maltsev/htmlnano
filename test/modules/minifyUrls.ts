@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm';
 import type { HtmlElement } from '../../src/types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { parseSrcset } from 'srcset';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';

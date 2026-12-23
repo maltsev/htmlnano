@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect } from 'expect';
 import type { HtmlnanoOptions } from '../../src/types';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
 
 describe('removeEmptyElements', () => {

@@ -1,4 +1,4 @@
-import htmlnano from '../dist/index.mjs';
+import * as htmlnano from '../dist/index.mjs';
 
 export function checkOutput(source, output) {
     if (!output.trim()) throw new Error('Empty output');

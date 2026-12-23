@@ -1,14 +1,14 @@
 import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
 
 describe('minifyCharacterReferences', () => {
     for (const preset of [{}, safePreset]) {
         it(`should preserve raw-text descendants during concurrent minifier reuse with ${preset === safePreset ? 'the safe preset' : 'only character reference minification'}`, async () => {
-            const minify = htmlnano({
+            const minify = htmlnano.createMinifier({
                 skipConfigLoading: true,
                 minifyCharacterReferences: true
             }, preset);

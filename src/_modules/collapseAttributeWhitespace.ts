@@ -3,7 +3,7 @@ import { getTagName, isEventHandler } from '../helpers';
 import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
 import { collapseStyleWhitespace } from './helpers/collapseStyleWhitespace.js';
 
-export const attributesWithLists = new Map<string, Set<string>>([
+const attributesWithLists = new Map<string, Set<string>>([
     ['class', new Set()],
     ['dropzone', new Set()],
     ['rel', new Set(['a', 'area', 'form', 'link'])],
@@ -37,7 +37,7 @@ export function isListAttribute(attrName: string, tagName?: string) {
 }
 
 /** An empty set means the attribute is global. */
-export const attributesWithSingleValue = new Map<string, Set<string>>([
+const attributesWithSingleValue = new Map<string, Set<string>>([
     ['accept', new Set(['input'])],
     ['action', new Set(['form'])],
     ['accesskey', new Set()],
@@ -85,7 +85,7 @@ export const attributesWithSingleValue = new Map<string, Set<string>>([
     ['width', new Set(['canvas', 'embed', 'iframe', 'img', 'input', 'object', 'video'])]
 ]);
 
-export function isSingleValueAttribute(attrName: string, tagName?: string) {
+function isSingleValueAttribute(attrName: string, tagName?: string) {
     const attrKey = attrName.toLowerCase();
     const tagSet = attributesWithSingleValue.get(attrKey);
     if (!tagSet) {
@@ -105,7 +105,7 @@ export function isSingleValueAttribute(attrName: string, tagName?: string) {
  * Attributes holding a srcset, i.e. a comma-separated list of image candidate strings.
  * https://html.spec.whatwg.org/multipage/images.html#srcset-attributes
  */
-export const attributesWithSrcset = new Map<string, Set<string>>([
+const attributesWithSrcset = new Map<string, Set<string>>([
     ['srcset', new Set(['img', 'source'])],
     ['imagesrcset', new Set(['link'])]
 ]);
@@ -280,7 +280,7 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
 }
 
 /** Collapse whitespaces inside list-like attributes (e.g. class, rel) */
-const mod: HtmlnanoModule<Extract<HtmlnanoOptions['collapseAttributeWhitespace'], object>> = {
+export const collapseAttributeWhitespaceModule: HtmlnanoModule<Extract<HtmlnanoOptions['collapseAttributeWhitespace'], object>> = {
     onAttrs(_options, moduleOptions) {
         const collapseStyle = typeof moduleOptions === 'object' && moduleOptions.style;
 
@@ -317,5 +317,3 @@ const mod: HtmlnanoModule<Extract<HtmlnanoOptions['collapseAttributeWhitespace']
         };
     }
 };
-
-export default mod;

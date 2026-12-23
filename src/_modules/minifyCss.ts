@@ -21,8 +21,8 @@ type CssJob = {
 type MinifyCssOptions = CssnanoOptions & { recoverSyntaxErrors?: boolean };
 
 /** Minify CSS with cssnano */
-const mod: HtmlnanoModule<MinifyCssOptions> = {
-    async default(tree, options, userOptions) {
+export const minifyCssModule: HtmlnanoModule<MinifyCssOptions> = {
+    async onTree(tree, options, userOptions) {
         const { recoverSyntaxErrors, ...cssnanoOptions } = (userOptions ?? {}) as MinifyCssOptions;
         const recoveredNodes = recoverSyntaxErrors === true && options.removeUnusedCss ? new WeakSet() : undefined;
         if (recoveredNodes) recoveredStyles.set(options, recoveredNodes);
@@ -65,8 +65,8 @@ const mod: HtmlnanoModule<MinifyCssOptions> = {
         }
 
         const [cssnano, postcss] = await Promise.all([
-            optionalImport<Cssnano>('cssnano'),
-            optionalImport<typeof import('postcss').default>('postcss')
+            optionalImport<Cssnano>('cssnano', 'minifyCss', options.skipInternalWarnings),
+            optionalImport<typeof import('postcss').default>('postcss', 'minifyCss', options.skipInternalWarnings)
         ]);
 
         if (!cssnano || !postcss) {
@@ -80,8 +80,6 @@ const mod: HtmlnanoModule<MinifyCssOptions> = {
         return tree;
     }
 };
-
-export default mod;
 
 function getInlineCssnanoOptions(config: CssnanoOptions): CssnanoOptions {
     // cssnano rejects inline overrides alongside a configuration file.

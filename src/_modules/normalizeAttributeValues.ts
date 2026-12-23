@@ -138,7 +138,7 @@ function normalizeCase(attrName: string, attrValue: string, tagName?: string): s
     return value;
 }
 
-const mod: HtmlnanoModule = {
+export const normalizeAttributeValuesModule: HtmlnanoModule = {
     onAttrs() {
         return (attrs, node) => {
             const newAttrs = attrs;
@@ -173,5 +173,3 @@ const mod: HtmlnanoModule = {
         };
     }
 };
-
-export default mod;

@@ -33,8 +33,8 @@ function normalizeLanguage(value: AttrValue, alreadyDecoded: boolean): string | 
 }
 
 /** Removes XHTML/XML leftovers that are meaningless in HTML documents */
-const mod: HtmlnanoModule = {
-    default: function removeXmlLeftovers(tree) {
+export const removeXmlLeftoversModule: HtmlnanoModule = {
+    onTree: function removeXmlLeftovers(tree) {
         // XML namespace declarations and xml:lang remain significant in XML mode.
         if (tree.options?.xmlMode) return tree;
 
@@ -76,4 +76,3 @@ const mod: HtmlnanoModule = {
         return tree;
     }
 };
-export default mod;

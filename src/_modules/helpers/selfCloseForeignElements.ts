@@ -1,5 +1,4 @@
 import type { HtmlElement, HtmlNode, HtmlTree } from '../../types.js';
-import { html, parse } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 import { getTagName } from '../../helpers.js';
 
@@ -40,7 +39,7 @@ function markCandidates(nodes: HtmlNode[], candidates: Set<ForeignCandidate>): H
     });
 }
 
-function emptyForeignOffsets(markup: string, scriptingEnabled: boolean): Set<number> {
+function emptyForeignOffsets(markup: string, scriptingEnabled: boolean, { html, parse }: typeof import('parse5')): Set<number> {
     const offsets = new Set<number>();
     const document = parse(markup, { sourceCodeLocationInfo: true, scriptingEnabled });
     const stack: DefaultTreeAdapterTypes.Node[] = [...document.childNodes];
@@ -59,7 +58,7 @@ function emptyForeignOffsets(markup: string, scriptingEnabled: boolean): Set<num
     return offsets;
 }
 
-export function selfCloseForeignElements(tree: HtmlTree) {
+export async function selfCloseForeignElements(tree: HtmlTree) {
     const options = tree.options;
     if (!options || options.xmlMode || options.singleTags
         || (options.closingSingleTag !== undefined && options.closingSingleTag !== 'closeAs')) return;
@@ -76,8 +75,9 @@ export function selfCloseForeignElements(tree: HtmlTree) {
     if (parts.length !== candidates.size + 1) return;
 
     const markup = parts.join('');
-    const offsets = emptyForeignOffsets(markup, true);
-    const noScriptOffsets = /<noscript[\s/>]/i.test(markup) ? emptyForeignOffsets(markup, false) : offsets;
+    const parse5 = await import('parse5');
+    const offsets = emptyForeignOffsets(markup, true, parse5);
+    const noScriptOffsets = /<noscript[\s/>]/i.test(markup) ? emptyForeignOffsets(markup, false, parse5) : offsets;
     let offset = 0;
     let index = 0;
     for (const node of candidates) {

@@ -2,7 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { minify } from 'html-minifier';
-import htmlnano from 'htmlnano';
+import * as htmlnano from 'htmlnano';
 
 const checkout = resolve(process.argv[2] ?? '.');
 const { createMinifiers } = await import(pathToFileURL(resolve(checkout, 'src/minifiers.js')).href);

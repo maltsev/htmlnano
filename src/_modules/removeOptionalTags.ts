@@ -600,8 +600,6 @@ function removeOptionalTags(
 
 // Specification https://html.spec.whatwg.org/multipage/syntax.html#optional-tags
 /** Remove optional tag in the DOM */
-const mod: HtmlnanoModule<RemoveOptionalTagsConfig> = {
-    default: removeOptionalTags
+export const removeOptionalTagsModule: HtmlnanoModule<RemoveOptionalTagsConfig> = {
+    onTree: removeOptionalTags
 };
-
-export default mod;

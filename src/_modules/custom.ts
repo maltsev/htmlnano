@@ -1,8 +1,8 @@
 import type { CustomModule, HtmlnanoModule } from '../types.js';
 
 /** Meta-module that runs custom modules */
-const mod: HtmlnanoModule<CustomModule[]> = {
-    default: async function custom(tree, options, customModules) {
+export const customModule: HtmlnanoModule<CustomModule[]> = {
+    onTree: async function custom(tree, options, customModules) {
         if (!customModules) {
             return tree;
         }
@@ -20,4 +20,3 @@ const mod: HtmlnanoModule<CustomModule[]> = {
         return tree;
     }
 };
-export default mod;

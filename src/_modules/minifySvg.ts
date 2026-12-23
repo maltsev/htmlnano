@@ -25,9 +25,9 @@ const htmlBreakoutTags = new Set([
 ]);
 
 /** Minify SVG with SVGO */
-const mod: HtmlnanoModule<SvgoConfig> = {
-    async default(tree, options, svgoOptions) {
-        const svgo = await optionalImport<typeof import('svgo')>('svgo');
+export const minifySvgModule: HtmlnanoModule<SvgoConfig> = {
+    async onTree(tree, options, svgoOptions) {
+        const svgo = await optionalImport<typeof import('svgo')>('svgo', 'minifySvg', options.skipInternalWarnings);
 
         if (!svgo) return tree;
 
@@ -82,8 +82,6 @@ const mod: HtmlnanoModule<SvgoConfig> = {
         return tree;
     }
 };
-
-export default mod;
 
 function hasUnsafeNumericReferences(svg: string): boolean {
     for (const [reference] of svg.matchAll(/&#(?:[xX][\da-fA-F]+|\d+);/g)) {

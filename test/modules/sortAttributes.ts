@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
 
 describe('sortAttributes', () => {

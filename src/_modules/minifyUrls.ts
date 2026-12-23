@@ -89,18 +89,18 @@ const isLinkRelCanonical = (node: HtmlElement) => {
 const JAVASCRIPT_URL_PROTOCOL = 'javascript:';
 
 /** Convert absolute url into relative url */
-const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
-    async default(tree, options, moduleOptions) {
-        const RelateUrl = await optionalImport<typeof import('relateurl')>('relateurl');
-        const srcset = await optionalImport<typeof import('srcset')>('srcset');
-        const terser = await optionalImport<typeof import('terser')>('terser');
-
+export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
+    async onTree(tree, options, moduleOptions) {
         const promises: Promise<unknown>[] = [];
 
         const urlBase = processModuleOptions(moduleOptions);
 
         // Invalid configuration, return tree directly
         if (!urlBase) return tree;
+
+        const RelateUrl = await optionalImport<typeof import('relateurl')>('relateurl', 'minifyUrls', options.skipInternalWarnings);
+        const srcset = await optionalImport<typeof import('srcset')>('srcset', 'minifyUrls', options.skipInternalWarnings);
+        const terser = await optionalImport<typeof import('terser')>('terser', 'minifyUrls', options.skipInternalWarnings);
 
         // Keep the instance local to this run and retain explicit index resources.
         const relateUrlInstance = RelateUrl ? new RelateUrl(urlBase, { removeDirectoryIndexes: false }) : null;
@@ -233,8 +233,6 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
         return Promise.resolve(tree);
     }
 };
-
-export default mod;
 
 type JavaScriptUrlMatch = {
     leadingWhitespace: string;

@@ -19,8 +19,8 @@ function minifyJson(content: string): string | null {
     }
 }
 
-const mod: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
-    default(tree, _options, moduleOptions) {
+export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
+    onTree(tree, _options, moduleOptions) {
         const attributes = typeof moduleOptions === 'object' ? moduleOptions.attributes : undefined;
         const autoDetect = typeof moduleOptions === 'object' && moduleOptions.autoDetect === true;
         if ((!attributes?.length && !autoDetect) || tree.options?.xmlMode) return tree;
@@ -89,5 +89,3 @@ const mod: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
         };
     }
 };
-
-export default mod;

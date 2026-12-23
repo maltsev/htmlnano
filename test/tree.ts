@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import htmlnano from '../dist/index.mjs';
+import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano tree', () => {
     it('walks replacements in document order and visits text nodes', async () => {

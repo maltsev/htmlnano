@@ -154,8 +154,8 @@ const missingValueDefaultAttributes: Record<string, Record<string, string | ((at
 const tagsHaveMissingValueDefaultAttributes = new Set(Object.keys(missingValueDefaultAttributes));
 
 /** Removes redundant attributes */
-const mod: HtmlnanoModule = {
-    default(tree) {
+export const removeRedundantAttributesModule: HtmlnanoModule = {
+    onTree(tree) {
         // Attribute handlers have no parent context. Walk parents before their
         // children to retain submit types on buttons directly inside select.
         const selectButtons = new WeakSet<object>();
@@ -218,4 +218,3 @@ const mod: HtmlnanoModule = {
         };
     }
 };
-export default mod;
