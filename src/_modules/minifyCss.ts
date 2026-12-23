@@ -1,15 +1,10 @@
 import { extractCssFromStyleNode, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
-import type { Result, Root } from 'postcss';
+import type { Root } from 'postcss';
 import type { HtmlnanoModule } from '../types';
 import type { Options as CssnanoOptions } from 'cssnano';
-import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
 import { recoverCss, recoveredStyles } from './helpers/recoverCss';
 
-// cssnano 7 and 8 ship CJS types (`export =`), while cssnano 9 is ESM and exposes
-// the plugin factory as a `default` export. All three are in the peer dependency range.
-type Cssnano = typeof import('cssnano') extends { default: infer Factory }
-    ? Factory
-    : typeof import('cssnano');
+type Cssnano = typeof import('cssnano').default;
 
 const postcssOptions = {
     // Prevent the following warning from being shown:
@@ -25,36 +20,10 @@ type CssJob = {
 
 type MinifyCssOptions = CssnanoOptions & { recoverSyntaxErrors?: boolean };
 
-type InlineCssExcludedPluginOptions = {
-    mergeRules?: false;
-    minifySelectors?: false;
-    minifyParams?: false;
-    normalizeCharset?: false;
-    uniqueSelectors?: false;
-    normalizeUnicode?: false;
-    reduceIdents?: false;
-    zindex?: false;
-};
-
-const inlineCssExcludedPlugins = {
-    mergeRules: false,
-    minifySelectors: false,
-    minifyParams: false,
-    normalizeCharset: false,
-    uniqueSelectors: false,
-    normalizeUnicode: false,
-    // The two plugins below ship with the `advanced` preset. Both rewrite identifiers
-    // that are declared outside of the `style` attribute (`@keyframes`, `grid-template-areas`)
-    // or that are only meaningful next to other elements (`z-index`), so a `style`
-    // attribute never holds enough context to rewrite them safely.
-    reduceIdents: false,
-    zindex: false
-} satisfies InlineCssExcludedPluginOptions;
-
 /** Minify CSS with cssnano */
 const mod: HtmlnanoModule<MinifyCssOptions> = {
     async default(tree, options, userOptions) {
-        const { recoverSyntaxErrors, ...cssnanoOptions } = userOptions ?? {};
+        const { recoverSyntaxErrors, ...cssnanoOptions } = (userOptions ?? {}) as MinifyCssOptions;
         const recoveredNodes = recoverSyntaxErrors === true && options.removeUnusedCss ? new WeakSet() : undefined;
         if (recoveredNodes) recoveredStyles.set(options, recoveredNodes);
         const styleJobs = new Map<string, CssJob>();
@@ -105,7 +74,7 @@ const mod: HtmlnanoModule<MinifyCssOptions> = {
 
         await Promise.all([
             processCssJobs(styleJobs, postcss, cssnano, cssnanoOptions, { recoverSyntaxErrors: recoverSyntaxErrors === true }),
-            processCssJobs(inlineJobs, postcss, cssnano, getInlineCssnanoOptions(cssnanoOptions), { batch: canBatchInlineCss(cssnanoOptions) })
+            processCssJobs(inlineJobs, postcss, cssnano, cssnanoOptions, { inline: true })
         ]);
         return tree;
     }
@@ -113,47 +82,27 @@ const mod: HtmlnanoModule<MinifyCssOptions> = {
 
 export default mod;
 
-export function getInlineCssnanoOptions(cssnanoOptions: CssnanoOptions | undefined): CssnanoOptions | undefined {
-    if (!cssnanoOptions || typeof cssnanoOptions !== 'object') {
-        return {
-            preset: ['default', inlineCssExcludedPlugins]
-        };
+function getInlineCssnanoOptions(config: CssnanoOptions): CssnanoOptions {
+    // cssnano rejects inline overrides alongside a configuration file.
+    if (config.configFile !== undefined) return config;
+
+    // cssnano tags presets across package copies, where function identity differs.
+    const presetName: unknown = typeof config.preset === 'function' && Reflect.get(config.preset, Symbol.for('cssnano.presetName'));
+    if (presetName === 'lite') return config;
+
+    const disable = new Set(config.disable);
+    const excluded = ['minifySelectors', 'minifyParams', 'normalizeCharset', 'uniqueSelectors', 'normalizeUnicode'] as const;
+    // A single attribute lacks the context to rename animations or rebase z-index.
+    const plugins = presetName === 'advanced' ? [...excluded, 'reduceIdents', 'zindex'] as const : excluded;
+    for (const name of plugins) {
+        if (!config.options || !Object.prototype.hasOwnProperty.call(config.options, name)) disable.add(name);
     }
 
-    if (Array.isArray(cssnanoOptions.plugins)) {
-        return cssnanoOptions;
-    }
-
-    const preset = cssnanoOptions.preset;
-
-    if (preset === undefined) {
-        return {
-            ...cssnanoOptions,
-            preset: ['default', inlineCssExcludedPlugins]
-        };
-    }
-
-    if (typeof preset === 'string' || typeof preset === 'function') {
-        return {
-            ...cssnanoOptions,
-            preset: [preset, inlineCssExcludedPlugins]
-        };
-    }
-
-    if (Array.isArray(preset)) {
-        const presetOptions = preset[1] as unknown;
-
-        return {
-            ...cssnanoOptions,
-            preset: [preset[0], {
-                ...inlineCssExcludedPlugins,
-                ...(presetOptions && typeof presetOptions === 'object' ? presetOptions : {})
-            }]
-        };
-    }
-
-    // A preset given as `{ plugins: [...] }` carries no per-plugin options to override
-    return cssnanoOptions;
+    return {
+        ...config,
+        disable: [...disable],
+        options: disable.has('merge') ? config.options : { merge: { rules: false }, ...config.options }
+    } as CssnanoOptions;
 }
 
 function addCssJob(jobs: Map<string, CssJob>, css: string, update: CssJob['updates'][number], key = css): void {
@@ -165,21 +114,12 @@ function addCssJob(jobs: Map<string, CssJob>, css: string, update: CssJob['updat
     }
 }
 
-function canBatchInlineCss(options: CssnanoOptions | undefined): boolean {
-    // Custom plugins and per-plugin overrides can carry state across roots or expect
-    // result.root to be a Root. Keep their existing, separate processing behavior.
-    if (!options || typeof options !== 'object') return true;
-
-    return Object.keys(options).every(key => key === 'preset')
-        && (options.preset === undefined || options.preset === 'default');
-}
-
 async function processCssJobs(
     jobs: Map<string, CssJob>,
     postcss: typeof import('postcss').default,
     cssnano: Cssnano,
-    cssnanoOptions: CssnanoOptions | undefined,
-    { batch, recoverSyntaxErrors }: { batch?: boolean; recoverSyntaxErrors?: boolean }
+    cssnanoOptions: CssnanoOptions,
+    { inline, recoverSyntaxErrors }: { inline?: boolean; recoverSyntaxErrors?: boolean }
 ): Promise<void> {
     if (jobs.size === 0) return;
 
@@ -202,20 +142,16 @@ async function processCssJobs(
     }
     if (parsedJobs.length === 0) return;
 
-    // cssnano 7 and 8 append custom plugins to the options' preset. Give each
-    // processor its own config so stylesheet and inline plugins stay independent.
-    const processorOptions = { ...cssnanoOptions };
-    const preset = processorOptions.preset;
-    if (preset && typeof preset === 'object' && !Array.isArray(preset)) {
-        processorOptions.preset = { ...preset, plugins: [...preset.plugins] };
-    }
+    // Explicit options keep local cssnano.config.js files out of the default preset.
+    const useDefaults = Object.keys(cssnanoOptions).length === 0;
+    const processor = cssnano(inline
+        ? getInlineCssnanoOptions(cssnanoOptions)
+        : useDefaults ? { options: {} } : cssnanoOptions);
 
-    const processor = postcss([cssnano(processorOptions)]);
-
-    if (batch && parsedJobs.length > 1) {
+    if (inline && useDefaults && parsedJobs.length > 1) {
         const roots = parsedJobs.map(({ root }) => root);
         // Only batch declaration lists. Nested rules and at-rules can introduce
-        // state shared between roots in some supported cssnano versions.
+        // state shared between roots.
         const declarationLists = roots.every(root => root.nodes.length === 1
             && root.first?.type === 'rule' && root.first.selector === 'a'
             && root.first.nodes.every(node => node.type === 'decl' || node.type === 'comment'));
@@ -233,15 +169,7 @@ async function processCssJobs(
     }
 
     await Promise.all(parsedJobs.map(async ({ job, root }) => {
-        let result: Result;
-        try {
-            result = await processor.process(root, postcssOptions);
-        } catch (error) {
-            // PostCSS accepts some selectors that cssnano's plugins cannot
-            // parse. Keep their original content, including cached duplicates.
-            if (isCssSelectorParseError(error)) return;
-            throw error;
-        }
+        const result = await processor.process(root, postcssOptions);
         job.updates.forEach(update => update(result.css));
     }));
 }

@@ -2,16 +2,15 @@ import { expect } from 'expect';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import posthtml from 'posthtml';
+import { CssSyntaxError } from 'postcss';
 import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 import htmlnano from '../../dist/index.mjs';
-import { CssSyntaxError } from 'postcss';
-import { PurgeCSS } from 'purgecss';
-import minifyCssModule, { getInlineCssnanoOptions } from '../../src/_modules/minifyCss.ts';
+import advanced from 'cssnano/presets/advanced';
+import lite from 'cssnano/presets/lite';
+import minifyCssModule from '../../src/_modules/minifyCss.ts';
 import type { PostHTMLTreeLike } from '../../src/types.ts';
-import type { Options as CssnanoOptions } from 'cssnano';
-import type { Plugin, Result } from 'postcss';
 
 describe('minifyCss', function () {
     this.timeout(3000);
@@ -106,7 +105,7 @@ describe('minifyCss', function () {
         const { tree } = await posthtml([]).process(html);
         const sourceTree = tree as PostHTMLTreeLike;
         // An explicit per-plugin options object retains separate processing.
-        await minifyCssModule.default!(sourceTree, {}, { preset: ['default', {}] });
+        await minifyCssModule.default!(sourceTree, {}, { options: {} });
 
         await init(html, sourceTree.render(sourceTree), options);
     });
@@ -123,7 +122,7 @@ describe('minifyCss', function () {
         const html = '<div style="color: #ff0000; @media print { color: #0000ff; }"></div><div style="margin: 10px 10px 10px 10px"></div>';
         const { tree } = await posthtml([]).process(html);
         const sourceTree = tree as PostHTMLTreeLike;
-        await minifyCssModule.default!(sourceTree, {}, { preset: ['default', {}] });
+        await minifyCssModule.default!(sourceTree, {}, { options: {} });
 
         await init(html, sourceTree.render(sourceTree), options);
     });
@@ -152,7 +151,7 @@ describe('minifyCss', function () {
     }
 
     for (const selector of ['.x / .y', '[style=width:100%]', 'html[lang=&quot;en&quot;]', '<!-- .x', '//.content', '.[grid-area:ffffcdgffifiefdf-fifiefdf]']) {
-        it(`should continue minifying other styles when cssnano cannot parse ${selector}`, async () => {
+        it(`should continue minifying other styles alongside the malformed selector ${selector}`, async () => {
             const input = `<style>${selector}{color:red}</style><style>a { color: #ff0000; }</style>`;
             const result = await htmlnano.process(input, { ...options, skipConfigLoading: true }, {});
 
@@ -161,37 +160,6 @@ describe('minifyCss', function () {
             expect(result.tree[0]).toMatchObject({ tag: 'style' });
         });
     }
-
-    it('should preserve original styles, CDATA, and cached duplicates after selector parse failures', async () => {
-        // Exercise the shared selector parser even with cssnano versions that
-        // already tolerate malformed selectors in their default plugins.
-        function parseSelectors(): Plugin {
-            return {
-                postcssPlugin: 'parse-selectors',
-                async Once(root) {
-                    await new PurgeCSS().purge({
-                        content: [{ raw: '<a></a>', extension: 'html' }],
-                        css: [{ raw: root.toString() }]
-                    });
-                    root.walkDecls((decl) => {
-                        decl.value = 'green';
-                    });
-                }
-            };
-        }
-
-        const invalid = '<style> .x / .y { color: #ff0000; } </style>';
-        const cdata = '<svg><style> \n<![CDATA[ .x / .y { color: #ff0000; } ]]> \n</style></svg>';
-        const input = `${invalid}${cdata}${invalid}<style>a { color: #ff0000; }</style>`;
-        const expected = `${invalid}${cdata}${invalid}<style>a { color: green; }</style>`;
-        const cssnanoOptions = { preset: { plugins: [] }, plugins: [parseSelectors] };
-        const { tree } = await posthtml([]).process(input);
-        const sourceTree = tree as PostHTMLTreeLike;
-        await minifyCssModule.default!(sourceTree, {}, cssnanoOptions);
-        expect(sourceTree.render(sourceTree)).toBe(expected);
-
-        await init(input, expected, { minifyCss: cssnanoOptions });
-    });
 
     it('should preserve the original CDATA wrapper around invalid CSS', () => {
         const invalidStyle = '<svg><style> \n<![CDATA[a { color: red;]]> \n</style></svg>';
@@ -203,30 +171,19 @@ describe('minifyCss', function () {
         return init(input, input, options);
     });
 
-    it('should preserve invalid inline CSS with a custom preset', () => {
+    it('should preserve invalid inline CSS with custom options', () => {
         return init(
             '<div style="color: #ff0000"></div><div style="color: blue; /* unclosed"></div>',
             '<div style="color:red"></div><div style="color: blue; /* unclosed"></div>',
-            { minifyCss: { preset: ['default', {}] } }
+            { minifyCss: { options: {} } }
         );
     });
 
-    for (const error of [new Error('Plugin failed'), new CssSyntaxError('Plugin failed'), new Error('Unexpected "/" found.')]) {
-        it(`should propagate ${error.name} from CSS plugins`, () => {
-            function plugin(): Plugin {
-                return {
-                    postcssPlugin: 'throw-error',
-                    Once() {
-                        throw error;
-                    }
-                };
-            }
-
-            return expect(init('<style>a { color: red; }</style>', '', {
-                minifyCss: { preset: { plugins: [] }, plugins: [plugin] }
-            })).rejects.toBe(error);
-        });
-    }
+    it('should propagate cssnano configuration errors', async () => {
+        await expect(init('<style>a{color:red}</style>', '', {
+            minifyCss: { preset: 'default' }
+        })).rejects.toThrow(/preset/i);
+    });
 
     for (const [name, preset] of [['safe', safePreset], ['max', maxPreset]] as const) {
         it(`should preserve the malformed website declaration with the ${name} preset`, async () => {
@@ -275,7 +232,7 @@ describe('minifyCss', function () {
         return init(
             `<style>${invalid}</style><template><style>${invalid}</style></template><svg><style><![CDATA[${invalid}]]></style></svg><p style="color: #ff0000"></p>`,
             `<style>${recovered}</style><template><style>${recovered}</style></template><svg><style><![CDATA[${recovered}]]></style></svg><p style="color:#ff0000"></p>`,
-            { minifyCss: { recoverSyntaxErrors: true, preset: ['default', { colormin: false }] } }
+            { minifyCss: { recoverSyntaxErrors: true, disable: ['colormin'] } }
         );
     });
 
@@ -310,56 +267,53 @@ describe('minifyCss', function () {
         expect(style.content).toEqual([css]);
     });
 
-    for (const preset of [undefined, { plugins: [] }]) {
-        it(`should preserve separate results for custom plugins and deduplicate identical inputs ${preset ? 'with' : 'without'} a preset`, async () => {
-            const rootTypes: string[] = [];
-            function plugin(): Plugin {
-                return {
-                    postcssPlugin: 'check-root',
-                    prepare(result: Result) {
-                        rootTypes.push(result.root.type);
-                        return {
-                            OnceExit(root) {
-                                root.walkDecls((decl) => {
-                                    decl.value = 'green';
-                                });
-                            }
-                        };
-                    }
-                };
-            }
-
-            const cssnanoOptions = { plugins: [plugin], preset };
-            const originalOptions = { plugins: [plugin], preset: preset ? { plugins: [] } : undefined };
-
-            await init(
-                '<style>a{color:red}</style><style>a{color:blue}</style><div style="color:red"></div><div style="color:blue"></div><div style="color:red"></div>',
-                '<style>a{color:green}</style><style>a{color:green}</style><div style="color:green"></div><div style="color:green"></div><div style="color:green"></div>',
-                { minifyCss: cssnanoOptions }
-            );
-            expect(rootTypes).toEqual(['root', 'root', 'root', 'root']);
-            expect(cssnanoOptions).toEqual(originalOptions);
+    for (const [description, input] of [
+        ['no CSS', '<p>Hello</p>'],
+        ['empty CSS', '<style> </style><div style=" "></div>'],
+        ['skipped CSS', '<style amp-boilerplate="">body{color:red}</style><div integrity="x" style="color:red"></div>'],
+        ['only malformed CSS', '<style>a { color: red;</style><div style="/* unclosed"></div>']
+    ]) {
+        it(`should skip processor initialization for ${description}`, () => {
+            // Loading this file would fail if either processor were initialized.
+            return init(input, input, { minifyCss: { configFile: 'missing-cssnano.config.js' } });
         });
     }
 
-    for (const [description, html, expectedCalls] of [
-        ['no CSS', '<p>Hello</p>', 0],
-        ['skipped CSS', '<style amp-boilerplate="">body{color:red}</style><style type="text/less">a{color:red}</style><div integrity="x" style="color:red"></div>', 0],
-        ['empty CSS', '<style> </style><div style=" "></div>', 0],
-        ['only a stylesheet', '<style>a{color:red}</style>', 1],
-        ['only inline CSS', '<div style="color:red"></div>', 1]
-    ] as const) {
-        it(`should initialize only the needed processors for ${description}`, async () => {
-            let calls = 0;
-            function presetFactory() {
-                calls++;
-                return { plugins: [] };
+    it('should process each distinct input once per style context', async () => {
+        const comments: string[] = [];
+        function remove(comment: string) {
+            comments.push(comment);
+            return true;
+        }
+
+        // The wrapped attribute and stylesheet have identical CSS but separate caches.
+        const pair = '<style>a{/*shared*/color:red}</style><div style="/*shared*/color:red"></div>';
+        const minified = '<style>a{color:red}</style><div style="color:red"></div>';
+        await init(
+            pair.repeat(2) + '<div style="/*other*/color:blue"></div>',
+            minified.repeat(2) + '<div style="color:blue"></div>',
+            { minifyCss: { options: { discardComments: { remove } } } }
+        );
+        expect(comments.sort()).toEqual(['other', 'shared', 'shared']);
+    });
+
+    for (const error of [new Error('Unexpected "/" found.'), new CssSyntaxError('Callback failed')]) {
+        it(`should propagate ${error.name} from a cssnano callback even with recovery enabled`, async () => {
+            function remove(): never {
+                throw error;
             }
 
-            await init(html, html, { minifyCss: { preset: presetFactory } });
-            expect(calls).toBe(expectedCalls);
+            await expect(init('<style>a{/*comment*/color:red}</style>', '', {
+                minifyCss: { recoverSyntaxErrors: true, options: { discardComments: { remove } } }
+            })).rejects.toBe(error);
         });
     }
+
+    it('should pass an explicit configFile through without adding inline options', async () => {
+        await expect(init('<div style="color:red"></div>', '', {
+            minifyCss: { configFile: 'missing-cssnano.config.js' }
+        })).rejects.toThrow(/missing-cssnano.config.js/);
+    });
 
     it('should pass options to cssnano', () => {
         return init(
@@ -367,9 +321,7 @@ describe('minifyCss', function () {
             '<div><style>h1{-moz-border-radius:10px;border-radius:10px;color:#ff0000;margin:10px}</style></div>',
             {
                 minifyCss: {
-                    preset: ['default', {
-                        colormin: false
-                    }]
+                    disable: ['colormin']
                 }
             }
         );
@@ -381,202 +333,62 @@ describe('minifyCss', function () {
             '<div style="color:#ff0000;margin:10px"></div>',
             {
                 minifyCss: {
-                    preset: ['default', {
-                        colormin: false
-                    }]
+                    disable: ['colormin']
                 }
             }
         );
     });
 
-    it('should preserve explicit inline plugin config overrides for default preset', () => {
-        expect(getInlineCssnanoOptions({
-            preset: ['default', {
-                mergeRules: {},
-                minifySelectors: {},
-                uniqueSelectors: {}
-            }]
-        })).toEqual({
-            preset: ['default', {
-                mergeRules: {},
-                minifySelectors: {},
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: {},
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: false
-            }]
-        });
-    });
-
-    it('should leave custom cssnano plugins config untouched', () => {
-        const customPluginsConfig = {
-            plugins: [['postcss-discard-comments', { removeAll: true }]]
-        };
-
-        expect(getInlineCssnanoOptions(customPluginsConfig)).toBe(customPluginsConfig);
-    });
-
-    it('should use inline exclusions when cssnano options are missing', () => {
-        expect(getInlineCssnanoOptions(undefined)).toEqual({
-            preset: ['default', {
-                mergeRules: false,
-                minifySelectors: false,
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: false,
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: false
-            }]
-        });
-    });
-
-    it('should add inline exclusions when preset is omitted', () => {
-        expect(getInlineCssnanoOptions({
-            discardComments: {
-                removeAll: true
-            }
-        })).toEqual({
-            discardComments: {
-                removeAll: true
-            },
-            preset: ['default', {
-                mergeRules: false,
-                minifySelectors: false,
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: false,
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: false
-            }]
-        });
-    });
-
-    it('should normalize shorthand default preset config for inline styles', () => {
-        expect(getInlineCssnanoOptions({
-            preset: 'default'
-        })).toEqual({
-            preset: ['default', {
-                mergeRules: false,
-                minifySelectors: false,
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: false,
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: false
-            }]
-        });
-    });
-
-    it('should add inline exclusions to non-default presets', () => {
-        expect(getInlineCssnanoOptions({
-            preset: ['advanced', { zindex: {} }]
-        })).toEqual({
-            preset: ['advanced', {
-                mergeRules: false,
-                minifySelectors: false,
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: false,
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: {}
-            }]
-        });
-    });
-
-    it('should add inline exclusions to a shorthand non-default preset', () => {
-        expect(getInlineCssnanoOptions({
-            preset: 'advanced'
-        })).toEqual({
-            preset: ['advanced', {
-                mergeRules: false,
-                minifySelectors: false,
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: false,
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: false
-            }]
-        });
-    });
-
-    it('should add inline exclusions to a preset passed as a factory', () => {
-        function presetFactory() {
-            return { plugins: [] };
-        }
-
-        expect(getInlineCssnanoOptions({ preset: presetFactory })).toEqual({
-            preset: [presetFactory, {
-                mergeRules: false,
-                minifySelectors: false,
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: false,
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: false
-            }]
-        });
-    });
-
-    it('should leave a preset given as a plugin list untouched', () => {
-        const customPresetOptions = {
-            preset: { plugins: [] }
-        };
-
-        expect(getInlineCssnanoOptions(customPresetOptions)).toBe(customPresetOptions);
-    });
-
-    it('should pass the inline exclusions to a custom preset for style attributes only', async () => {
-        const receivedOptions: unknown[] = [];
-
-        function presetFactory(presetOptions: unknown) {
-            receivedOptions.push(presetOptions);
-            return { plugins: [] };
-        }
-
+    it('should preserve inline identifiers and z-index with the advanced preset', async () => {
+        const config = { preset: advanced, disable: ['colormin'] } as const;
         await init(
-            '<style>h1{color:red}</style><div style="z-index:9999"></div>',
-            '<style>h1{color:red}</style><div style="z-index:9999"></div>',
-            { minifyCss: { preset: presetFactory } }
+            '<style>a { z-index: 9999; }</style><div style="z-index: 9999; animation-name: slide; color: #ff0000"></div>',
+            '<style>a{z-index:1}</style><div style="z-index:9999;animation-name:slide;color:#ff0000"></div>',
+            { minifyCss: config }
         );
-
-        expect(receivedOptions).toContainEqual({
-            mergeRules: false,
-            minifySelectors: false,
-            minifyParams: false,
-            normalizeCharset: false,
-            uniqueSelectors: false,
-            normalizeUnicode: false,
-            reduceIdents: false,
-            zindex: false
-        });
-        expect(receivedOptions).toContainEqual({});
+        expect(config.disable).toEqual(['colormin']);
     });
 
-    it('should ignore non-object default preset options when building inline config', () => {
-        const invalidPresetOptions = {
-            preset: ['default', true]
-        } as unknown as CssnanoOptions;
-
-        expect(getInlineCssnanoOptions(invalidPresetOptions)).toEqual({
-            preset: ['default', {
-                mergeRules: false,
-                minifySelectors: false,
-                minifyParams: false,
-                normalizeCharset: false,
-                uniqueSelectors: false,
-                normalizeUnicode: false,
-                reduceIdents: false,
-                zindex: false
-            }]
+    for (const [plugin, input, excluded, enabled, settings] of [
+        ['minifySelectors', '& > *.x {color: red}', '& > *.x{color:red}', '&>.x{color:red}', {}],
+        ['uniqueSelectors', '& .x,& .x {color:red}', '& .x,& .x{color:red}', '& .x{color:red}', {}],
+        ['minifyParams', '@media all and (min-width: 0px) {color:red}', '@media all and (min-width: 0px){color:red}', '@media(min-width:0px){color:red}', {}],
+        ['normalizeUnicode', 'unicode-range: U+0000-00FF', 'unicode-range:U+0000-00FF', 'unicode-range:u+??', {}],
+        ['merge', '& .x {color:red} & .y {color:red}', '& .x{color:red}& .y{color:red}', '& .x,& .y{color:red}', { rules: true }]
+    ] as const) {
+        it(`should exclude inline ${plugin} unless explicitly configured`, async () => {
+            const html = `<div style="${input}"></div>`;
+            await init(html, `<div style="${excluded}"></div>`, options);
+            await init(html, `<div style="${enabled}"></div>`, {
+                minifyCss: { options: { [plugin]: settings } }
+            });
         });
+    }
+
+    it('should reuse frozen options without leaking inline exclusions into stylesheets', async () => {
+        const config = Object.freeze({
+            preset: advanced,
+            disable: Object.freeze(['colormin'] as const),
+            options: Object.freeze({ merge: Object.freeze({ rules: true }) })
+        });
+        await init('<div style="z-index: 9999"></div>', '<div style="z-index:9999"></div>', { minifyCss: config });
+        await init('<style>a { z-index: 9999; color: #ff0000 }</style>', '<style>a{z-index:1;color:#ff0000}</style>', { minifyCss: config });
+    });
+
+    it('should honor explicit inline overrides', () => {
+        return init(
+            '<div style="z-index: 9999; margin: 0px 0px 0px 0px"></div>',
+            '<div style="z-index:1;margin:0 0 0 0"></div>',
+            { minifyCss: { preset: advanced, disable: ['merge'], options: { zindex: {} } } }
+        );
+    });
+
+    it('should apply the lite preset to stylesheets and attributes', () => {
+        return init(
+            '<style>a { color: #ff0000; }</style><div style="color: #ff0000;"></div>',
+            '<style>a{color:#ff0000}</style><div style="color:#ff0000"></div>',
+            { minifyCss: { preset: lite } }
+        );
     });
 
     it('should skip empty inline and style-node content in source module execution', async () => {
@@ -590,13 +402,13 @@ describe('minifyCss', function () {
     });
 
     it('should process style nodes and style attributes in source module execution', async () => {
-        const html = '<style>h1 { color: #ff0000; margin: 10px 10px 10px 10px; }</style><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div>';
+        const html = '<style>h1 { color: #ff0000; margin: 10px 10px 10px 10px; }</style><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #0000ff"></div>';
         const { tree } = await posthtml([]).process(html);
         const sourceTree = tree as PostHTMLTreeLike;
 
         await minifyCssModule.default!(sourceTree, {}, safePreset.minifyCss);
 
-        expect(sourceTree.render(sourceTree)).toBe('<style>h1{color:red;margin:10px}</style><div style="color:red;margin:10px"></div><div style="color:red;margin:10px"></div>');
+        expect(sourceTree.render(sourceTree)).toBe('<style>h1{color:red;margin:10px}</style><div style="color:red;margin:10px"></div><div style="color:red;margin:10px"></div><div style="color:#00f"></div>');
     });
 
     it('should not minify CSS inside HTML comments', () => {

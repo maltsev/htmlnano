@@ -118,7 +118,7 @@ const emailPreset = {
     ...htmlnano.presets.safe,
     mergeStyles: true,
     minifyCss: {
-        safe: true
+        disable: ['colormin']
     }
 };
 

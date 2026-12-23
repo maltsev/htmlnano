@@ -14,43 +14,36 @@ Skipped nodes:
 Notes:
 
 - Identical CSS is minified once per document. Processors are initialized only for CSS that needs minification.
-- By default, CSS that PostCSS cannot parse, or whose selectors cssnano cannot parse, is preserved in its original style node or attribute. Other CSS is still minified. Configuration and other plugin errors continue to throw.
+- By default, CSS that PostCSS cannot parse is preserved in its original style node or attribute. Other CSS is still minified. Configuration and other plugin errors continue to throw.
 - With the built-in `default` preset and no custom options, distinct inline declaration lists are processed
-  together as independent PostCSS roots, sharing plugin setup without merging styles. Custom presets,
-  plugin lists, and per-plugin options retain separate processing.
-- `style` attributes are wrapped in a temporary selector (`a{...}`) before minification so cssnano can parse them, then the wrapper is removed.
-- For `style` attributes htmlnano disables the optimizations that a single declaration list can't give
-  enough context for: `mergeRules`, `minifySelectors`, `minifyParams`, `normalizeCharset`,
-  `uniqueSelectors`, `normalizeUnicode`, and (for the `advanced` preset) `reduceIdents` and `zindex`.
-  This happens for every preset, including custom preset factories.
-- If you explicitly configure any of those plugins in `preset: [..., { ... }]`, or pass a custom cssnano
-  `plugins` list, htmlnano keeps your settings instead of overwriting them.
+  together as independent PostCSS roots, sharing plugin setup without merging styles. Custom options keep each style separate.
+- htmlnano wraps each attribute in a temporary rule (`a{...}`) and removes the wrapper after minification.
+- For inline styles, htmlnano turns off rule merging while keeping declaration merging enabled.
+  It also disables `minifySelectors`, `minifyParams`, `normalizeCharset`, `uniqueSelectors`, and
+  `normalizeUnicode` in the default and advanced presets, plus `reduceIdents` and `zindex` in advanced.
+  Explicit plugin settings take precedence. The lite preset has none of these optimizations.
+- An explicit `configFile` controls both stylesheets and attributes. cssnano disallows combining a
+  configuration file with inline options, so include any necessary exclusions in the file.
 
-You have to install `cssnano` and `postcss` in order to use this feature:
+Install cssnano 10 and PostCSS to use this feature.
 
 ```bash
-npm install --save-dev cssnano postcss
-# if you prefer yarn
-# yarn add --dev cssnano postcss
-# if you prefer pnpm
-# pnpm install --save-dev cssnano postcss
+npm install --save-dev cssnano@10 postcss@^8.5.35
 ```
 
 #### Options
 
-See [the documentation of cssnano](http://cssnano.co/docs/optimisations/) for all supported optimizations.
-By default CSS is minified with preset `default`, which shouldn't have any side-effects.
-
-To use another preset or disable some optimizations pass options to `minifyCss` module:
+htmlnano uses cssnano's default preset. When migrating from cssnano 7–9, omit `preset: 'default'`
+and replace preset tuples with `disable` and `options`. cssnano 10 no longer accepts custom plugin lists.
+See [cssnano's optimizations](https://cssnano.co/docs/optimisations/) for individual settings.
 
 ```js
 htmlnano.process(html, {
     minifyCss: {
-        preset: ['default', {
-            discardComments: {
-                removeAll: true,
-            },
-        }]
+        disable: ['colormin'],
+        options: {
+            discardComments: { removeAll: true }
+        }
     }
 });
 ```
@@ -65,15 +58,13 @@ The option is off in every preset, including `max`.
 
 ##### The `advanced` preset
 
-cssnano also ships an [`advanced` preset](https://cssnano.github.io/cssnano/docs/what-are-optimisations/).
-htmlnano does not use it in any preset, including `max`, and does not depend on it — install
-`cssnano-preset-advanced` yourself if you want it:
+cssnano 10 includes the advanced preset. Import it in a JavaScript configuration to opt in.
 
 ```js
+import advanced from 'cssnano/presets/advanced';
+
 htmlnano.process(html, {
-    minifyCss: {
-        preset: 'advanced'
-    }
+    minifyCss: { preset: advanced }
 });
 ```
 
@@ -85,12 +76,6 @@ attribute on its own, and it never sees the page's external stylesheets or its s
 - `reduceIdents` and `mergeIdents` rename those identifiers, which breaks the same cross-stylesheet
   and JavaScript references (`element.style.animationName`, `grid-template-areas`, …).
 - `zindex` rebases `z-index` values, which is only safe for a self-contained stylesheet.
-- `autoprefixer` (in `add: false` mode) removes vendor prefixes according to the Browserslist
-  configuration and caniuse-lite version found on the *build* machine, so the output is no longer a
-  function of the input alone.
-
-htmlnano does disable `reduceIdents` and `zindex` for `style` attributes, where they are always
-wrong (see the notes above), but it cannot make the `<style>`-tag transformations safe for you.
 
 #### Example
 

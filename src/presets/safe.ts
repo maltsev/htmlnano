@@ -68,9 +68,7 @@ export default {
     // special at-rules and script-boundary behavior can also prevent safe merging.
     mergeStyles: false,
     mergeScripts: false,
-    minifyCss: {
-        preset: 'default'
-    },
+    minifyCss: {},
     minifyHtmlTemplate: true,
     minifyJs: {},
     minifyJson: true,

@@ -296,9 +296,7 @@ describe('minifySvg', () => {
             '<svg xmlns="http://www.w3.org/2000/svg"><style>.label{color:red}</style><text class="label">example</text><text class="label">example</text></svg>\n    <svg xmlns="http://www.w3.org/2000/svg"><script>/*<![CDATA[*/const x="<>";/*]]>*/</script></svg>',
 
             {
-                minifyCss: {
-                    preset: 'default'
-                },
+                minifyCss: {},
                 minifyJs: {},
                 minifySvg: maxPreset.minifySvg as SvgoConfig
             }

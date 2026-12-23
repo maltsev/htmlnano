@@ -35,9 +35,7 @@ export default {
     removeUnusedCss: {
         tool: 'purgeCSS'
     },
-    minifyCss: {
-        preset: 'default'
-    },
+    minifyCss: {},
     // Terser keeps `@license`/`@preserve`/`/*!` comments by default. Dropping them
     // is a legal decision, not a technical one, so it only happens in `max`.
     minifyJs: {
