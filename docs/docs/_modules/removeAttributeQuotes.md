@@ -6,8 +6,8 @@ Remove quotes around attributes when possible, see
 This module is enabled by the `safe` preset, inherited by `ampSafe`, and remains
 enabled in `max`. It only removes quotes when the renderer considers
 them optional and its configuration permits unquoted attributes.
-In `xmlMode`, this module leaves quoting options unchanged, even
-with `force: true`, because XML requires quotes around attribute values.
+In `xmlMode`, the renderer always quotes attribute values, even with
+`force: true` or `quoteAllAttributes: false`.
 When quotes are required, literal quote delimiters are escaped as needed to
 preserve the value and prevent it from introducing additional attributes.
 
@@ -30,6 +30,12 @@ Minified:
 ```
 
 #### Renderer options
+
+By default, the renderer chooses the shorter escaped form for each quoted
+value, preferring double quotes on ties. This applies to JSON and event
+handlers too. Set `quoteStyle` to `0` for automatic selection, `1` for single
+quotes, or `2` for double quotes. Set `replaceQuote: true` to encode literal
+double quotes as `&quot;` even inside single-quoted values.
 
 With `removeAttributeQuotes: true`, htmlnano preserves an explicit
 `quoteAllAttributes: true` in the fourth argument to `htmlnano.process()`.

@@ -33,11 +33,11 @@ and hexadecimal (`&#x2014;`) numeric references are decoded as well.
   re-escape text and a literal `<` would open a tag. `&gt;` is decoded, and
   both are decoded in attribute values — values containing `<` or `>` are
   always rendered quoted.
-- `&quot;` and `&#34;` are kept in attribute values (the renderer would
-  re-encode or break on a literal `"`), but decoded in text nodes.
-  `&apos;`/`&#39;`/`&#x27;` are decoded in attribute values, except in the
-  ones that use single quotes (JSON-ish values, or every value
-  when the `quoteStyle` render option asks for single quotes).
+- Quote references can become literal quotes in both text and attributes.
+  The renderer escapes the chosen attribute delimiter. A short numeric
+  reference such as `&#34;` is kept when decoding it would increase the
+  rendered size.
+- XML mode skips HTML character-reference minification.
 - Raw-text content (`<script>`, `<style>`, `<xmp>`, `<iframe>`, `<noembed>`,
   and `<noframes>`) is left untouched, including markup parsed by htmlnano
   as descendants. Tag names are matched regardless of case. `<noscript>`

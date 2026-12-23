@@ -210,6 +210,14 @@ describe('minifyUrls', () => {
         ]);
     });
 
+    it('counts reference savings before comparing resource URL sizes', () => {
+        return init(
+            '<img src="https://cdn.example/é?a=1&b=2&c=3">',
+            '<img src="//cdn.example/é?a=1&b=2&c=3">',
+            { minifyUrls: 'https://example.com/', minifyCharacterReferences: true }
+        );
+    });
+
     it('should keep srcset URL tokens from becoming candidate separators', () => {
         return init(
             '<img srcset="https://example.com/foo/,image.png 1x, https://example.com/foo/other.png 2x">',
@@ -379,7 +387,7 @@ describe('minifyUrls', () => {
 
     it('should decode HTML character references in JavaScript URLs', () => {
         const html = '<a href="javascript:alert(&quot;hello&quot;)">link</a>';
-        const expected = '<a href="javascript:alert(&quot;hello&quot;);">link</a>';
+        const expected = `<a href='javascript:alert("hello");'>link</a>`;
         const options = { minifyUrls: 'https://example.com/' };
         return Promise.all([
             init(html, expected, options),
@@ -397,8 +405,7 @@ describe('minifyUrls', () => {
             '\u00a0javascript:alert(true)'
         ].map((value) => {
             const html = `<a href='${value}'>link</a>`;
-            // The renderer uses double quotes and escapes quotes when re-rendering.
-            const expected = `<a href="${value.replace(/"/g, '&quot;')}">link</a>`;
+            const expected = value.includes('"') ? html : `<a href="${value}">link</a>`;
             return init(html, expected, { minifyUrls: 'https://example.com/' });
         }));
     });

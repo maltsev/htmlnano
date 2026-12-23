@@ -1,7 +1,6 @@
 import { attributeName, asciiLowercase, lookupAttributes } from '../names.js';
-import { render } from '../render.js';
+import { createAttributeSizer } from './minifyCharacterReferences.js';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
-import { Buffer } from 'node:buffer';
 import { getTagName, hasOwn, normalizeMimeType, transformStringAttributes } from '../helpers.js';
 import type { HtmlnanoMinifyJsonOptions, HtmlnanoModule } from '../types.js';
 
@@ -21,12 +20,13 @@ function minifyJson(content: string): string | null {
     }
 }
 
-export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = (moduleOptions, { parserOptions, renderOptions }) => ({
+export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = (moduleOptions, context) => ({
     run(tree) {
         const attributes = typeof moduleOptions === 'object' ? moduleOptions.attributes : undefined;
         const autoDetect = typeof moduleOptions === 'object' && moduleOptions.autoDetect === true;
-        if ((!attributes?.length && !autoDetect) || parserOptions.xmlMode) return;
+        if ((!attributes?.length && !autoDetect) || context.parserOptions.xmlMode) return;
 
+        const size = autoDetect ? createAttributeSizer(tree, context) : undefined;
         const attributeNames = new Set((attributes ?? []).map(asciiLowercase));
 
         transformStringAttributes(tree, (value, name, node) => {
@@ -42,16 +42,7 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
             if (minified === null) return undefined;
 
             const encoded = encodeAttribute(minified);
-            if (!explicitlySelected) {
-                // Account for HTML escaping and quote selection before
-                // automatically rewriting a value. Explicit rules retain
-                // their existing behavior even when serialization grows.
-                const probe = { ...node, tag: 'div', attrs: { [name]: value }, children: [] };
-                const before = render(probe, renderOptions);
-                probe.attrs[name] = encoded;
-                const after = render(probe, renderOptions);
-                if (Buffer.byteLength(after) >= Buffer.byteLength(before)) return undefined;
-            }
+            if (!explicitlySelected && size && size(node, name, encoded) >= size(node, name, value)) return undefined;
             return encoded;
         });
     },

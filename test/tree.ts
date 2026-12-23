@@ -183,6 +183,18 @@ describe('htmlnano tree', () => {
         });
     });
 
+    it('resolves plugin quote preferences against the current force setting', () => {
+        const context = createContext({ removeAttributeQuotes: true });
+        expect(context.renderOptions.quoteAllAttributes).toBe(false);
+        context.renderOptions.quoteAllAttributes = true;
+        expect(context.renderOptions.quoteAllAttributes).toBe(true);
+        context.options.removeAttributeQuotes = { force: true };
+        expect(context.renderOptions.quoteAllAttributes).toBe(false);
+        context.options.removeAttributeQuotes = false;
+        expect(context.renderOptions.quoteAllAttributes).toBe(true);
+        expect(createContext().renderOptions.quoteAllAttributes).toBeUndefined();
+    });
+
     it('isolates concurrent runs with frozen configuration and replacement trees', async () => {
         const settings = Object.freeze({ quoteAllAttributes: true, lowerCaseTags: true });
         const moduleOptions = Object.freeze({ force: false });

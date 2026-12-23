@@ -199,7 +199,7 @@ describe('minifyHtmlTemplate', () => {
             minifyCharacterReferences: true
         }, {});
 
-        expect(result.html).toBe(html);
+        expect(result.html).toBe(`<template><img title='" onerror="alert(1)' src="x"></template>`);
         expect(parseFragment(result.html)).toEqual(parseFragment(html));
     });
 

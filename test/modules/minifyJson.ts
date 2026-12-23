@@ -228,7 +228,17 @@ describe('minifyJson attributes', () => {
         expect((await processHtml(html, autoOptions, {})).html).toBe(html);
     });
 
-    it('should account for single-quoted JSON when measuring savings', async () => {
+    it('compares UTF-8 bytes after escaping and the reference pass', async () => {
+        const html = String.raw`<div data-state='[ "\u20ac&"]'></div>`;
+        // Removing the space and shortening the escape saves four bytes.
+        // Encoding the ampersand costs those same four bytes.
+        expect((await processHtml(html, autoOptions, {})).html).toBe(html);
+        const result = await processHtml(html, { ...autoOptions, minifyCharacterReferences: true }, {});
+        expect(result.html).toBe(`<div data-state='["€&"]'></div>`);
+        expect(Buffer.byteLength(html) - Buffer.byteLength(result.html)).toBe(4);
+    });
+
+    it('should account for forced double quotes when measuring savings', async () => {
         const quoted = `<div data-state='{ "text": "value" }'></div>`;
         const result = await processHtml(quoted, autoOptions, {}, { replaceQuote: false, quoteStyle: 2 });
         expect(readAttributes(result.html)['data-state']).toBe('{"text":"value"}');

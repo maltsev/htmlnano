@@ -23,8 +23,6 @@ const transformOrder = [
     'minifyJson', 'minifySvg', 'removeUnusedCss', 'custom'
 ] as const satisfies readonly ModuleName[];
 
-const finalizationOrder = ['removeOptionalTags', 'removeAttributeQuotes'] as const satisfies readonly ModuleName[];
-
 function createModule<K extends ModuleName>(name: K, context: ProcessingContext): ModuleInstance | undefined {
     const settings = context.options[name];
     const registry: ModuleRegistry = modules;
@@ -45,7 +43,7 @@ export async function processInput(input: HtmlInput, context: ProcessingContext)
 async function minifyTree(tree: HtmlTree, context: ProcessingContext): Promise<HtmlTree> {
     const { options } = context;
     for (const [name, value] of Object.entries(options)) {
-        if (value && name !== 'skipInternalWarnings' && !hasOwn(modules, name)) {
+        if (value && name !== 'skipInternalWarnings' && name !== 'removeAttributeQuotes' && !hasOwn(modules, name)) {
             throw new Error('Module "' + name + '" is not defined');
         }
     }
@@ -64,11 +62,11 @@ async function minifyTree(tree: HtmlTree, context: ProcessingContext): Promise<H
     }
 
     // CSS analysis and custom replacements must see explicit tags. Decide
-    // omissions on the final structure and escape final values before rendering.
-    for (const name of finalizationOrder) {
-        const instance = createModule(name, context);
-        if (instance?.run) tree = await instance.run(tree) ?? tree;
+    // omissions on the final structure.
+    const optionalTags = createModule('removeOptionalTags', context);
+    if (optionalTags?.run) {
+        tree = await optionalTags.run(tree) ?? tree;
+        await selfCloseForeignElements(tree, context);
     }
-    if (options.removeOptionalTags) await selfCloseForeignElements(tree, context);
     return tree;
 }

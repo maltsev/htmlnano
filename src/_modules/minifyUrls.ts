@@ -1,13 +1,11 @@
 import { attributeName } from '../names.js';
-import { render } from '../render.js';
+import { createAttributeSizer } from './minifyCharacterReferences.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
 import type RelateUrl from 'relateurl';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
-import { Buffer } from 'node:buffer';
 import { getTagName, optionalImport } from '../helpers';
 import { isSrcsetAttribute, parseSrcset } from './collapseAttributeWhitespace.js';
-import { collectProtectedNodes, createAttributeReferenceMinifier } from './minifyCharacterReferences.js';
 
 const tagsHasHrefAttributes = new Set([
     'a',
@@ -91,8 +89,9 @@ const isLinkRelCanonical = (node: HtmlElementNode) => {
 const JAVASCRIPT_URL_PROTOCOL = 'javascript:';
 
 /** Convert absolute url into relative url */
-export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (moduleOptions, { options, parserOptions, renderOptions }) => ({
+export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (moduleOptions, context) => ({
     async run(tree) {
+        const { options } = context;
         const promises: Promise<unknown>[] = [];
 
         const urlBase = processModuleOptions(moduleOptions);
@@ -106,16 +105,6 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
         // Keep the instance local to this run and retain explicit index resources.
         const relateUrlInstance = RelateUrl ? new RelateUrl(urlBase, { removeDirectoryIndexes: false }) : null;
         const base = URL.parse(urlBase);
-        const unquote = !parserOptions.xmlMode && options.removeAttributeQuotes;
-        const quoting = { ...renderOptions };
-        const minifyAttributeReferences = options.minifyCharacterReferences
-            ? createAttributeReferenceMinifier(options.minifyCharacterReferences)
-            : undefined;
-        if (unquote) {
-            if (typeof unquote === 'object' && unquote.force) quoting.quoteAllAttributes = false;
-            quoting.quoteAllAttributes ??= false;
-        }
-
         let hasBaseHref = false;
         walkElements(tree, (node) => {
             if (getTagName(node) === 'base'
@@ -124,33 +113,25 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
             }
         });
 
-        const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
+        // A document's <base> can override the configured URL.
+        if (hasBaseHref) return;
+        const size = createAttributeSizer(tree, context);
         walkElements(tree, (node) => {
             const tag = getTagName(node);
             if (!tag) return;
-            // A document's <base> can override the configured URL. Preserve its
-            // URLs rather than resolving against the wrong base (including <base> itself).
-            if (hasBaseHref) return;
-
             // Prevent link[rel=canonical] being processed
             // Can't be excluded by isUriTypeAttribute()
             if (isLinkRelCanonical(node)) return;
 
-            const element = node;
-            function attributeSize(value: string) {
-                // Measure the attribute after character reference and quote handling.
-                if (minifyAttributeReferences && protectedNodes?.get(element) !== 'all') {
-                    value = minifyAttributeReferences(value, quoting);
-                }
-                const probe = { ...element, tag: 'div', attrs: { value }, children: [] };
-                return Buffer.byteLength(render(probe, quoting));
-            }
-
-            function urlSize(value: string) {
-                return attributeSize(encodeAttribute(value));
-            }
-
             for (const [attrName, attrValue] of Object.entries(node.attrs)) {
+                function attributeSize(value: string) {
+                    return size(node, attrName, value);
+                }
+
+                function urlSize(value: string) {
+                    return attributeSize(encodeAttribute(value));
+                }
+
                 const attrNameLower = attributeName(node, attrName);
 
                 if (isUriTypeAttribute(tag, attrNameLower)) {

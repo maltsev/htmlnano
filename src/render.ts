@@ -5,6 +5,8 @@ export interface RenderOptions {
     singleTags?: (string | RegExp)[];
     closingSingleTag?: 'default' | 'slash' | 'tag';
     quoteAllAttributes?: boolean;
+    xmlMode?: boolean;
+    /** Escape double quotes even inside single-quoted values. */
     replaceQuote?: boolean;
     /** 0 selects automatically, 1 uses single quotes, 2 uses double quotes. */
     quoteStyle?: 0 | 1 | 2;
@@ -27,44 +29,37 @@ function isSingleTag(node: HtmlElement, options: RenderOptions): boolean {
     }) ?? false;
 }
 
-// Preserve the legacy single-quote heuristic for objects and arrays of objects.
-// Plain arrays (e.g. [1,2]) follow the ordinary attribute quoting rules.
-function useJsonQuotes(value: string): boolean {
-    if (!value.includes('"')) return false;
-    let compact = value.replace(/\s/g, '');
-    while (compact.startsWith('[') && compact.endsWith(']')) {
-        compact = compact.slice(1, -1);
+/** Serialize one source-encoded attribute, including its leading space. */
+export function renderAttribute(name: string, value: string | true, options: RenderOptions): string {
+    if (value === true) {
+        if (!options.xmlMode) return ' ' + name;
+        value = '';
     }
-    return compact.startsWith('{') && compact.endsWith('}') && compact.lastIndexOf('":') > compact.indexOf('"');
-}
+    if (!options.xmlMode && options.quoteAllAttributes === false && !/[\t\n\f\r "'`=<>]/.test(value)) {
+        return value ? ` ${name}=${value}` : ' ' + name;
+    }
 
-/** Whether literal double quotes can survive serialization inside this value. */
-export function keepsDoubleQuotes(value: string, options: RenderOptions, json = useJsonQuotes(value)): boolean {
-    return json || (options.replaceQuote === false && (options.quoteStyle === 0 || options.quoteStyle === 1));
+    if (options.xmlMode) value = value.replace(/</g, '&lt;');
+    if (options.replaceQuote) value = value.replace(/"/g, '&quot;');
+    let single = options.quoteStyle === 1;
+    if (!options.quoteStyle && value.includes('"')) {
+        // &quot; costs five extra bytes, &#39; costs four. Prefer " on ties.
+        let savings = 0;
+        for (const char of value) {
+            if (char === '"') savings += 5;
+            if (char === '\'') savings -= 4;
+        }
+        single = savings > 0;
+    }
+    return single
+        ? ` ${name}='${value.replace(/'/g, '&#39;')}'`
+        : ` ${name}="${value.replace(/"/g, '&quot;')}"`;
 }
 
 function renderAttributes(attrs: HtmlAttributes, options: RenderOptions): string {
     let html = '';
     for (const [name, value] of Object.entries(attrs)) {
-        if (value === true) {
-            html += ` ${name}`;
-            continue;
-        }
-
-        const json = useJsonQuotes(value);
-        if (!json && options.quoteAllAttributes === false && !/[\t\n\f\r "'`=<>]/.test(value)) {
-            html += value ? ` ${name}=${value}` : ` ${name}`;
-            continue;
-        }
-
-        // Even with replacement disabled, the active delimiter must be escaped.
-        const text = keepsDoubleQuotes(value, options, json) ? value : value.replace(/"/g, '&quot;');
-        const single = json || options.quoteStyle === 1 || (options.quoteStyle === 0 && text.includes('"'));
-        if (single) {
-            html += ` ${name}='${text.replace(/'/g, '&#39;')}'`;
-        } else {
-            html += ` ${name}="${text}"`;
-        }
+        html += renderAttribute(name, value, options);
     }
     return html;
 }
@@ -97,7 +92,8 @@ export function render(
         const { tag, attrs, children, serialization } = current;
         const single = isSingleTag(current, options);
         if (!serialization?.omitStartTag) {
-            html += '<' + tag + renderAttributes(attrs, options);
+            const settings = namespaceOf(current) === 'xml' && !options.xmlMode ? { ...options, xmlMode: true } : options;
+            html += '<' + tag + renderAttributes(attrs, settings);
             // Separate the slash from any unquoted final attribute.
             if (serialization?.selfClosing || (single && options.closingSingleTag === 'slash')) {
                 html += ' />';

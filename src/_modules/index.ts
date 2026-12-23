@@ -16,7 +16,6 @@ export { minifySvgModule as minifySvg } from './minifySvg.js';
 export { minifyUrlsModule as minifyUrls } from './minifyUrls.js';
 export { normalizeAttributeValuesModule as normalizeAttributeValues } from './normalizeAttributeValues.js';
 export { normalizeDoctypeModule as normalizeDoctype } from './normalizeDoctype.js';
-export { removeAttributeQuotesModule as removeAttributeQuotes } from './removeAttributeQuotes.js';
 export { removeCommentsModule as removeComments } from './removeComments.js';
 export { removeEmptyAttributesModule as removeEmptyAttributes } from './removeEmptyAttributes.js';
 export { removeEmptyElementsModule as removeEmptyElements } from './removeEmptyElements.js';

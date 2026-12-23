@@ -28,11 +28,32 @@ describe('render', () => {
         expect(render(node, { quoteAllAttributes: false })).toBe('<INPUT disabled id=a value title="x y" size=2>');
     });
 
-    it('chooses attribute delimiters after double-quote replacement', () => {
-        const node = element('img', { alt: 'say "hi"' });
-        expect(render(node, { quoteStyle: 0 })).toBe('<img alt="say &quot;hi&quot;">');
-        expect(render(node, { quoteStyle: 0, replaceQuote: false })).toBe(`<img alt='say "hi"'>`);
-        expect(render(node, { quoteStyle: 1 })).toBe(`<img alt='say &quot;hi&quot;'>`);
+    it('selects the cheaper escaped delimiter independently for each attribute', () => {
+        const node = element('img', { alt: 'say "hi"', title: `a'b'c"d`, data: `a'b"c` });
+        const expected = `<img alt='say "hi"' title="a'b'c&quot;d" data='a&#39;b"c'>`;
+        expect(render(node)).toBe(expected);
+        expect(render(node, { quoteStyle: 0 })).toBe(expected);
+        expect(render(node, { quoteStyle: 0, replaceQuote: false })).toBe(expected);
+    });
+
+    it('applies explicit preferences to JSON and ordinary strings alike', () => {
+        const node = element('img', { alt: '{"a":1}' });
+        expect(render(node, { quoteStyle: 1 })).toBe(`<img alt='{"a":1}'>`);
+        expect(render(node, { quoteStyle: 1, replaceQuote: true })).toBe(`<img alt='{&quot;a&quot;:1}'>`);
+        expect(render(node, { quoteStyle: 2, replaceQuote: false })).toBe('<img alt="{&quot;a&quot;:1}">');
+        expect(render(node, { replaceQuote: true })).toBe('<img alt="{&quot;a&quot;:1}">');
+    });
+
+    it('requires quoted XML values even for presence-only attributes and forced removal', async () => {
+        const node = element('x', { flag: true, empty: '', id: 'a', title: 'a<b&amp;c' });
+        const settings = { xmlMode: true, quoteAllAttributes: false };
+        const expected = '<x flag="" empty="" id="a" title="a&lt;b&amp;c"></x>';
+        expect(render(node, settings)).toBe(expected);
+        const result = await htmlnano.process([node], {
+            removeAttributeQuotes: { force: true }, minifyCharacterReferences: true
+        }, {}, settings);
+        expect(result.html).toBe(expected);
+        expect(render(result.tree, { quoteAllAttributes: false })).toBe(expected);
     });
 
     it('protects apostrophes inside single-quoted JSON and keeps plain arrays double-quoted', () => {

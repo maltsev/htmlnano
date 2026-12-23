@@ -1,7 +1,6 @@
 import { attributeKey, lookupAttributes, attributeName, namespaceOf } from '../names.js';
-import type { RenderOptions } from '../render.js';
 import { walkElements } from '../tree.js';
-import type { HtmlElementNode, HtmlnanoModule, HtmlTree } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule } from '../types.js';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
 import { extractTextContentFromNode, getTagName, hasOwn, hasOpaqueChildren, isEventHandlerName, optionalImport } from '../helpers';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
@@ -10,7 +9,7 @@ import { getScriptType } from './helpers/getScriptType.js';
 import type { MinifyOptions } from 'terser';
 
 /** Minify JS with Terser */
-export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings, { options, renderOptions }) => ({
+export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings, { options }) => ({
     async run(tree) {
         const terserOptions = typeof settings === 'object' ? settings : {};
         const terser = await optionalImport<typeof import('terser')>('terser', 'minifyJs', options.skipInternalWarnings);
@@ -58,7 +57,6 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings
         });
 
         await Promise.all(promises);
-        applySmartQuoteOptions(tree, renderOptions);
     }
 });
 
@@ -137,51 +135,6 @@ function resolveOnAttrTerserOptions(terserOptions: MinifyOptions) {
     }
 
     return resolved;
-}
-
-function applySmartQuoteOptions(tree: HtmlTree, renderOptions: RenderOptions) {
-    const quoteState = analyzeTreeQuotes(tree);
-    if (!quoteState.needsSmartQuotes || quoteState.hasMixedQuotes) {
-        return;
-    }
-
-    renderOptions.quoteStyle ??= 0;
-    renderOptions.replaceQuote ??= false;
-}
-
-function analyzeTreeQuotes(tree: HtmlTree) {
-    let needsSmartQuotes = false;
-    let hasMixedQuotes = false;
-
-    walkElements(tree, (node) => {
-        for (const [attrName, attrValue] of Object.entries(node.attrs)) {
-            if (typeof attrValue !== 'string') {
-                continue;
-            }
-
-            const hasDoubleQuote = attrValue.includes('"');
-            const hasSingleQuote = attrValue.includes('\'');
-
-            if (hasDoubleQuote && isEventHandlerName(attributeName(node, attrName), getTagName(node))) {
-                needsSmartQuotes = true;
-            }
-
-            if (hasDoubleQuote && hasSingleQuote) {
-                hasMixedQuotes = true;
-            }
-
-            if (needsSmartQuotes && hasMixedQuotes) {
-                return 'stop';
-            }
-        }
-
-        return;
-    });
-
-    return {
-        needsSmartQuotes,
-        hasMixedQuotes
-    };
 }
 
 function processScriptNode(scriptNode: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {

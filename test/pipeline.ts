@@ -32,7 +32,7 @@ describe('module pipeline', () => {
         const results = await Promise.all(['p', 'b'].map(tag =>
             process(`<${tag} title="it&apos;s"></${tag}>`, options, {})));
         expect(results.map(result => result.html)).toEqual([
-            '<p title=\'it&apos;s\'></p>',
+            '<p title=\'it&#39;s\'></p>',
             `<b title="it's"></b>`
         ]);
     });

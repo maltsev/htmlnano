@@ -161,6 +161,12 @@ describe('removeAttributeQuotes', () => {
         );
     });
 
+    it('chooses handler quotes independently of mixed quotes elsewhere', async () => {
+        const input = `<button onclick='alert("ok")' title="it's &quot;fine&quot;"></button>`;
+        const result = await htmlnano.process(input, { minifyJs: true, minifyCharacterReferences: true }, {});
+        expect(result.html).toBe(`<button onclick='alert("ok");' title='it&#39;s "fine"'></button>`);
+    });
+
     it('should keep JSON-like attribute values quoted', () => {
         return initIdempotent(
             '<div data-config=\'{"enabled":true}\'></div>',
@@ -189,7 +195,7 @@ describe('removeAttributeQuotes', () => {
         const input = '<div title="it&#39;s" data-double="say &quot;hi&quot;"'
             + ' data-amp="rock&amp;roll" data-lt="a&lt;b" data-gt="a&gt;b"'
             + ' data-json="{&quot;a&quot;:&#39;b&#39;}"></div>';
-        const expected = '<div title="it\'s" data-double="say &quot;hi&quot;"'
+        const expected = `<div title="it's" data-double='say "hi"'`
             + ' data-amp=rock&roll data-lt="a<b" data-gt="a>b"'
             + ' data-json=\'{"a":&#39;b&#39;}\'></div>';
 
@@ -208,12 +214,12 @@ describe('removeAttributeQuotes', () => {
         {
             name: 'single quotes with replacement',
             processOptions: { quoteStyle: 1, replaceQuote: true },
-            expected: '<div title=\'it&#39;s &quot;quoted&quot;\' data-json=\'{"a":&#39;b&#39;}\'></div>'
+            expected: '<div title=\'it&#39;s &quot;quoted&quot;\' data-json=\'{&quot;a&quot;:&#39;b&#39;}\'></div>'
         },
         {
             name: 'double quotes with replacement',
             processOptions: { quoteStyle: 2, replaceQuote: true },
-            expected: '<div title="it\'s &quot;quoted&quot;" data-json=\'{"a":&#39;b&#39;}\'></div>'
+            expected: '<div title="it\'s &quot;quoted&quot;" data-json="{&quot;a&quot;:\'b\'}"></div>'
         }
     ] as const;
 
@@ -279,7 +285,7 @@ describe('removeAttributeQuotes', () => {
             minifyJs: {}
         };
         const processOptions = { quoteStyle: 1 } as const;
-        const expected = '<button onclick=\'alert(&quot;it&#39;s&quot;);\'></button>';
+        const expected = '<button onclick=\'alert("it&#39;s");\'></button>';
 
         await initIdempotent(input, expected, moduleOptions, processOptions);
         const sourceNode = parseFragment(input).childNodes[0] as DefaultTreeAdapterTypes.Element;

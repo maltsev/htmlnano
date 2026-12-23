@@ -120,7 +120,7 @@ describe('minifyCharacterReferences', () => {
         );
     });
 
-    it('should decode apostrophe references but NOT &quot; in attribute values', () => {
+    it('keeps short numeric references when escaping would expand them', () => {
         return init(
             '<a title="&#39;&apos;&#x27;&quot;&#34;">x</a>',
             '<a title="\'\'\'&quot;&#34;">x</a>',
@@ -308,8 +308,7 @@ describe('minifyCharacterReferences', () => {
         );
     });
 
-    it('should keep apostrophe references in JSON-ish attribute values', () => {
-        // The renderer emits JSON-ish attribute values single-quoted
+    it('escapes apostrophes when single quotes save more bytes', () => {
         return init(
             '<div data-config="{&quot;a&quot;:&#39;b&#39;}">x</div>',
             '<div data-config=\'{"a":&#39;b&#39;}\'>x</div>',
@@ -377,7 +376,7 @@ describe('minifyCharacterReferences', () => {
     it('should still protect syntax characters with decodeAll', () => {
         return init(
             '<a title="&amp;quot;&quot;">&lt;&amp;lt;</a>',
-            '<a title="&amp;quot;&quot;">&lt;&amp;lt;</a>',
+            `<a title='&amp;quot;"'>&lt;&amp;lt;</a>`,
             maxOptions
         );
     });

@@ -95,7 +95,7 @@ describe('collapseAttributeWhitespace', () => {
                 minifyHtmlTemplate: false,
                 removeUnusedCss: false
             }, htmlnano.presets.max);
-            expect(html).toBe('<div style="--theme: 2px solid red; width:calc(100% + 2px - 1px);">x</div><div style=color:red>y</div><div style="--text:&quot;a  b&quot;; color: blue;">z</div>');
+            expect(html).toBe('<div style="--theme: 2px solid red; width:calc(100% + 2px - 1px);">x</div><div style=color:red>y</div><div style=\'--text:"a  b"; color: blue;\'>z</div>');
         });
 
         it('should preserve strings, comments, URL contents and hex escape terminators', () => {

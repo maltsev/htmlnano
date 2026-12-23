@@ -30,10 +30,23 @@ function copySettings<T>(value: T, seen = new Map<object, unknown>()): T {
 
 export function createContext(options: HtmlnanoOptions = {}, settings: ProcessOptions = {}): ProcessingContext {
     const { singleTags, closingSingleTag, quoteAllAttributes, replaceQuote, quoteStyle, ...parserOptions } = copySettings(settings);
+    const resolved = copySettings(options);
+    let quoteAll = quoteAllAttributes;
     return {
-        options: copySettings(options),
+        options: resolved,
         parserOptions: { ...parserOptions, decodeEntities: false },
-        renderOptions: { singleTags, closingSingleTag, quoteAllAttributes, replaceQuote, quoteStyle },
+        renderOptions: {
+            singleTags, closingSingleTag, xmlMode: parserOptions.xmlMode, replaceQuote, quoteStyle,
+            // Custom modules may change either preference during processing.
+            get quoteAllAttributes() {
+                const remove = resolved.removeAttributeQuotes;
+                if (typeof remove === 'object' && remove?.force) return false;
+                return quoteAll ?? (remove ? false : undefined);
+            },
+            set quoteAllAttributes(value) {
+                quoteAll = value;
+            }
+        },
         state: {}
     };
 }
