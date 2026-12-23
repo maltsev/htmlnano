@@ -1,7 +1,7 @@
 ### minifyHtmlTemplate
 
 Minifies HTML inside template containers (for example `<script type="text/x-handlebars-template">` or `<template>`).
-It runs htmlnano on the inner HTML using the current minification and PostHTML parsing/rendering options.
+It runs htmlnano on the inner HTML using the current minifier, parser, and renderer options.
 
 #### Options
 

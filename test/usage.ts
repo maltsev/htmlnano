@@ -20,7 +20,7 @@ describe('[usage]', () => {
         });
     });
 
-    it('runs the plugin on an existing tree', async () => {
+    it('runs the minifier on an existing tree', async () => {
         const { tree } = await htmlnano.process(html, {}, {});
         const result = await htmlnano()(tree);
         expect(htmlnano.render(result, result.options)).toBe(minifiedHtml);

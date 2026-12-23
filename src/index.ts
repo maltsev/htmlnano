@@ -177,10 +177,7 @@ const modules = {
 const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {}, presetRun?: HtmlnanoPreset) {
     const [configuredOptions, preset] = loadConfig(optionsRun, presetRun);
 
-    const minifier = async (input: { walk: unknown }) => {
-        // PostHTML's plugin types describe the root array as a single node.
-        const tree = input as HtmlTree;
-
+    return async function minifier(tree: HtmlTree): Promise<HtmlTree> {
         const nodeHandlers: HtmlnanoModuleNodeHandler[] = [];
         const attrsHandlers: HtmlnanoModuleAttrsHandler[] = [];
         const contentsHandlers: HtmlnanoModuleContentHandler[] = [];
@@ -300,8 +297,6 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
             return tree;
         }).then(runFinalPasses);
     };
-
-    return minifier;
 }, {
     presets,
     parser,

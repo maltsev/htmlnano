@@ -1,4 +1,4 @@
-import { init, initIdempotent, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init, initIdempotent } from '../htmlnano.ts';
 import maxPreset from '../../dist/presets/max.mjs';
 
 describe('removeXmlLeftovers', () => {
@@ -100,7 +100,7 @@ describe('removeXmlLeftovers', () => {
     });
 
     it('should not decode language values twice when the parser decodes entities', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<svg lang="&amp;#101;n" xml:lang="en"></svg>',
             '<svg lang="&#101;n" xml:lang="en"></svg>',
             options,

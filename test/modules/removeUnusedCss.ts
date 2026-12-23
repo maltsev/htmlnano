@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init } from '../htmlnano.ts';
 import htmlnano from '../../dist/index.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 
@@ -350,7 +350,7 @@ describe('removeUnusedCss (purgeCSS)', function () {
     });
 
     it('should not decode attributes twice when the parser decodes entities', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<style>.a\\&copy\\;{color:red}.unused{color:blue}</style><div class="a&amp;copy;"></div>',
             '<style>.a\\&copy\\;{color:red}</style><div class="a&copy;"></div>',
             options,

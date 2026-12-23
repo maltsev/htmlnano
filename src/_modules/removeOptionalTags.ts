@@ -135,7 +135,7 @@ const htmlSpecialTags = new Set([
  * content is parsed with XML-ish rules, so every end tag has to stay.
  */
 const foreignContentTags = new Set(['svg', 'math']);
-// PostHTML may parse apparent elements where browsers see only literal text.
+// The parsed tree may contain elements where browsers see only literal text.
 // Noscript content must also stay unchanged when scripting is enabled.
 const textContentTags = new Set([
     'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
@@ -472,10 +472,8 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, c
         if (foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
 
         /*
-         * A node without a tag renders as its content only. posthtml-include and
-         * similar plugins build those to splice a parsed document into the tree,
-         * so it has no tags of its own to omit while the elements below it do —
-         * the traversal must not stop here. The node is passed on as the parent,
+         * A tagless node renders only its content. Its children may still
+         * have optional tags. The node is passed on as the parent,
          * where its missing tag name blocks every "no more content in the parent
          * element" rule: what its content really ends up nested in is unknown.
          */
@@ -594,18 +592,6 @@ function removeOptionalTags(
     escapeJoinedText(tree, context, { previousText: null, inPlaintext: false });
 
     if (context.usedCloseAs) {
-        /*
-         * This has to mutate rather than replace `tree.options`, even though the
-         * object is the one the caller passed to `posthtml().process()`: posthtml
-         * rebuilds the tree after every plugin (`[].concat(tree)`) and then copies
-         * its own `options` back onto it, so a replacement is dropped before the
-         * renderer ever sees it.
-         *
-         * The setting therefore stays on a reused options object, which is
-         * harmless: `closeAs` renders exactly like the default for every node
-         * without a `closeAs` property, so only the nodes marked below are
-         * affected.
-         */
         tree.options.closingSingleTag = 'closeAs';
     }
 

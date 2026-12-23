@@ -14,7 +14,7 @@ htmlnano is designed for production HTML optimization with a modular architectur
 
 - Safe by default: the built-in `safe` preset focuses on conservative transforms.
 - Configurable per module: enable, disable, or tune each transform independently.
-- Ecosystem-friendly: use it through the JS API, PostHTML, CLI, or bundler integrations.
+- Ecosystem-friendly: use it through the JS API, CLI, or bundler integrations.
 - Extensible: optional modules let you include CSS/JS/URL minification as needed.
 
 ## How it works
@@ -27,7 +27,7 @@ In most setups, the typical flow is:
 
 1. Start with a preset (`safe`, `ampSafe`, or `max`).
 2. Override only the modules you care about.
-3. Run `htmlnano.process()` or pass the output of a PostHTML pipeline to it.
+3. Run `htmlnano.process()`.
 
 ## Next steps
 

@@ -15,7 +15,7 @@ const inlineSvgOverrides = {
 } as const;
 
 // These HTML start tags make browsers leave foreign content, even when
-// PostHTML represents them as SVG descendants.
+// The parser represents them as SVG descendants.
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
 const htmlBreakoutTags = new Set([
     'b', 'big', 'blockquote', 'body', 'br', 'center', 'code', 'dd', 'div', 'dl',

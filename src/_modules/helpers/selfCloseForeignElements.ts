@@ -5,9 +5,9 @@ import { getTagName } from '../../helpers.js';
 
 type ForeignCandidate = HtmlElement & { closeAs?: 'slash' };
 
-// PostHTML's parser ignores self-closing slashes on these integration points
+// The parser ignores self-closing slashes on these integration points
 // and their descendants, unless it enters another SVG or MathML root.
-const postHtmlIntegrationPoints = new Set([
+const htmlIntegrationPoints = new Set([
     'annotation-xml', 'desc', 'foreignobject', 'mi', 'mn', 'mo', 'ms', 'mtext', 'title'
 ]);
 
@@ -19,7 +19,7 @@ function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candida
 
         const tag = getTagName(node);
         const foreignContent = tag === 'svg' || tag === 'math'
-            || inForeignContent && !postHtmlIntegrationPoints.has(tag);
+            || inForeignContent && !htmlIntegrationPoints.has(tag);
 
         const { content } = node;
         if (content?.some(child => child.type !== 'text' || child.value !== '')) {
@@ -69,7 +69,7 @@ export function selfCloseForeignElements(tree: HtmlTree) {
     if (!candidates.size) return;
 
     // Record where the renderer puts each candidate's content, then parse the
-    // exact markup with the markers removed. A PostHTML ancestor alone can't
+    // exact markup with the markers removed. An ancestor in the parsed tree alone can't
     // establish namespace after an integration point, breakout or ignored tag.
     const markedTree = markCandidates(tree, candidates) as HtmlTree;
     const parts = tree.render(markedTree, options).split(marker);

@@ -39,7 +39,7 @@ and hexadecimal (`&#x2014;`) numeric references are decoded as well.
   ones that use single quotes (JSON-ish values, or every value
   when the `quoteStyle` render option asks for single quotes).
 - Raw-text content (`<script>`, `<style>`, `<xmp>`, `<iframe>`, `<noembed>`,
-  and `<noframes>`) is left untouched, including markup parsed by PostHTML
+  and `<noframes>`) is left untouched, including markup parsed by htmlnano
   as descendants. Tag names are matched regardless of case. `<noscript>`
   content is preserved for both scripting modes, and everything after
   `<plaintext>` is preserved through the end of the document.

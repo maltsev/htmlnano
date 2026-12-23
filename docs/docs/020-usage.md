@@ -71,17 +71,6 @@ htmlnano
     });
 ```
 
-## PostHTML
-
-PostHTML uses a different tree format. Pass the HTML produced by your
-PostHTML pipeline to `htmlnano.process()` so htmlnano can parse it into
-typed nodes.
-
-```js
-const result = await posthtml(plugins).process(html);
-const minified = await htmlnano.process(result.html);
-```
-
 ## CLI
 
 You can use `htmlnano` as a CLI tool:
@@ -181,29 +170,4 @@ module.exports = {
             ]
     }
 }
-```
-
-## Gulp
-
-```bash
-npm i -D gulp-posthtml
-```
-
-```js
-const gulp = require('gulp');
-const posthtml = require('gulp-posthtml');
-const htmlnano = require('htmlnano');
-const options = {
-  removeComments: false
-};
-
-gulp.task('default', function () {
-    return gulp
-        .src('./index.html')
-        .pipe(posthtml([
-            // Add `htmlnano` as a final plugin
-            htmlnano(options)
-        ], { parser: htmlnano.parser }))
-        .pipe(gulp.dest('./build'));
-});
 ```

@@ -1,7 +1,7 @@
 import { expect } from 'expect';
 import htmlnano from '../../dist/index.mjs';
 import { init } from '../htmlnano.ts';
-import type { PostHTMLTreeLike, HtmlnanoOptions } from '../../src/types.js';
+import type { HtmlTree, HtmlnanoOptions } from '../../src/types.js';
 
 describe('custom', () => {
     it('should apply a custom minifier module', () => {
@@ -34,12 +34,12 @@ describe('custom', () => {
     it('should apply custom modules in order', () => {
         const order: string[] = [];
 
-        function first(tree: PostHTMLTreeLike): PostHTMLTreeLike {
+        function first(tree: HtmlTree): HtmlTree {
             order.push('first');
             return tree;
         }
 
-        function second(tree: PostHTMLTreeLike): PostHTMLTreeLike {
+        function second(tree: HtmlTree): HtmlTree {
             order.push('second');
             return tree;
         }
@@ -56,7 +56,7 @@ describe('custom', () => {
     it('should pass htmlnano options to the custom function', () => {
         let received: Partial<HtmlnanoOptions> | undefined;
 
-        function capture(tree: PostHTMLTreeLike, options: Partial<HtmlnanoOptions>): PostHTMLTreeLike {
+        function capture(tree: HtmlTree, options: Partial<HtmlnanoOptions>): HtmlTree {
             received = options;
             return tree;
         }
@@ -73,7 +73,7 @@ describe('custom', () => {
     });
 
     it('should await a custom function that returns a promise', () => {
-        function asyncRemoveSpan(tree: PostHTMLTreeLike): Promise<PostHTMLTreeLike> {
+        function asyncRemoveSpan(tree: HtmlTree): Promise<HtmlTree> {
             return new Promise((resolve) => {
                 setTimeout(() => {
                     tree.match({ tag: 'span' }, (node) => {
@@ -96,7 +96,7 @@ describe('custom', () => {
         const order: string[] = [];
 
         function asyncStep(name: string) {
-            return (tree: PostHTMLTreeLike): Promise<PostHTMLTreeLike> => {
+            return (tree: HtmlTree): Promise<HtmlTree> => {
                 return new Promise((resolve) => {
                     setTimeout(() => {
                         order.push(name);
@@ -116,7 +116,7 @@ describe('custom', () => {
     });
 
     it('should propagate errors thrown from a custom function', () => {
-        function throwing(): PostHTMLTreeLike {
+        function throwing(): HtmlTree {
             throw new Error('custom boom');
         }
 
@@ -131,7 +131,7 @@ describe('custom', () => {
     });
 
     it('should propagate rejected promises from a custom function', () => {
-        function rejecting(): Promise<PostHTMLTreeLike> {
+        function rejecting(): Promise<HtmlTree> {
             return Promise.reject(new Error('async boom'));
         }
 
@@ -147,7 +147,7 @@ describe('custom', () => {
 });
 
 function getRemoveTagFunction(tag: string) {
-    return (tree: PostHTMLTreeLike, options?: HtmlnanoOptions): PostHTMLTreeLike => {
+    return (tree: HtmlTree, options?: HtmlnanoOptions): HtmlTree => {
         expect(options?.custom).toBeTruthy();
 
         tree.match({ tag }, (node) => {

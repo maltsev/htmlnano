@@ -84,8 +84,6 @@
     }
   },
   "keywords": [
-    "posthtml",
-    "posthtml-plugin",
     "html",
     "postproccessor",
     "minifier"

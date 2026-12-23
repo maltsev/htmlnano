@@ -59,7 +59,7 @@ node_modules/.bin/htmlnano "dist/**/*.html" --output-dir minified
 node_modules/.bin/htmlnano "dist/**/*.html" --in-place
 ```
 
-More usage examples (PostHTML, CLI, Webpack): <https://htmlnano.netlify.app/usage>
+More usage examples (CLI, Webpack): <https://htmlnano.netlify.app/usage>
 
 ## Benchmarks
 

@@ -62,10 +62,6 @@ export interface HtmlTree extends Array<HtmlNode> {
     match: typeof match;
 }
 
-// Keep existing custom module type imports working.
-export type PostHTMLNodeLike = HtmlNode;
-export type PostHTMLTreeLike = HtmlTree;
-
 type MaybeArray<T> = T | Array<T>;
 
 export type HtmlnanoTemplateRule = {

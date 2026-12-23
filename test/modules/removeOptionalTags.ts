@@ -6,8 +6,8 @@ import htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import { init, initIdempotent, initWithPostHtmlOptions } from '../htmlnano.ts';
-import type { HtmlnanoOptions, PostHTMLTreeLike } from '../../src/types.js';
+import { init, initIdempotent } from '../htmlnano.ts';
+import type { HtmlnanoOptions, HtmlTree } from '../../src/types.js';
 
 describe('removeOptionalTags', () => {
     for (const preset of [safePreset, maxPreset]) {
@@ -229,8 +229,8 @@ describe('removeOptionalTags', () => {
     });
 
     it('omits the tags below a node without a tag', () => {
-        // posthtml-include and friends splice a parsed document in as such a node
-        function wrapContentInATaglessNode(tree: PostHTMLTreeLike) {
+        // A tagless node can wrap a parsed document.
+        function wrapContentInATaglessNode(tree: HtmlTree) {
             tree.walk((node) => {
                 if (node.type === 'element' && node.tag === 'div') {
                     node.content = [{ type: 'element', tag: false, content: node.content }];
@@ -456,7 +456,7 @@ describe('removeOptionalTags', () => {
         });
 
         it('keeps structural tags when tagless wrappers hide boundary comments', () => {
-            function wrapComments(tree: PostHTMLTreeLike) {
+            function wrapComments(tree: HtmlTree) {
                 tree.forEach((node, index) => {
                     if (node.type !== 'element') {
                         tree[index] = { type: 'element', tag: false, content: [node] };
@@ -852,7 +852,7 @@ describe('removeOptionalTags', () => {
         it('does not omit end tags when the renderer closes void elements itself', () => {
             const input = '<ul><li>one</li><li>two</li></ul>';
 
-            return initWithPostHtmlOptions(input, input, options, { closingSingleTag: 'slash' });
+            return init(input, input, options, { closingSingleTag: 'slash' });
         });
     });
 

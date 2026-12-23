@@ -201,22 +201,22 @@ describe('removeAttributeQuotes', () => {
     const quoteStyleCases = [
         {
             name: 'smart quotes without replacement',
-            postHtmlOptions: { quoteStyle: 0, replaceQuote: false },
+            processOptions: { quoteStyle: 0, replaceQuote: false },
             expected: '<div title=\'it&#39;s "quoted"\' data-json=\'{"a":&#39;b&#39;}\'></div>'
         },
         {
             name: 'single quotes with replacement',
-            postHtmlOptions: { quoteStyle: 1, replaceQuote: true },
+            processOptions: { quoteStyle: 1, replaceQuote: true },
             expected: '<div title=\'it&#39;s &quot;quoted&quot;\' data-json=\'{"a":&#39;b&#39;}\'></div>'
         },
         {
             name: 'double quotes with replacement',
-            postHtmlOptions: { quoteStyle: 2, replaceQuote: true },
+            processOptions: { quoteStyle: 2, replaceQuote: true },
             expected: '<div title="it\'s &quot;quoted&quot;" data-json=\'{"a":&#39;b&#39;}\'></div>'
         }
     ] as const;
 
-    for (const { name, postHtmlOptions, expected } of quoteStyleCases) {
+    for (const { name, processOptions, expected } of quoteStyleCases) {
         it(`respects ${name} after character-reference minification`, () => {
             const input = '<div title="it&#39;s &quot;quoted&quot;"'
                 + ' data-json="{&quot;a&quot;:&#39;b&#39;}"></div>';
@@ -224,7 +224,7 @@ describe('removeAttributeQuotes', () => {
             return initIdempotent(input, expected, {
                 minifyCharacterReferences: true,
                 removeAttributeQuotes: true
-            }, postHtmlOptions);
+            }, processOptions);
         });
     }
 
@@ -232,41 +232,41 @@ describe('removeAttributeQuotes', () => {
         {
             name: 'single quotes',
             input: '<div data-x="\' onmouseover=alert(1) x=\'"></div>',
-            postHtmlOptions: { quoteStyle: 1 }
+            processOptions: { quoteStyle: 1 }
         },
         {
             name: 'JSON values',
             input: '<div data-x="{&quot;a&quot;:&quot;\' onmouseover=alert(1) x=\'&quot;}"></div>',
-            postHtmlOptions: {}
+            processOptions: {}
         },
         {
             name: 'smart quotes with decoded entities',
             input: '<div data-x="&quot;\' onmouseover=alert(1) x=\'"></div>',
-            postHtmlOptions: { quoteStyle: 0, replaceQuote: false, decodeEntities: true }
+            processOptions: { quoteStyle: 0, replaceQuote: false, decodeEntities: true }
         },
         {
             name: 'double quotes without replacement',
             input: '<div data-x="&quot; onmouseover=alert(1) x=&quot;"></div>',
-            postHtmlOptions: { replaceQuote: false, decodeEntities: true }
+            processOptions: { replaceQuote: false, decodeEntities: true }
         },
         {
             name: 'explicitly quoted attributes',
             input: '<div data-x="\' onmouseover=alert(1) x=\'"></div>',
-            postHtmlOptions: { quoteStyle: 1, quoteAllAttributes: true }
+            processOptions: { quoteStyle: 1, quoteAllAttributes: true }
         }
-    ];
+    ] as const;
 
-    for (const { name, input, postHtmlOptions } of injectionCases) {
+    for (const { name, input, processOptions } of injectionCases) {
         it(`prevents attribute injection with ${name}`, async () => {
             const moduleOptions = { removeAttributeQuotes: true };
-            const result = await htmlnano.process(input, moduleOptions, {}, { ...postHtmlOptions });
+            const result = await htmlnano.process(input, moduleOptions, {}, { ...processOptions });
             const sourceNode = parseFragment(input).childNodes[0] as DefaultTreeAdapterTypes.Element;
             const outputNode = parseFragment(result.html).childNodes[0] as DefaultTreeAdapterTypes.Element;
 
             // Compare browser-parsed values and the entire attribute set: a
             // leaked delimiter must never create an event-handler attribute.
             expect(outputNode.attrs).toEqual(sourceNode.attrs);
-            await initIdempotent(input, result.html, moduleOptions, postHtmlOptions);
+            await initIdempotent(input, result.html, moduleOptions, processOptions);
         });
     }
 
@@ -277,10 +277,10 @@ describe('removeAttributeQuotes', () => {
             removeAttributeQuotes: { force: true },
             minifyJs: {}
         };
-        const postHtmlOptions = { quoteStyle: 1 };
+        const processOptions = { quoteStyle: 1 } as const;
         const expected = '<button onclick=\'alert(&quot;it&#39;s&quot;);\'></button>';
 
-        await initIdempotent(input, expected, moduleOptions, postHtmlOptions);
+        await initIdempotent(input, expected, moduleOptions, processOptions);
         const sourceNode = parseFragment(input).childNodes[0] as DefaultTreeAdapterTypes.Element;
         const outputNode = parseFragment(expected).childNodes[0] as DefaultTreeAdapterTypes.Element;
         expect(outputNode.attrs).toEqual([{ name: 'onclick', value: `${sourceNode.attrs[0].value};` }]);

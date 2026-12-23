@@ -29,9 +29,7 @@ optional-tag removal.
   this module together with `collapseWhitespace: 'all'` (as the `max` preset
   does) to get the most out of it.
 - The module runs after every other module, on the final tree.
-- Nodes that another posthtml plugin left without a tag (posthtml-include builds
-  those to splice a file in) render as their content only, and the elements
-  inside them are minified as well.
+- Tagless nodes render only their content. The module also minifies the elements inside them.
 
 ##### Optional start tags
 

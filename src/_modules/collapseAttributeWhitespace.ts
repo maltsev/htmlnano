@@ -295,7 +295,7 @@ const mod: HtmlnanoModule<Extract<HtmlnanoOptions['collapseAttributeWhitespace']
                 const attrNameLower = attrName.toLowerCase();
 
                 if (isSrcsetAttribute(attrNameLower, tagName)) {
-                    // PostHTML normally leaves references encoded. They can hide
+                    // The parser normally leaves references encoded. They can hide
                     // separators or parentheses, so tokenizing the source spelling
                     // could change which image candidates the browser accepts.
                     if (decodeHTMLAttribute(attrValue) !== attrValue) return;

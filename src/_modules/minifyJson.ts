@@ -46,7 +46,7 @@ const mod: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
 
                 // JSON escapes protect ampersands and apostrophes regardless of
                 // the HTML quote style. They also survive repeated processing
-                // of template trees and PostHTML's eager &quot; decoding.
+                // of template trees and the parser's eager &quot; decoding.
                 let encoded = minified.replace(/&/g, '\\u0026').replace(/'/g, '\\u0027');
                 if (tree.options?.replaceQuote === false
                     && tree.options.quoteStyle !== 0 && tree.options.quoteStyle !== 1) {

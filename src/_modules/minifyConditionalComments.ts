@@ -20,7 +20,7 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
         // forEach, tree.walk, tree.match just don't support Promise.
         for (let i = 0; i < nodes.length; i++) {
             // Plaintext consumes everything to EOF, even beyond its apparent
-            // closing tag and ancestors in PostHTML's tree.
+            // closing tag and ancestors in the parsed tree.
             if (inPlaintext) return;
             const node = nodes[i];
 
@@ -126,7 +126,7 @@ function hasUnclosedQuotedAttribute(content: string) {
 function shouldPreserveContent(content: string) {
     // The regular expressions deliberately handle only flat wrappers. Passing a
     // partial nested match back through htmlnano can move an inner closing marker.
-    // Likewise, PostHTML may discard a tag whose quoted attribute never closes.
+    // Likewise, the parser may discard a tag whose quoted attribute never closes.
     return CONDITIONAL_COMMENT_START_REGEXP.test(content) || hasUnclosedQuotedAttribute(content);
 }
 

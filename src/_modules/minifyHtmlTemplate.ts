@@ -53,7 +53,7 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                 if (node.type !== 'element') continue;
                 const tag = getTagName(node);
                 // Plaintext consumes the rest of the document, even beyond
-                // the closing tag that PostHTML may put in its tree.
+                // the closing tag that the parser may put in its tree.
                 if (tag === 'plaintext') {
                     inPlaintext = true;
                     return;

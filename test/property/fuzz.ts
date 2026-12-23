@@ -107,7 +107,7 @@ const wordArb = fc.constantFrom('alpha', 'beta', 'gamma', 'delta', 'café', '日
 const unquotedValueArb = fc.stringMatching(/^[a-z][a-z0-9-]{0,10}$/);
 
 /**
- * Browser-tree-sensitive markup, generated as source rather than a PostHTML
+ * Browser-tree-sensitive markup, generated as source rather than an htmlnano
  * tree so the HTML parser gets to exercise insertion modes and namespaces.
  */
 function domFuzzCaseArb(): fc.Arbitrary<DomFuzzCase> {

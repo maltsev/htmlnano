@@ -42,7 +42,7 @@ const mod: HtmlnanoModule<RemoveCommentsOptions> = {
                         const tag = getTagName(node);
                         if (tag === 'plaintext') {
                             // Plaintext consumes the rest of the document, even
-                            // beyond its apparent closing tag in PostHTML's tree.
+                            // beyond its apparent closing tag in the parsed tree.
                             inPlaintext = true;
                         } else if (!textElements.has(tag) && node.content) {
                             visit(node.content, inAstroIsland || tag === 'astro-island');

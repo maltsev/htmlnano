@@ -111,7 +111,7 @@ describe('minifyConditionalComments', () => {
         {
             name: 'nested conditional comments',
             input: '<!--[if IE]><div> outer </div><!--[if IE 8]><span> inner </span><![endif]--><p> end </p><![endif]-->',
-            // PostHTML treats the inner close as the outer comment's close. The
+            // The parser treats the inner close as the outer comment's close. The
             // module must not recursively parse and further alter that result.
             expected: '<!--[if IE]><div> outer </div><!--[if IE 8]><span> inner </span><![endif]--><p> end </p>'
         },

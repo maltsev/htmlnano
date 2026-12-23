@@ -181,7 +181,7 @@ const runContexts = new WeakMap<object, {
     protectedNodes: WeakMap<object, 'content' | 'all'>;
 }>();
 
-/** PostHTML may parse raw-text content as elements that the browser never sees. */
+/** The parsed tree may contain elements where browsers see only raw text. */
 export function collectProtectedNodes(content: HtmlNode[]): WeakMap<object, 'content' | 'all'> {
     const protectedNodes = new WeakMap<object, 'content' | 'all'>();
     let inPlaintext = false;

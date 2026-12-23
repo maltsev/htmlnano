@@ -1,4 +1,4 @@
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init } from '../htmlnano.ts';
 import type { HtmlnanoOptions } from '../../src/types.js';
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
@@ -160,7 +160,7 @@ describe('minifyHtmlTemplate', () => {
 
     it('should preserve XML parsing and rendering options inside templates', () => {
         const html = '<template><svg><path /></svg><br /></template>';
-        return initWithPostHtmlOptions(html, html, { minifyHtmlTemplate: true }, {
+        return init(html, html, { minifyHtmlTemplate: true }, {
             xmlMode: true,
             closingSingleTag: 'slash',
             singleTags: ['path']
@@ -168,7 +168,7 @@ describe('minifyHtmlTemplate', () => {
     });
 
     it('should respect explicit attribute quoting inside templates', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<template><div title="x"> y </div></template>',
             '<template><div title="x"> y </div></template>',
             { minifyHtmlTemplate: true, removeAttributeQuotes: true },
@@ -177,7 +177,7 @@ describe('minifyHtmlTemplate', () => {
     });
 
     it('should keep encoded apostrophes when single-quoting template attributes', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<template><div title="a&#39;b">&copy;</div></template>',
             '<template><div title=\'a&#39;b\'>©</div></template>',
             { minifyHtmlTemplate: true, minifyCharacterReferences: true },

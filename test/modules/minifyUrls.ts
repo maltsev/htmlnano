@@ -4,7 +4,7 @@ import type { HtmlElement } from '../../src/types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { parseSrcset } from 'srcset';
 import htmlnano from '../../dist/index.mjs';
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
@@ -383,7 +383,7 @@ describe('minifyUrls', () => {
         const options = { minifyUrls: 'https://example.com/' };
         return Promise.all([
             init(html, expected, options),
-            initWithPostHtmlOptions(html, expected, options, { decodeEntities: true })
+            init(html, expected, options, { decodeEntities: true })
         ]);
     });
 

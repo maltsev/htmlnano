@@ -1,4 +1,4 @@
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 import htmlnano from '../../dist/index.mjs';
@@ -7,7 +7,7 @@ import { parseFragment } from 'parse5';
 
 describe('minifyCharacterReferences', () => {
     for (const preset of [{}, safePreset]) {
-        it(`should preserve raw-text descendants during concurrent plugin reuse with ${preset === safePreset ? 'the safe preset' : 'only character reference minification'}`, async () => {
+        it(`should preserve raw-text descendants during concurrent minifier reuse with ${preset === safePreset ? 'the safe preset' : 'only character reference minification'}`, async () => {
             const minify = htmlnano({
                 skipConfigLoading: true,
                 minifyCharacterReferences: true
@@ -326,7 +326,7 @@ describe('minifyCharacterReferences', () => {
     });
 
     it('should keep apostrophe references when attributes are single-quoted', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<a title="it&#39;s &mdash; here">x</a>',
             '<a title=\'it&#39;s — here\'>x</a>',
             options,

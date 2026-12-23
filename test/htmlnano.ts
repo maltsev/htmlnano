@@ -3,7 +3,7 @@ import htmlnano, { loadConfig } from '../dist/index.mjs';
 import safePreset from '../dist/presets/safe.mjs';
 import ampSafePreset from '../dist/presets/ampSafe.mjs';
 import maxPreset from '../dist/presets/max.mjs';
-import { HtmlnanoOptions } from '../src';
+import type { HtmlnanoOptions, ProcessOptions } from '../src/types.js';
 
 describe('[htmlnano]', () => {
     it('should do nothing if all modules are disabled', () => {
@@ -93,17 +93,13 @@ describe('loadConfig()', () => {
     });
 });
 
-export function init(html: string, minifiedHtml: string, options?: HtmlnanoOptions): Promise<void> {
-    return initWithPostHtmlOptions(html, minifiedHtml, options);
-}
-
-export function initWithPostHtmlOptions(
+export function init(
     html: string,
     minifiedHtml: string,
     options?: HtmlnanoOptions,
-    postHtmlOptions?: Record<string, unknown>
+    processOptions?: ProcessOptions
 ): Promise<void> {
-    return htmlnano.process(html, options, {}, postHtmlOptions).then((result) => {
+    return htmlnano.process(html, options, {}, processOptions).then((result) => {
         expect(result.html).toBe(minifiedHtml);
     });
 }
@@ -112,9 +108,9 @@ export async function initIdempotent(
     html: string,
     minifiedHtml: string,
     options?: HtmlnanoOptions,
-    postHtmlOptions?: Record<string, unknown>
+    processOptions?: ProcessOptions
 ): Promise<void> {
-    const process = (source: string) => htmlnano.process(source, options, {}, postHtmlOptions)
+    const process = (source: string) => htmlnano.process(source, options, {}, processOptions)
         .then(result => String(result.html));
 
     const first = await process(html);

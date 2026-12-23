@@ -2,7 +2,7 @@ import { expect } from 'expect';
 import { runInNewContext } from 'node:vm';
 import { parseFragment } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init } from '../htmlnano.ts';
 import { process as processHtml } from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
@@ -250,7 +250,7 @@ describe('minifyJs', () => {
     });
 
     it('should respect already decoded handler values', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<button onclick="return \'&amp;lt;\'"></button>',
             '<button onclick="return\'&amp;lt;\';"></button>',
             options,

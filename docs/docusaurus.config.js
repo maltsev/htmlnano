@@ -16,7 +16,7 @@ module.exports = {
             onBrokenMarkdownLinks: 'warn'
         }
     },
-    organizationName: 'posthtml',
+    organizationName: 'maltsev',
     projectName: 'htmlnano',
     trailingSlash: false,
     plugins: [

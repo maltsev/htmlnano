@@ -323,8 +323,7 @@ function getAdjacentNode(tree: ArrayLike<HtmlNode>, index: number, direction: -1
 }
 
 /*
- * A node another plugin left without a tag (posthtml-include builds those)
- * renders as its content only, whatever that content is, so it is treated as
+ * A tagless node renders only its content, so treat it as
  * inline content — keeping a space that isn't needed is the harmless mistake.
  */
 function isInlineNode(node: HtmlElement) {

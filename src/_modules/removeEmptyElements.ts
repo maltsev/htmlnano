@@ -37,7 +37,7 @@ const voidElements = new Set([
     'wbr'
 ]);
 
-// PostHTML can parse apparent child elements inside browser text-only content.
+// The parsed tree may contain child elements where browsers see only text.
 // Noscript must preserve its literal content when scripting is enabled, too.
 const textElements = new Set([
     'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
@@ -203,7 +203,7 @@ function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPl
         const tag = getTagName(node);
         if (tag === 'plaintext' || foreignContentElements.has(tag)) {
             // Plaintext consumes everything to EOF, including apparent closing
-            // tags and ancestor siblings in PostHTML's tree.
+            // tags and ancestor siblings in the parsed tree.
             if (tag === 'plaintext') state.inPlaintext = true;
             removedElement = false;
             result.push(node);

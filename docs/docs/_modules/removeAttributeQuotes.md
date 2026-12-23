@@ -4,16 +4,16 @@ Remove quotes around attributes when possible, see
 [HTML Standard - 12.1.2.3 Attributes - Unquoted attribute value syntax](https://html.spec.whatwg.org/multipage/syntax.html#attributes-2).
 
 This module is enabled by the `safe` preset, inherited by `ampSafe`, and remains
-enabled in `max`. It only removes quotes when the PostHTML renderer considers
+enabled in `max`. It only removes quotes when the renderer considers
 them optional and its configuration permits unquoted attributes.
-In PostHTML's `xmlMode`, this module leaves quoting options unchanged, even
+In `xmlMode`, this module leaves quoting options unchanged, even
 with `force: true`, because XML requires quotes around attribute values.
 When quotes are required, literal quote delimiters are escaped as needed to
 preserve the value and prevent it from introducing additional attributes.
 
 #### Options
 
-- `force` — if `true`, forces `quoteAllAttributes` to `false` even when other PostHTML options or plugins set it to `true`.
+- `force` — if `true`, forces `quoteAllAttributes` to `false` even when explicitly set to `true`.
 
 #### Example
 
@@ -29,35 +29,21 @@ Minified:
 <div class=foo title="hello world"></div>
 ```
 
-#### Notice
+#### Renderer options
 
-This module sets the renderer’s `quoteAllAttributes` option to `false`.
-With `removeAttributeQuotes: true` (including the preset default), htmlnano sets
-this renderer option to `false` only when it is not already defined. An explicit
-PostHTML setting or an earlier plugin can therefore override the preset.
-
-For example:
+With `removeAttributeQuotes: true`, htmlnano preserves an explicit
+`quoteAllAttributes: true` in the fourth argument to `htmlnano.process()`.
+Use `force: true` to remove optional quotes even with that setting.
 
 ```js
-posthtml([
-    htmlnano({
-        removeAttributeQuotes: true
-    })
-]).process(html, {
-    quoteAllAttributes: true
-})
-```
+const html = '<div class="foo"></div>';
+const processOptions = { quoteAllAttributes: true };
 
-The quotes remain because PostHTML's `quoteAllAttributes` setting takes priority.
+const quoted = await htmlnano.process(html, {}, undefined, processOptions);
+// quoted.html is '<div class="foo"></div>'
 
-If you need to ensure quotes are removed even when `quoteAllAttributes` is already `true`, enable the `force` option:
-
-```js
-posthtml([
-    htmlnano({
-        removeAttributeQuotes: { force: true }
-    })
-]).process(html, {
-    quoteAllAttributes: true
-})
+const unquoted = await htmlnano.process(html, {
+    removeAttributeQuotes: { force: true }
+}, undefined, processOptions);
+// unquoted.html is '<div class=foo></div>'
 ```

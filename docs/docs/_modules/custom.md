@@ -30,7 +30,7 @@ const options = {
 };
 ```
 
-htmlnano's options are passed to your custom plugin by the second parameter `options`.
+Your custom module receives htmlnano’s options as its second argument.
 
 Custom functions may be asynchronous. If a custom function returns a `Promise`, htmlnano awaits it before running the next custom function:
 

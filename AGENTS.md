@@ -1,6 +1,6 @@
 # AGENTS Guide for htmlnano
 
-This repository is a modular TypeScript HTML minifier built on PostHTML.
+This repository is a modular TypeScript HTML minifier using htmlparser2.
 Follow the notes below to run builds/tests and match the existing style.
 
 ## Repo Map
