@@ -1,4 +1,4 @@
-import type { HtmlnanoControls, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
+import type { HtmlnanoControls, HtmlnanoOptions, HtmlTree, ModuleInstance, ProcessingContext } from '../types.js';
 import { hasOwn } from '../helpers.js';
 import { collapseAttributeWhitespaceModule } from './collapseAttributeWhitespace.js';
 import { collapseBooleanAttributesModule } from './collapseBooleanAttributes.js';
@@ -28,10 +28,14 @@ import { removeXmlLeftoversModule } from './removeXmlLeftovers.js';
 import { sortAttributesModule } from './sortAttributes.js';
 import { sortAttributesWithListsModule } from './sortAttributesWithLists.js';
 
+// Inject the runner so nested modules don't import their own registry at runtime.
+export type RunTree = (tree: HtmlTree, context: ProcessingContext) => Promise<HtmlTree>;
+export type InternalModule<T = boolean> = (settings: T, context: ProcessingContext, runTree: RunTree) => ModuleInstance;
+
 export type ModuleName = Exclude<keyof HtmlnanoOptions, keyof HtmlnanoControls>;
 type ModuleRegistry = {
     [K in ModuleName]: {
-        create: HtmlnanoModule<NonNullable<HtmlnanoOptions[K]>>;
+        create: InternalModule<NonNullable<HtmlnanoOptions[K]>>;
         dependencies?: string[] | ((options: HtmlnanoOptions) => string[]);
     };
 };

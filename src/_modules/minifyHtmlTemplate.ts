@@ -1,11 +1,12 @@
 import { lookupAttributes, asciiLowercase } from '../names.js';
 import { render } from '../render.js';
-import { createContext } from '../context.js';
-import { processInput } from '../pipeline.js';
+import { createChildContext } from '../context.js';
+import type { InternalModule } from './index.js';
+import { parser } from '../parser.js';
 import { walkElements } from '../tree.js';
-import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
-import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
-import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
+import type { HtmlAttributes, HtmlElementNode, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
+import { getTagName, hasOwn, normalizeMimeType } from '../helpers.js';
+import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
 
 const textElements = new Set([
     'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
@@ -27,19 +28,44 @@ export const defaultRules: HtmlnanoTemplateRule[] = [
     { tag: 'template' }
 ];
 
-export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions> = (moduleOptions, { options, parserOptions, renderOptions, state }) => ({
+export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions> = (moduleOptions, parent, runTree) => ({
     async run(tree) {
         const rules = resolveTemplateRules(moduleOptions);
         if (!rules.length) {
             return;
         }
 
-        const innerOptions: HtmlnanoOptions = {
-            ...options,
-            minifyHtmlTemplate: false
-        };
-        // The inner pass receives the template contents without the shadow root marker.
-        const shadowRootOptions = { ...innerOptions, removeUnusedCss: false };
+        async function minifyTemplate(node: HtmlElementNode, tag: string, isTextElement: boolean, inShadowRoot: boolean) {
+            const child = createChildContext(parent, {
+                minifyHtmlTemplate: false,
+                // The earlier conditional pass already visited parsed children.
+                ...(!isTextElement && { minifyConditionalComments: false }),
+                // The child tree no longer contains its shadow root marker.
+                ...(inShadowRoot && { removeUnusedCss: false })
+            });
+            const content = node.children;
+            if (isTextElement) {
+                const source = content.length === 1 && content[0].type === 'text'
+                    ? content[0].value
+                    : render(content, parent.renderOptions);
+                const tree = await runTree(parser(source, child.parserOptions), child);
+                const html = render(tree, child.renderOptions);
+                if (!hasUnsafeTextContent(tag, html)) node.children = [{ type: 'raw', value: html }];
+                return;
+            }
+
+            // Carry only styles repaired in this subtree into its recovery set.
+            const recovered = parent.state.recoveredStyles;
+            if (child.options.removeUnusedCss && recovered) {
+                walkElements(content, (element) => {
+                    if (recovered.has(element)) {
+                        child.state.recoveredStyles ??= new WeakSet();
+                        child.state.recoveredStyles.add(element);
+                    }
+                });
+            }
+            node.children = await runTree(content, child);
+        }
 
         const promises: Promise<void>[] = [];
         let inPlaintext = false;
@@ -84,32 +110,7 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                     continue;
                 }
 
-                const templateOptions = nodeInShadowRoot ? shadowRootOptions : innerOptions;
-                const input = isTextElement ? render(content, renderOptions) : content;
-                const context = createContext(templateOptions, { ...parserOptions, ...renderOptions });
-                // Native templates reuse nodes already repaired by the outer CSS pass.
-                // Carry only those nodes into the template's own recovery set.
-                if (!isTextElement && templateOptions.removeUnusedCss && state.recoveredStyles) {
-                    walkElements(content, (element) => {
-                        if (state.recoveredStyles?.has(element)) {
-                            context.state.recoveredStyles ??= new WeakSet();
-                            context.state.recoveredStyles.add(element);
-                        }
-                    });
-                }
-                const promise = processInput(input, context)
-                    .then((result) => {
-                        if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
-                            return;
-                        }
-                        // Keep parsed HTML as nodes so later content handlers do
-                        // not interpret serialized attribute values as text.
-                        node.children = isTextElement
-                            ? [{ type: 'raw', value: result.html }]
-                            : result.tree;
-                    });
-
-                promises.push(promise);
+                promises.push(minifyTemplate(node, tag, isTextElement, nodeInShadowRoot));
             }
         }
 

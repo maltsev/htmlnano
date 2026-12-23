@@ -1,4 +1,7 @@
 import { expect } from 'expect';
+import fs from 'node:fs';
+import path from 'node:path';
+import nodeProcess from 'node:process';
 import { parse, serialize } from 'parse5';
 import { parser, presets, process, render } from '../dist/index.mjs';
 import type { HtmlnanoOptions } from '../dist/index.mjs';
@@ -35,6 +38,91 @@ describe('module pipeline', () => {
             '<p title=\'it&#39;s\'></p>',
             `<b title="it's"></b>`
         ]);
+    });
+
+    it('keeps the inherited SVG namespace when running a parsed template subtree', async () => {
+        const input = '<svg><g><linearGradient gradientUnits="userSpaceOnUse"></linearGradient></g></svg>';
+        const result = await process(input, {
+            skipConfigLoading: true,
+            minifyHtmlTemplate: [{ tag: 'g' }]
+        }, {}, { lowerCaseTags: true, lowerCaseAttributeNames: true });
+        expect(result.html).toBe(input);
+    });
+
+    it('renders only string-backed bodies before the public result is read', async () => {
+        const rendered: string[] = [];
+        const matcher = /never/;
+        matcher.test = function (tag) {
+            rendered.push(tag);
+            return false;
+        };
+        const input = '<template><i></i></template><script type="text/html"><b></b></script>'
+            + '<!--[if IE]><u></u><![endif]-->';
+        const result = await process(input, {
+            skipConfigLoading: true,
+            minifyHtmlTemplate: true,
+            minifyConditionalComments: true
+        }, {}, { singleTags: [matcher] });
+        expect(rendered).toEqual(['u', 'b']);
+        expect(result.html).toBe(input);
+        expect(rendered).toEqual(['u', 'b', 'template', 'i', 'script']);
+    });
+
+    it('loads configuration once and schedules each nested body once', async () => {
+        const cwd = nodeProcess.cwd();
+        const dir = fs.mkdtempSync(path.join(cwd, 'dist/nested-'));
+        const runs: string[] = [];
+        try {
+            nodeProcess.chdir(dir);
+            fs.writeFileSync('.htmlnanorc.cjs', `
+                require('node:fs').appendFileSync('loads', 'x');
+                module.exports = { minifyHtmlTemplate: true, minifyConditionalComments: true };
+            `);
+            const input = '<main><template><template><b>nested</b></template></template>'
+                + '<template><i>sibling</i><!--[if IE]><EM ID="a"></EM><![endif]--></template>'
+                + '<script type="text/html"><P ID="b"></P><!--[if IE]><U>raw</U><![endif]--></script></main>';
+            const result = await process(input, {
+                custom(tree, options, context) {
+                    const first = tree[0];
+                    if (first.type !== 'element') throw new Error('Expected an element');
+                    runs.push(first.tag);
+                    expect(context.parserOptions.lowerCaseTags).toBe(true);
+                    expect(context.renderOptions.quoteStyle).toBe(1);
+                    expect(context.state.recoveredStyles).toBeUndefined();
+                    if (first.tag === 'main') {
+                        expect(options.minifyHtmlTemplate).toBe(true);
+                        expect(options.minifyConditionalComments).toBe(true);
+                    } else {
+                        context.parserOptions.lowerCaseTags = false;
+                        context.renderOptions.quoteStyle = 2;
+                        context.state.recoveredStyles = new WeakSet();
+                        options.minifyHtmlTemplate = false;
+                        options.minifyConditionalComments = false;
+                    }
+                }
+            }, {}, { lowerCaseTags: true, lowerCaseAttributeNames: true, quoteStyle: 1 });
+            expect(fs.readFileSync('loads', 'utf8')).toBe('x');
+            expect(runs.sort()).toEqual(['em', 'i', 'main', 'p', 'template', 'u']);
+            expect(result.html).toBe('<main><template><template><b>nested</b></template></template>'
+                + '<template><i>sibling</i><!--[if IE]><em id="a"></em><![endif]--></template>'
+                + `<script type='text/html'><p id="b"></p><!--[if IE]><u>raw</u><![endif]--></script></main>`);
+        } finally {
+            nodeProcess.chdir(cwd);
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('disables CSS removal only for shadow root children and their hidden comments', async () => {
+        const css = '<style>.dynamic{color:red}</style>';
+        const hidden = `<!--[if IE]>${css}<![endif]-->`;
+        const shadow = `<template shadowrootmode="open">${css}${hidden}</template>`;
+        const result = await process(shadow + `<template>${css}</template>` + hidden, {
+            skipConfigLoading: true,
+            minifyHtmlTemplate: true,
+            minifyConditionalComments: true,
+            removeUnusedCss: { tool: 'purgeCSS' }
+        }, {});
+        expect(result.html).toBe(shadow + '<template></template><!--[if IE]><![endif]-->');
     });
 
     it('isolates protected content and recovered styles across documents and nested templates', async () => {

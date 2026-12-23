@@ -1,7 +1,10 @@
-import { createContext } from '../context.js';
-import { processInput } from '../pipeline.js';
-import { getTagName, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, ProcessingContext, HtmlNode, HtmlTree } from '../types';
+import { createChildContext } from '../context.js';
+import type { InternalModule, RunTree } from './index.js';
+import { parser } from '../parser.js';
+import { render } from '../render.js';
+import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
+import { getTagName, isConditionalComment } from '../helpers.js';
+import type { ProcessingContext, HtmlNode, HtmlTree } from '../types.js';
 
 // Spec: https://docs.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/ms537512(v=vs.85)
 const CONDITIONAL_COMMENT_OPEN_REGEXP = /^\[if\s+[^<>\s[\]][^<>[\]]*]>/;
@@ -14,10 +17,10 @@ const textElements = new Set([
     'noembed', 'noframes', 'noscript'
 ]);
 
-async function minifyConditionalComments(tree: HtmlTree, context: ProcessingContext): Promise<void> {
+async function minifyConditionalComments(tree: HtmlTree, context: ProcessingContext, runTree: RunTree): Promise<void> {
     let inPlaintext = false;
 
-    async function visit(nodes: HtmlNode[]): Promise<void> {
+    async function visit(nodes: HtmlNode[], inShadowRoot = false): Promise<void> {
         // Neither forEach nor walk awaits async callbacks.
         for (let i = 0; i < nodes.length; i++) {
             // Plaintext consumes everything to EOF, even beyond its apparent
@@ -27,7 +30,7 @@ async function minifyConditionalComments(tree: HtmlTree, context: ProcessingCont
 
             if (node.type === 'comment') {
                 if (isConditionalComment(node.value)) {
-                    node.value = await minifyContentInsideConditionalComments(node.value, context);
+                    node.value = await minifyContentInsideConditionalComments(node.value, context, runTree, inShadowRoot);
                 }
             } else if (node.type === 'element') {
                 const tag = getTagName(node);
@@ -37,7 +40,7 @@ async function minifyConditionalComments(tree: HtmlTree, context: ProcessingCont
                 }
                 if (textElements.has(tag)) continue;
                 if (node.children.length) {
-                    await visit(node.children);
+                    await visit(node.children, inShadowRoot || isDeclarativeShadowTemplate(node));
                 }
             }
         }
@@ -47,9 +50,9 @@ async function minifyConditionalComments(tree: HtmlTree, context: ProcessingCont
 }
 
 /** Minify content inside conditional comments */
-export const minifyConditionalCommentsModule: HtmlnanoModule = (_settings, context) => ({
+export const minifyConditionalCommentsModule: InternalModule = (_settings, context, runTree) => ({
     run(tree) {
-        return minifyConditionalComments(tree, context);
+        return minifyConditionalComments(tree, context, runTree);
     }
 });
 
@@ -95,7 +98,7 @@ function shouldPreserveContent(content: string) {
     return CONDITIONAL_COMMENT_START_REGEXP.test(content) || hasUnclosedQuotedAttribute(content);
 }
 
-async function minifyContentInsideConditionalComments(text: string, context: ProcessingContext) {
+async function minifyContentInsideConditionalComments(text: string, context: ProcessingContext, runTree: RunTree, inShadowRoot: boolean) {
     // Revealed conditions span separate nodes. Their children already run
     // through the normal pipeline, so only process complete hidden bodies.
     const open = CONDITIONAL_COMMENT_OPEN_REGEXP.exec(text)?.[0];
@@ -105,9 +108,12 @@ async function minifyContentInsideConditionalComments(text: string, context: Pro
     const content = text.slice(open.length, -close.length);
     if (shouldPreserveContent(content)) return text;
 
-    const nested = createContext(context.options, { ...context.parserOptions, ...context.renderOptions });
-    const processed = await processInput(content, nested);
-    let minified = processed.html;
+    const child = createChildContext(context, {
+        minifyConditionalComments: false,
+        ...(inShadowRoot && { removeUnusedCss: false })
+    });
+    const tree = await runTree(parser(content, child.parserOptions), child);
+    let minified = render(tree, child.renderOptions);
     if (hasHtmlOpeningWithoutClosing(content) && /<\/html>/i.test(minified)) {
         minified = minified.replace(/<\/html>/i, '');
     }

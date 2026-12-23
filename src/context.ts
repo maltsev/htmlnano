@@ -50,3 +50,10 @@ export function createContext(options: HtmlnanoOptions = {}, settings: ProcessOp
         state: {}
     };
 }
+
+export function createChildContext(parent: ProcessingContext, overrides: HtmlnanoOptions): ProcessingContext {
+    return createContext(
+        { ...parent.options, ...overrides },
+        { ...parent.parserOptions, ...parent.renderOptions }
+    );
+}
