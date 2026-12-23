@@ -28,10 +28,28 @@ const result = await htmlnano.process(html, options, presets.safe, processOption
 // result.html is minified
 ```
 
-The fourth argument accepts [parser options](https://github.com/posthtml/posthtml-parser#options)
-and renderer options. You can also pass a parsed array to `htmlnano.process`
+The fourth argument accepts parser and renderer options. You can also pass a parsed array to `htmlnano.process`
 to skip parsing. The result exposes the mutable `tree`, its `messages`, and an
 `html` getter that renders the current tree on demand.
+
+### Parser options
+
+Use `htmlnano.parser(html, options)` to get the same array of nodes that
+`htmlnano.process()` passes to the minifier. By default, `lowerCaseTags`,
+`lowerCaseAttributeNames` and `decodeEntities` are disabled. The parser
+preserves entity spelling except for `&quot;` in attribute values,
+which the renderer can quote again.
+
+You can also pass `xmlMode`, `recognizeSelfClosing` and `recognizeCDATA`, or
+use these htmlnano options:
+
+- `recognizeNoValueAttribute: true` represents bare attributes such as
+  `disabled` as `true` and keeps `disabled=""` as an empty string.
+- `sourceLocations: true` adds `location.start` and `location.end` to elements.
+  Both positions use one-based line and column numbers and include the endpoints.
+- `directives` accepts an array of rules such as
+  `{ name: '?php', start: '<', end: '>' }`. Names may be strings or regular
+  expressions. Doctypes are always preserved.
 
 ### CommonJS
 

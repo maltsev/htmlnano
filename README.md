@@ -3,7 +3,7 @@
 [![npm version](https://badge.fury.io/js/htmlnano.svg)](http://badge.fury.io/js/htmlnano)
 ![CI](https://github.com/maltsev/htmlnano/actions/workflows/ci.yml/badge.svg)
 
-Modular HTML minifier using [posthtml-parser](https://github.com/posthtml/posthtml-parser). Inspired by [cssnano](https://github.com/cssnano/cssnano).
+Modular HTML minifier. Inspired by [cssnano](https://github.com/cssnano/cssnano).
 
 ## Documentation
 
@@ -23,7 +23,7 @@ const options = {
 };
 // Parser and renderer options
 const processOptions = {
-    lowerCaseTags: true, // https://github.com/posthtml/posthtml-parser#options
+    lowerCaseTags: true, // Lowercase tag names
     quoteAllAttributes: false // Omit quotes where HTML allows it
 };
 

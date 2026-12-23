@@ -1,12 +1,10 @@
 import { expect } from 'expect';
 import fc from 'fast-check';
-import { parser } from 'posthtml-parser';
-import type { Content } from 'posthtml-parser';
-import htmlnano, { render } from '../../dist/index.mjs';
+import htmlnano, { parser, render } from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import type { HtmlnanoPreset } from '../../src';
+import type { HtmlnanoPreset, HtmlNode as ParsedNode } from '../../src';
 import { assertSafeDomEquivalent } from '../dom-equivalence.ts';
 import type { DomParseOptions, SafePresetName } from '../dom-equivalence.ts';
 
@@ -192,19 +190,18 @@ function domFuzzCaseArb(): fc.Arbitrary<DomFuzzCase> {
 function protectedTextsOf(html: string): string[] {
     const out: string[] = [];
     const tree = parser(html);
-    const walk = (nodes: unknown): void => {
+    function walk(nodes: ParsedNode[] | string): void {
         if (!Array.isArray(nodes)) return;
         for (const node of nodes) {
-            if (node && typeof node === 'object') {
-                const n = node as { tag?: unknown; content?: Content };
-                if (typeof n.tag === 'string' && PROTECTED_TEXT_TAGS.includes(n.tag)) {
-                    out.push(render(n.content));
-                } else if (n.content) {
-                    walk(n.content);
+            if (typeof node === 'object') {
+                if (typeof node.tag === 'string' && PROTECTED_TEXT_TAGS.includes(node.tag)) {
+                    out.push(render(node.content));
+                } else if (node.content) {
+                    walk(node.content);
                 }
             }
         }
-    };
+    }
     walk(tree);
     return out;
 }

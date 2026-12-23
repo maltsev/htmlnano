@@ -13,7 +13,7 @@ The option has two enabled modes:
 
 #### Notes
 
-- Only the top-level doctype string node is inspected; posthtml-parser emits the
+- Only the top-level doctype string node is inspected. The parser emits the
   doctype as a raw string, so no DOM node is created for it.
 - The `'html5'` mode cannot change standards/quirks mode because it leaves
   `about:legacy-compat`, legacy HTML/XHTML, malformed, and quirks-triggering

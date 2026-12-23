@@ -10,7 +10,7 @@ const shortDoctype = '<!doctype html>';
 /**
  * Normalize doctypes to the short HTML5 form `<!doctype html>`.
  *
- * posthtml-parser emits the doctype as a raw string node at the top level of
+ * The parser emits the doctype as a raw string node at the top level of
  * the tree, so we only need to inspect top-level string nodes.
  *
  * The `html5` mode only canonicalizes doctypes that are already the short

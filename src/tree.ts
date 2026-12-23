@@ -1,4 +1,4 @@
-import { parser } from 'posthtml-parser';
+import { parser } from './parser.js';
 import { render } from './render.js';
 import type { ElementMatcher, HtmlElement, HtmlInput, HtmlNode, HtmlTree, NodeMatcher, ProcessOptions } from './types.js';
 
@@ -48,6 +48,6 @@ export function createTree(source: HtmlInput, options: ProcessOptions): HtmlTree
         ? parse(source, settings)
         : source;
     // Copy the root so processing a subtree never attaches methods to its parent's content.
-    const tree = typeof nodes === 'string' ? [nodes] : [...nodes] as HtmlNode[];
+    const tree = typeof nodes === 'string' ? [nodes] : [...nodes];
     return Object.assign(tree, { options: settings, parser: parse, render, messages: [], walk, match });
 }

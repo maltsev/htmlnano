@@ -5,7 +5,7 @@ slug: /
 
 # Introduction
 
-htmlnano is a modular HTML minifier using [posthtml-parser](https://github.com/posthtml/posthtml-parser).
+htmlnano is a modular HTML minifier.
 Inspired by [cssnano](http://cssnano.co/).
 
 ## Why htmlnano

@@ -96,8 +96,8 @@
     "commander": "^15.0.0",
     "cosmiconfig": "^10.0.0",
     "entities": "^9.0.0",
+    "htmlparser2": "^9.1.0",
     "parse5": "^8.0.1",
-    "posthtml-parser": "^0.12.1",
     "tinyglobby": "^0.2.17"
   },
   "devDependencies": {

@@ -1,15 +1,21 @@
 import type { match } from './tree.js';
 import type { RenderOptions, render } from './render.js';
-import type { Options as ParserOptions, parser } from 'posthtml-parser';
+import type { ParserOptions, parser } from './parser.js';
+
+export interface SourcePosition {
+    line: number;
+    column: number;
+}
 
 export type HtmlAttributes = Record<string, string | boolean | void>;
 export interface HtmlElement {
     tag?: string | false;
+    location?: { start: SourcePosition; end: SourcePosition };
     attrs?: HtmlAttributes;
     content?: string | HtmlNode[];
 }
 export type HtmlNode = HtmlElement | string;
-export type HtmlInput = string | HtmlNode[] | ReturnType<typeof parser>;
+export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions & {
     parser?: typeof parser;

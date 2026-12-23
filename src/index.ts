@@ -1,6 +1,6 @@
 import { createTree } from './tree.js';
 import { render } from './render.js';
-import { parser } from 'posthtml-parser';
+import { parser } from './parser.js';
 import { cosmiconfigSync } from 'cosmiconfig';
 import { hasOwn } from './helpers.js';
 import safePreset from './presets/safe.js';
@@ -12,6 +12,7 @@ import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignEle
 
 export type * from './types';
 export { parser, render };
+export type { ParserOptions } from './parser.js';
 export type { RenderOptions } from './render.js';
 
 /**
