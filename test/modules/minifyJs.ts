@@ -9,6 +9,13 @@ import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 
 describe('minifyJs', () => {
+    it('tracks SVG script context through groups and HTML integration points', async () => {
+        const script = '<script><![CDATA[console.log(1 + 2);]]></script>';
+        const input = `<svg><foreignObject>${script}</foreignObject><g>${script}</g></svg>${script}`;
+        const { html } = await processHtml(input, { minifyJs: {} }, {});
+        expect(html).toBe(`<svg><foreignObject>${script}</foreignObject><g><script><![CDATA[console.log(3);]]></script></g></svg>${script}`);
+    });
+
     for (const type of ['', ' type="module"']) {
         it(`should preserve malformed inline scripts${type} and minify valid siblings`, () => {
             const invalid = `<script${type}>  d.src = n n = 1;  </script>`;

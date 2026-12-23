@@ -1,3 +1,4 @@
+import { walk } from '../tree.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isAmpBoilerplate } from '../helpers';
@@ -146,15 +147,13 @@ function flushGroup(group: MergeGroup) {
 }
 
 function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
-    nodes.forEach((node, index) => {
+    walk(nodes, (node) => {
         // Serialized markup may contain another stylesheet or script.
         if (node.type === 'raw') {
             flushGroup(group);
-            return;
+            return 'skip';
         }
-        if (node.type !== 'element') {
-            return;
-        }
+        if (node.type !== 'element') return;
 
         const tag = getTagName(node);
         const nodeAttrs = normalizeStyleAttrs(node.attrs);
@@ -165,7 +164,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
             || (tag === 'meta' && typeof nodeAttrs['http-equiv'] === 'string'
                 && nodeAttrs['http-equiv'].toLowerCase() === 'content-security-policy')) {
             flushGroup(group);
-            return;
+            return 'skip';
         }
 
         // <noscript> and <template> hold their own cascade, so their styles are
@@ -183,21 +182,17 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
                 mergeStylesInScope(node.children, { key: null, node: null });
             }
 
-            return;
+            return 'skip';
         }
 
         // A stylesheet <link> contributes to the cascade at its position,
         // so it ends any open merge group.
         if (tag === 'link' && isStylesheetLink(nodeAttrs)) {
             flushGroup(group);
-            return;
+            return 'skip';
         }
 
         if (tag !== 'style' || !node.children.length) {
-            if (node.children.length) {
-                mergeStylesInScope(node.children, group);
-            }
-
             return;
         }
 
@@ -210,27 +205,26 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         // the cascade, so they end any open merge group.
         if ('scoped' in nodeAttrs || 'integrity' in nodeAttrs || normalizeStyleType(nodeAttrs) !== 'text/css') {
             flushGroup(group);
-            return;
+            return 'skip';
         }
 
         // AMP boilerplate is still CSS and participates in source order.
         if (isAmpBoilerplate({ ...node, attrs: nodeAttrs })) {
             flushGroup(group);
-            return;
+            return 'skip';
         }
 
         const styleContent = extractTextContentFromNode(node);
         if (hasOpaqueChildren(node) || needsStyleBoundary(styleContent)) {
             flushGroup(group);
-            return;
+            return 'skip';
         }
 
         const styleKey = buildStyleKey(nodeAttrs);
 
         if (group.node && group.key === styleKey) {
             group.node.children.push({ type: 'text', value: ' ' + styleContent });
-            nodes[index] = { type: 'text', value: '' };
-            return;
+            return null;
         }
 
         // A <style> with different group attributes is still a stylesheet
@@ -238,6 +232,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         // starting a new one.
         group.key = styleKey;
         group.node = node;
+        return 'skip';
     });
 }
 

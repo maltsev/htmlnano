@@ -45,17 +45,27 @@ const options = {
 
 Errors thrown (or rejected promises) from a custom function propagate to the caller of `htmlnano.process()` and are not swallowed.
 
-When using `tree.walk`, return the node to keep it, `null` to delete its entire
-subtree, or `node.children` to unwrap an element. The walker visits the
-unwrapped children in document order.
+Use `walk` to visit all nodes in document order or `walkElements` to visit
+only elements. Both functions modify the supplied array in place. The callback
+receives the current node and its parent element, which is `null` at the root.
+
+- Return nothing to keep the node and visit its children. You can edit the node in place.
+- Return `null` to remove the entire subtree.
+- Return `'skip'` to keep the node and skip its children, or `'stop'` to end the entire walk.
+- Return a single node to replace the current one. The walker visits the replacement’s children without calling the callback again on the replacement itself.
+- Return an array to visit each inserted node in order. For example, return `node.children` to unwrap an element.
 
 ```js
+import { walkElements } from 'htmlnano';
+
 function custom(tree) {
-    return tree.walk(node => {
-        if (node.type !== 'element') return node;
-        if (node.tag === 'span') return node.children;
+    walkElements(tree, (node, parent) => {
+        if (node.tag === 'template') return 'skip';
+        if (node.tag === 'span' && parent?.tag === 'p') return node.children;
         if (node.tag === 'script') return null;
-        return node;
     });
+    return tree;
 }
 ```
+
+The existing `tree.walk(callback)` method follows the same rules as `walk` and returns the tree.

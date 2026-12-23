@@ -1,3 +1,4 @@
+import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlnanoModule } from '../types';
 
 type AttrValue = HtmlAttributes[string];
@@ -155,32 +156,17 @@ const tagsHaveMissingValueDefaultAttributes = new Set(Object.keys(missingValueDe
 /** Removes redundant attributes */
 export const removeRedundantAttributesModule: HtmlnanoModule = {
     onTree(tree) {
-        // Attribute handlers have no parent context. Walk parents before their
-        // children to retain submit types on buttons directly inside select.
-        const selectButtons = new WeakSet<object>();
-        tree.walk((node) => {
-            if (node.type !== 'element') return node;
-
-            if (node.tag === 'select') {
-                for (const child of node.children) {
-                    if (child.type === 'element' && child.tag === 'button') {
-                        selectButtons.add(child);
-                    }
-                }
-            }
-
+        walkElements(tree, (node, parent) => {
             // The missing type defaults to Auto, which is a submit button only
             // outside select and when neither command attribute is present.
             // https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-type
-            if (node.tag === 'button' && !selectButtons.has(node)
+            if (node.tag === 'button' && parent?.tag !== 'select'
                 && !hasAttr(node.attrs, 'command') && !hasAttr(node.attrs, 'commandfor')) {
                 const typeEntry = findAttrEntry(node.attrs, 'type');
                 if (typeEntry && normalizeAttrValue(typeEntry.value) === 'submit') {
                     delete node.attrs[typeEntry.name];
                 }
             }
-
-            return node;
         });
         return tree;
     },

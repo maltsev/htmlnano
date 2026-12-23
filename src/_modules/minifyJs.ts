@@ -1,4 +1,5 @@
-import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
+import { walkElements } from '../tree.js';
+import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isEventHandler, optionalImport } from '../helpers';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
@@ -14,12 +15,16 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
         if (!terser) return tree;
 
         const promises: Promise<void>[] = [];
-        const svgScripts = collectSvgScripts(tree);
+        const svgParents = new WeakSet<HtmlElementNode>();
 
         let p: Promise<void> | undefined;
 
-        tree.walk((node) => {
-            if (node.type !== 'element') return node;
+        walkElements(tree, (node, parent) => {
+            const tag = getTagName(node);
+            const inSvg = tag === 'svg' || (parent !== null && svgParents.has(parent)
+                && !['foreignobject', 'desc', 'title', 'math'].includes(tag));
+            if (inSvg) svgParents.add(node);
+
             const nodeAttrs = normalizeScriptAttrs(node.attrs, tree.options?.decodeEntities === true);
 
             /**
@@ -35,14 +40,14 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
          * If developers do trust htmlnano, they should generate SRI after htmlnano modify the <script />.
          */
             if ('integrity' in nodeAttrs) {
-                return node;
+                return;
             }
 
-            if (getTagName(node) === 'script' && !('src' in nodeAttrs)) {
+            if (tag === 'script' && !('src' in nodeAttrs)) {
                 const mimeType = getScriptType(nodeAttrs);
                 if (redundantScriptTypes.has(mimeType) || mimeType === 'module') {
                     const scriptTerserOptions = resolveScriptTerserOptions(terserOptions, mimeType);
-                    p = processScriptNode(node, scriptTerserOptions, terser, svgScripts.has(node));
+                    p = processScriptNode(node, scriptTerserOptions, terser, inSvg);
                     if (p) {
                         promises.push(p);
                     }
@@ -52,8 +57,6 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
             if (Object.keys(node.attrs).length) {
                 promises.push(...processNodeWithOnAttrs(node, terserOptions, terser, tree.options?.decodeEntities === true));
             }
-
-            return node;
         });
 
         return Promise.all(promises).then(() => {
@@ -166,11 +169,7 @@ function analyzeTreeQuotes(tree: HtmlTree) {
     let needsSmartQuotes = false;
     let hasMixedQuotes = false;
 
-    tree.walk((node) => {
-        if (node.type !== 'element') {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         for (const [attrName, attrValue] of Object.entries(node.attrs)) {
             if (typeof attrValue !== 'string') {
                 continue;
@@ -188,28 +187,17 @@ function analyzeTreeQuotes(tree: HtmlTree) {
             }
 
             if (needsSmartQuotes && hasMixedQuotes) {
-                return node;
+                return 'stop';
             }
         }
 
-        return node;
+        return;
     });
 
     return {
         needsSmartQuotes,
         hasMixedQuotes
     };
-}
-
-function collectSvgScripts(nodes: HtmlNode[], inSvg = false, scripts = new WeakSet<object>()): WeakSet<object> {
-    for (const node of nodes) {
-        if (node.type !== 'element') continue;
-        const tag = getTagName(node);
-        const svgContent = tag === 'svg' || (inSvg && !['foreignobject', 'desc', 'title', 'math'].includes(tag));
-        if (svgContent && tag === 'script') scripts.add(node);
-        if (node.children.length) collectSvgScripts(node.children, svgContent, scripts);
-    }
-    return scripts;
 }
 
 function processScriptNode(scriptNode: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {

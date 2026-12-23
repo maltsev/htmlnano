@@ -1,3 +1,4 @@
+import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
@@ -63,8 +64,7 @@ function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
         }
     }
 
-    tree.walk((node) => {
-        if (node.type !== 'element') return node;
+    walkElements(tree, (node) => {
         for (const [name, rawValue] of Object.entries(node.attrs)) {
             const attributeName = tree.options?.xmlMode ? name : name.toLowerCase();
             attributeNames.add(attributeName);
@@ -83,7 +83,6 @@ function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
             }
         }
         tags.add(node.tag);
-        return node;
     });
 
     return {
@@ -134,8 +133,7 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
 
     let styleCount = 0;
     let hasInlineStyles = false;
-    tree.walk((node) => {
-        if (node.type !== 'element') return node;
+    walkElements(tree, (node) => {
         // Include protected styles too: they can refer to definitions in another block.
         if (getTagName(node) === 'style' && isCssStyleType(node)) {
             styleCount += 1;
@@ -143,7 +141,6 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
         if (Object.entries(node.attrs).some(([name, value]) => name.toLowerCase() === 'style' && typeof value === 'string' && value.trim())) {
             hasInlineStyles = true;
         }
-        return node;
     });
 
     // Each style block is purged separately. Resource usage in another block or
@@ -199,24 +196,16 @@ export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
             }).catch(preserveInvalidCss));
         }
 
-        function visit(nodes: HtmlNode[]): void {
-            for (const node of nodes) {
-                // The document-level extractors lack the shadow root's selector context.
-                if (node.type !== 'element' || isDeclarativeShadowTemplate(node)) {
-                    continue;
-                }
-                if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
-                    processStyle(node);
-                }
-                if (node.children.length) {
-                    visit(node.children);
-                }
+        walkElements(tree, (node) => {
+            // The document-level extractors lack the shadow root's selector context.
+            if (isDeclarativeShadowTemplate(node)) return 'skip';
+            if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
+                processStyle(node);
             }
-        }
-
-        visit(tree);
+            return;
+        });
         await Promise.all(promises);
-        if (emptyStyles.size) tree.walk(node => emptyStyles.has(node) ? null : node);
+        if (emptyStyles.size) walkElements(tree, node => emptyStyles.has(node) ? null : undefined);
         return tree;
     }
 };

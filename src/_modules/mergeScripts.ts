@@ -73,9 +73,10 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
     let previousIndex = -1;
     let previousKey: string | null = null;
 
-    nodes.forEach((node, index) => {
+    for (let index = 0; index < nodes.length; index++) {
+        const node = nodes[index];
         if (node.type === 'text' && /^[\t\n\f\r ]*$/.test(node.value)) {
-            return;
+            continue;
         }
 
         if (node.type !== 'element' || getTagName(node) !== 'script') {
@@ -88,7 +89,7 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
                 mergeScriptsInScope(node.children);
             }
 
-            return;
+            continue;
         }
 
         normalizeAsyncAttr(node.attrs);
@@ -99,7 +100,7 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
             || needsScriptBoundary(extractTextContentFromNode(node))) {
             previousScript = null;
             previousKey = null;
-            return;
+            continue;
         }
 
         const scriptKey = buildScriptKey(nodeAttrs, scriptType);
@@ -114,13 +115,14 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
                 node.children.unshift({ type: 'text', value: scriptContent });
             }
 
-            nodes[previousIndex] = { type: 'text', value: '' };
+            nodes.splice(previousIndex, 1);
+            index--;
         }
 
         previousScript = node;
         previousIndex = index;
         previousKey = scriptKey;
-    });
+    }
 }
 
 /* Merge multiple <script> into one */

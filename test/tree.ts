@@ -2,6 +2,60 @@ import { expect } from 'expect';
 import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano tree', () => {
+    it('visits replacement children with their new parent and supports in-place edits', () => {
+        const nodes = htmlnano.parser('<p>old</p>tail');
+        const seen: string[] = [];
+        htmlnano.walk(nodes, (node, parent) => {
+            seen.push([parent?.tag ?? 'root', node.type].join('/'));
+            if (node.type === 'element') return htmlnano.parser('<b>new</b>')[0];
+            node.value = node.value.toUpperCase();
+            return;
+        });
+        expect(seen).toEqual(['root/element', 'b/text', 'root/text']);
+        expect(htmlnano.render(nodes)).toBe('<b>NEW</b>TAIL');
+    });
+
+    it('removes adjacent elements and skips only the requested subtree', () => {
+        const nodes = htmlnano.parser('<div><i></i><i></i><template><i></i></template>text<b></b></div>');
+        const seen: string[] = [];
+        htmlnano.walkElements(nodes, (node, parent) => {
+            seen.push([parent?.tag ?? 'root', node.tag].join('/'));
+            if (node.tag === 'i') return null;
+            if (node.tag === 'template') return 'skip';
+            node.attrs.hidden = true;
+            return;
+        });
+        expect(seen).toEqual(['root/div', 'div/i', 'div/i', 'div/template', 'div/b']);
+        expect(htmlnano.render(nodes)).toBe('<div hidden><template><i></i></template>text<b hidden></b></div>');
+    });
+
+    it('stops inside an unwrapped list without losing edits or unvisited siblings', () => {
+        const nodes = htmlnano.parser('<i></i><div><span><i></i><b>x</b>y</span>z</div>tail');
+        const seen: string[] = [];
+        htmlnano.walk(nodes, (node, parent) => {
+            if (node.type !== 'element') throw new Error('walk continued past stop');
+            seen.push([parent?.tag ?? 'root', node.tag].join('/'));
+            if (node.tag === 'i') return null;
+            if (node.tag === 'span') return node.children;
+            if (node.tag === 'b') return 'stop';
+            return;
+        });
+        expect(seen).toEqual(['root/i', 'root/div', 'div/span', 'div/i', 'div/b']);
+        expect(htmlnano.render(nodes)).toBe('<div><b>x</b>yz</div>tail');
+    });
+
+    it('removes merged nodes while keeping whitespace and the following barrier', async () => {
+        const scripts = '<script>a()</script> <script>b()</script><script>c()</script>';
+        const styles = '<style>a{}</style><style>b{}</style><style>c{}</style>';
+        const { tree, html } = await htmlnano.process(scripts + styles + scripts, {
+            mergeScripts: true, mergeStyles: true
+        }, {});
+        const merged = ' <script>a()\n;\nb()\n;\nc()</script>';
+        expect(html).toBe(merged + '<style>a{} b{} c{}</style>' + merged);
+        expect(tree.map(node => node.type === 'element' ? node.tag : node.value))
+            .toEqual([' ', 'script', 'style', ' ', 'script']);
+    });
+
     it('walks replacements in document order and visits text nodes', async () => {
         const { tree } = await htmlnano.process('<p>old</p>tail', {}, {});
         const seen: string[] = [];

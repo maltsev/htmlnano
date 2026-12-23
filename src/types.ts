@@ -57,7 +57,10 @@ export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions;
 
-export type WalkCallback = (node: HtmlNode) => HtmlNode | HtmlNode[] | null;
+export type WalkCallback<T extends HtmlNode = HtmlNode> = (
+    node: T,
+    parent: HtmlElementNode | null
+) => void | HtmlNode | HtmlNode[] | null | 'skip' | 'stop';
 
 export interface HtmlTree extends Array<HtmlNode> {
     options: ProcessOptions;

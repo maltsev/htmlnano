@@ -1,10 +1,19 @@
-import { parser, render } from '../../dist/index.mjs';
+import { parser, render, walk, walkElements } from '../../dist/index.mjs';
 import type { HtmlElement, HtmlNode, CustomModule } from '../../dist/index.mjs';
 
 const element: HtmlElement = { type: 'element', tag: 'p', attrs: { hidden: true }, children: parser('x') };
 const nodes: HtmlNode[] = [element, { type: 'raw', value: '<svg/>' }, { type: 'comment', value: 'x' }];
 render(element);
 render(nodes);
+walk(nodes, (node) => {
+    if (node.type === 'text') node.value = node.value.trim();
+});
+walkElements(nodes, (node, parent) => {
+    if (parent?.tag === 'template') return 'skip';
+    if (node.tag === 'plaintext') return 'stop';
+    delete node.attrs.hidden;
+    return;
+});
 
 export const transform: CustomModule = tree => tree.walk((node) => {
     if (node.type === 'element') {

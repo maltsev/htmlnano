@@ -13,6 +13,7 @@ import * as modules from './_modules/index.js';
 export { defaultRules as defaultTemplateRules } from './_modules/minifyHtmlTemplate.js';
 export type * from './types';
 export { parser, render };
+export { walk, walkElements } from './tree.js';
 export type { ParserOptions } from './parser.js';
 export type { RenderOptions } from './render.js';
 
