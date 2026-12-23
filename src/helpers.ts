@@ -1,4 +1,4 @@
-import type { HtmlComment, HtmlElement, HtmlNode } from './types.js';
+import type { HtmlComment, HtmlElement, HtmlNode, HtmlTree } from './types.js';
 
 const ampBoilerplateAttributes = [
     'amp-boilerplate',
@@ -18,6 +18,23 @@ const cssCdataEnd = ']]>';
  */
 export function hasOwn(object: object, key: PropertyKey): boolean {
     return Object.prototype.hasOwnProperty.call(object, key);
+}
+
+/** Returning undefined leaves the original attribute untouched. */
+export function transformStringAttributes(
+    tree: HtmlTree,
+    transform: (value: string, name: string, node: HtmlElement) => string | undefined
+): void {
+    tree.walk((node) => {
+        if (node.type !== 'element' || !node.attrs) return node;
+
+        for (const [name, value] of Object.entries(node.attrs)) {
+            if (typeof value !== 'string') continue;
+            const replacement = transform(value, name, node);
+            if (replacement !== undefined) node.attrs[name] = replacement;
+        }
+        return node;
+    });
 }
 
 export function getTagName(node: HtmlNode | null | undefined): string {

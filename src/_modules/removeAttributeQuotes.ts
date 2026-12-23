@@ -1,7 +1,8 @@
 // Specification: https://html.spec.whatwg.org/multipage/syntax.html#attributes-2
 // See also: https://github.com/maltsev/htmlnano/issues/6#issuecomment-707105334
 
-import type { HtmlnanoModule } from '../types';
+import { transformStringAttributes } from '../helpers.js';
+import type { HtmlnanoModule } from '../types.js';
 import { escapeAttributeQuotes } from './helpers/attributeQuoting.js';
 
 type RemoveAttributeQuotesOptions = {
@@ -24,15 +25,7 @@ const mod: HtmlnanoModule<RemoveAttributeQuotesOptions> = {
         }
 
         const quoting = tree.options;
-        tree.walk((node) => {
-            if (node.type !== 'element' || !node.attrs) return node;
-
-            for (const [name, value] of Object.entries(node.attrs)) {
-                if (typeof value !== 'string') continue;
-                node.attrs[name] = escapeAttributeQuotes(value, quoting);
-            }
-            return node;
-        });
+        transformStringAttributes(tree, value => escapeAttributeQuotes(value, quoting));
 
         return tree;
     }
