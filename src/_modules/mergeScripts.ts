@@ -1,6 +1,6 @@
 import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import { extractTextContentFromNode, getTagName } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasCdata } from '../helpers';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 import { getScriptType } from './helpers/getScriptType.js';
 
@@ -97,7 +97,7 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
         const nodeAttrs = normalizeScriptAttrs(node.attrs || {});
         const scriptType = getScriptType(nodeAttrs);
         if ('src' in nodeAttrs || 'integrity' in nodeAttrs
-            || !isMergeableScriptType(scriptType)
+            || hasCdata(node) || !isMergeableScriptType(scriptType)
             || needsScriptBoundary(extractTextContentFromNode(node))) {
             previousScript = null;
             previousKey = null;

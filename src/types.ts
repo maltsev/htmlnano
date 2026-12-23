@@ -33,7 +33,13 @@ export interface HtmlDoctype {
     value: string;
 }
 
-export type HtmlNode = HtmlElement | HtmlText | HtmlComment | HtmlDoctype;
+/** A complete CDATA section, including its delimiters. */
+export interface HtmlCdata {
+    type: 'cdata';
+    value: string;
+}
+
+export type HtmlNode = HtmlElement | HtmlText | HtmlComment | HtmlDoctype | HtmlCdata;
 export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions;
@@ -45,7 +51,7 @@ export interface ElementMatcher {
     content?: NodeMatcher[];
 }
 export interface ValueMatcher {
-    type: 'text' | 'comment' | 'doctype';
+    type: 'text' | 'comment' | 'doctype' | 'cdata';
     value?: string | RegExp;
 }
 export type NodeMatcher = string | RegExp | ElementMatcher | ValueMatcher;

@@ -1,6 +1,6 @@
 import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import { extractTextContentFromNode, getTagName, isAmpBoilerplate } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasCdata, isAmpBoilerplate } from '../helpers';
 import { isIsolatedScope } from './helpers/isolatedScopes';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 
@@ -215,7 +215,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         }
 
         const styleContent = extractTextContentFromNode(node);
-        if (needsStyleBoundary(styleContent)) {
+        if (hasCdata(node) || needsStyleBoundary(styleContent)) {
             flushGroup(group);
             return;
         }

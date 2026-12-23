@@ -64,8 +64,13 @@ export function isConditionalComment(content: string) {
     return clean.startsWith('<!--[if') || clean === '<!--<![endif]-->';
 }
 
+// Text-only transforms would discard CDATA when replacing the element's content.
+export function hasCdata(node: HtmlElement): boolean {
+    return node.content?.some(child => child.type === 'cdata') ?? false;
+}
+
 export function isStyleNode(node: HtmlElement) {
-    return node.tag === 'style' && !isAmpBoilerplate(node) && 'content' in node && node.content && node.content.length > 0;
+    return node.tag === 'style' && !isAmpBoilerplate(node) && 'content' in node && node.content && node.content.length > 0 && !hasCdata(node);
 }
 
 export function extractCssFromStyleNode(node: HtmlElement) {

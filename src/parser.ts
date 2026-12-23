@@ -31,6 +31,7 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
     const attributes = new Map<string, string | true>();
     const position = options.sourceLocations ? trackPositions(html) : undefined;
     let lastOpenEnd = 0;
+    let inCdata = false;
     const directives = options.directives?.map(({ name, start, end }) => ({
         name: typeof name === 'string' ? name.toLowerCase() : new RegExp(name.source, 'i'),
         start,
@@ -72,8 +73,18 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
             if (!implied) node.location.end = position(reader.endIndex);
             else if (reader.startIndex > lastOpenEnd) node.location.end = position(reader.startIndex - 1);
         },
+        oncdatastart() {
+            inCdata = true;
+        },
+        oncdataend() {
+            inCdata = false;
+        },
         ontext(text) {
             const nodes = children();
+            if (inCdata) {
+                nodes.push({ type: 'cdata', value: `<![CDATA[${text}]]>` });
+                return;
+            }
             const last = nodes[nodes.length - 1];
             // Entity decoding can split a single text run across callbacks.
             if (last?.type === 'text') {

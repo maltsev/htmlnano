@@ -1,6 +1,6 @@
 import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import { extractTextContentFromNode, getTagName, isEventHandler, optionalImport } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasCdata, isEventHandler, optionalImport } from '../helpers';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
 import { getScriptType } from './helpers/getScriptType.js';
 
@@ -216,6 +216,7 @@ function collectSvgScripts(nodes: HtmlNode[], inSvg = false, scripts = new WeakS
 }
 
 function processScriptNode(scriptNode: HtmlElement, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {
+    if (hasCdata(scriptNode)) return;
     let js = extractTextContentFromNode(scriptNode).trim();
     if (!js.length) {
         return;

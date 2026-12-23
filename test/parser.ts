@@ -33,8 +33,23 @@ describe('htmlnano parser', () => {
 
     it('supports self-closing tags and CDATA in XML mode', () => {
         expect(parser('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
-            { type: 'element', tag: 'X' }, { type: 'element', tag: 'Y', content: [{ type: 'text', value: '<X>' }] }
+            { type: 'element', tag: 'X' }, { type: 'element', tag: 'Y', content: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }
         ]);
+    });
+
+    it('round-trips XML CDATA without interpreting its contents as markup or entities', async () => {
+        const input = '<Y>before<![CDATA[<X>  &copy;]]><![CDATA[]]>after</Y>';
+        const options = { xmlMode: true };
+        expect(htmlnano.render(parser(input, options))).toBe(input);
+        expect((await htmlnano.process(input, {}, {}, options)).html).toBe(input);
+        expect((await htmlnano.process(input, {}, undefined, options)).html).toBe(input);
+    });
+
+    it('keeps XML CDATA when minifying and merging scripts and styles', async () => {
+        const input = '<root><style>a{color:red}</style><style>b{color:red}<![CDATA[c{color:blue}]]></style>'
+            + '<script>a();<![CDATA[b();]]></script><script>c();</script></root>';
+        const result = await htmlnano.process(input, { mergeStyles: true, mergeScripts: true }, undefined, { xmlMode: true });
+        expect(result.html).toBe(input);
     });
 
     it('retains configured directives and ignores unmatched instructions', () => {
