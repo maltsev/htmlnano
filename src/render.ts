@@ -1,10 +1,8 @@
 import type { HtmlAttributes, HtmlNode, HtmlElement } from './types.js';
 
-type ClosingStyle = NonNullable<HtmlElement['closeAs']>;
-
 export interface RenderOptions {
     singleTags?: (string | RegExp)[];
-    closingSingleTag?: ClosingStyle | 'closeAs';
+    closingSingleTag?: 'default' | 'slash' | 'tag';
     quoteAllAttributes?: boolean;
     replaceQuote?: boolean;
     /** 0 selects automatically, 1 uses single quotes, 2 uses double quotes. */
@@ -64,44 +62,53 @@ function renderAttributes(attrs: HtmlAttributes, options: RenderOptions): string
 }
 
 /** Serialize parsed markup as-is, without normalizing or mutating the tree. */
-export function render(node: HtmlNode | HtmlNode[], options: RenderOptions = {}): string {
-    return Array.isArray(node) ? renderChildren(node, options) : renderNode(node, options);
-}
-
-function renderChildren(nodes: HtmlNode[], options: RenderOptions): string {
+export function render(
+    node: HtmlNode | HtmlNode[],
+    options: RenderOptions = {},
+    onContentStart?: (element: HtmlElement, offset: number) => void
+): string {
     let html = '';
-    for (const child of nodes) html += renderNode(child, options);
+
+    function emit(current: HtmlNode): void {
+        switch (current.type) {
+            case 'comment':
+                html += '<!--' + current.value + '-->';
+                return;
+            case 'text':
+            case 'raw':
+            case 'doctype':
+            case 'cdata':
+                html += current.value;
+                return;
+            case 'element':
+                break;
+            default:
+                throw new TypeError('Expected an HTML node');
+        }
+
+        const { tag, attrs, children, serialization } = current;
+        const single = isSingleTag(tag, options.singleTags);
+        if (!serialization?.omitStartTag) {
+            html += '<' + tag + renderAttributes(attrs, options);
+            // Separate the slash from any unquoted final attribute.
+            if (serialization?.selfClosing || (single && options.closingSingleTag === 'slash')) {
+                html += ' />';
+            } else {
+                html += '>';
+                if (single && options.closingSingleTag === 'tag') html += '</' + tag + '>';
+            }
+        }
+        onContentStart?.(current, html.length);
+        for (const child of children) emit(child);
+        if (!single && !serialization?.selfClosing && !serialization?.omitEndTag) {
+            html += '</' + tag + '>';
+        }
+    }
+
+    if (Array.isArray(node)) {
+        for (const child of node) emit(child);
+    } else {
+        emit(node);
+    }
     return html;
-}
-
-function renderNode(node: HtmlNode, options: RenderOptions): string {
-    switch (node.type) {
-        case 'comment':
-            return '<!--' + node.value + '-->';
-        case 'text':
-        case 'raw':
-        case 'doctype':
-        case 'cdata':
-            return node.value;
-        case 'element':
-            break;
-        default:
-            throw new TypeError('Expected an HTML node');
-    }
-
-    const { tag, attrs, children } = node;
-    const content = renderChildren(children, options);
-    if (tag === false) return content;
-
-    const start = '<' + tag + renderAttributes(attrs, options);
-    const closing = options.closingSingleTag === 'closeAs' ? node.closeAs : options.closingSingleTag;
-
-    // Single tags can still carry trailing content. Optional end tags also
-    // use closeAs, but only when the caller opts into per-node closing styles.
-    if (isSingleTag(tag, options.singleTags) || (options.closingSingleTag === 'closeAs' && closing)) {
-        if (closing === 'slash') return start + ' />' + content;
-        if (closing === 'tag') return start + '></' + tag + '>' + content;
-        return start + '>' + content;
-    }
-    return start + '>' + content + '</' + tag + '>';
 }

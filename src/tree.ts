@@ -1,16 +1,30 @@
 import { parser } from './parser.js';
 import { render } from './render.js';
-import type { HtmlInput, HtmlNode, HtmlTree, ProcessOptions } from './types.js';
+import type { HtmlInput, HtmlNode, HtmlTree, ProcessOptions, WalkCallback } from './types.js';
 
-function visit(nodes: HtmlNode[], callback: (node: HtmlNode) => HtmlNode): void {
+function visit(nodes: HtmlNode[], callback: WalkCallback): void {
+    let replacements: HtmlNode[] | undefined;
     for (let i = 0; i < nodes.length; i++) {
         const node = callback(nodes[i]);
-        nodes[i] = node;
+        if (node === null || Array.isArray(node)) {
+            replacements ??= nodes.slice(0, i);
+            if (node) {
+                visit(node, callback);
+                for (const child of node) replacements.push(child);
+            }
+            continue;
+        }
+        if (replacements) replacements.push(node);
+        else nodes[i] = node;
         if (node.type === 'element') visit(node.children, callback);
+    }
+    if (replacements) {
+        nodes.length = 0;
+        for (const node of replacements) nodes.push(node);
     }
 }
 
-function walk(this: HtmlTree, callback: (node: HtmlNode) => HtmlNode): HtmlTree {
+function walk(this: HtmlTree, callback: WalkCallback): HtmlTree {
     visit(this, callback);
     return this;
 }

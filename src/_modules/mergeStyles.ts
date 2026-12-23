@@ -152,7 +152,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
             flushGroup(group);
             return;
         }
-        if (node.type !== 'element' || !node.tag) {
+        if (node.type !== 'element') {
             return;
         }
 

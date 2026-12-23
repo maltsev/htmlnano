@@ -11,14 +11,17 @@ export type HtmlAttributes = Record<string, string | true>;
 export interface HtmlElement {
     type: 'element';
     tag: string;
-    closeAs?: 'default' | 'slash' | 'tag';
+    serialization?: {
+        omitStartTag?: boolean;
+        omitEndTag?: boolean;
+        selfClosing?: boolean;
+    };
     location?: { start: SourcePosition; end: SourcePosition };
     attrs: HtmlAttributes;
     children: HtmlNode[];
 }
 
-/** Transitional support for passes that still omit both tags with tag: false. */
-export type HtmlElementNode = HtmlElement | (Omit<HtmlElement, 'tag'> & { tag: false });
+export type HtmlElementNode = HtmlElement;
 
 /** Serialized markup, opaque to text transforms. */
 export interface HtmlRaw {
@@ -54,11 +57,14 @@ export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions;
 
+export type WalkCallback = (node: HtmlNode) => HtmlNode | HtmlNode[] | null;
+
 export interface HtmlTree extends Array<HtmlNode> {
     options: ProcessOptions;
     messages: unknown[];
     render: typeof render;
-    walk(callback: (node: HtmlNode) => HtmlNode): HtmlTree;
+    /** Return null to delete a subtree or an element's children to unwrap and visit them. */
+    walk(callback: WalkCallback): HtmlTree;
 }
 
 type MaybeArray<T> = T | Array<T>;

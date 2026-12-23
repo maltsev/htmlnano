@@ -142,7 +142,7 @@ describe('minifyHtmlTemplate', () => {
     ];
 
     for (const outerPass of outerPasses) {
-        it(`should handle tagless SVG wrappers in the outer ${Object.keys(outerPass)[0]} pass`, async () => {
+        it(`should handle raw SVG nodes in the outer ${Object.keys(outerPass)[0]} pass`, async () => {
             const result = await processHtml(svgTemplate, {
                 minifyHtmlTemplate: true,
                 minifySvg: true,
@@ -152,7 +152,7 @@ describe('minifyHtmlTemplate', () => {
         });
     }
 
-    it('should handle tagless SVG wrappers created before the template pass', async () => {
+    it('should handle raw SVG nodes created before the template pass', async () => {
         const result = await processHtml(svgTemplate, {
             minifySvg: true,
             minifyHtmlTemplate: true

@@ -148,13 +148,13 @@ export const normalizeAttributeValuesModule: HtmlnanoModule = {
                 const hasCaseInsensitive = Object.hasOwnProperty.call(caseInsensitiveAttributes, attrName)
                     && (
                         caseInsensitiveAttributes[attrName] === null
-                        || (node.tag && caseInsensitiveAttributes[attrName].includes(node.tag))
+                        || caseInsensitiveAttributes[attrName].includes(node.tag)
                     );
                 const hasInvalidValueDefault = Object.hasOwnProperty.call(invalidValueDefault, attrName);
                 const invalidMeta = hasInvalidValueDefault ? invalidValueDefault[attrName] : undefined;
                 const appliesInvalidValueDefault = Boolean(
                     invalidMeta
-                    && (invalidMeta.tag === null || (node && node.tag && invalidMeta.tag.includes(node.tag)))
+                    && (invalidMeta.tag === null || invalidMeta.tag.includes(node.tag))
                 );
 
                 if (appliesInvalidValueDefault && invalidMeta) {
@@ -163,7 +163,7 @@ export const normalizeAttributeValuesModule: HtmlnanoModule = {
                     const value = asciiLowercase(typeof attrValue === 'string' ? decodeHTMLAttribute(attrValue) : '');
                     newAttrValue = invalidMeta.valid.includes(value) ? value : invalidMeta.default;
                 } else if (typeof attrValue === 'string' && hasCaseInsensitive) {
-                    newAttrValue = normalizeCase(attrName, attrValue, node.tag || undefined);
+                    newAttrValue = normalizeCase(attrName, attrValue, node.tag);
                 }
 
                 newAttrs[attrName] = newAttrValue;

@@ -49,13 +49,15 @@ describe('render', () => {
         expect(render(element('br', {}, [{ type: 'text', value: 'tail' }]), { closingSingleTag: 'tag' })).toBe('<br></br>tail');
     });
 
-    it('uses node-specific closing styles only in closeAs mode', () => {
+    it('renders each serialization flag independently from void element options', () => {
         const nodes: HtmlElement[] = [
-            { ...element('li', {}, [{ type: 'text', value: 'item' }]), closeAs: 'default' },
-            { ...element('path'), closeAs: 'slash' }
+            { ...element('head'), serialization: { omitStartTag: true } },
+            { ...element('li', {}, [{ type: 'text', value: 'item' }]), serialization: { omitEndTag: true } },
+            { ...element('path'), serialization: { selfClosing: true } },
+            element('br')
         ];
-        expect(render(nodes)).toBe('<li>item</li><path></path>');
-        expect(render(nodes, { closingSingleTag: 'closeAs' })).toBe('<li>item<path />');
+        expect(render(nodes)).toBe('</head><li>item<path /><br>');
+        expect(render(nodes, { closingSingleTag: 'tag' })).toBe('</head><li>item<path /><br></br>');
     });
 
     it('uses the same renderer for modules and lazy output with per-call options', async () => {

@@ -38,7 +38,7 @@ export function transformStringAttributes(
 }
 
 export function getTagName(node: HtmlNode | null | undefined): string {
-    return node?.type === 'element' && typeof node.tag === 'string'
+    return node?.type === 'element'
         ? node.tag.toLowerCase()
         : '';
 }

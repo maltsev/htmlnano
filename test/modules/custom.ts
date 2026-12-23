@@ -77,7 +77,7 @@ describe('custom', () => {
             return new Promise((resolve) => {
                 setTimeout(() => {
                     tree.walk((node) => {
-                        if (node.type === 'element' && node.tag === 'span') return { ...node, tag: false };
+                        if (node.type === 'element' && node.tag === 'span') return node.children;
                         return node;
                     });
                     resolve(tree);
@@ -151,7 +151,7 @@ function getRemoveTagFunction(tag: string) {
         expect(options?.custom).toBeTruthy();
 
         tree.walk((node) => {
-            if (node.type === 'element' && node.tag === tag) return { ...node, tag: false };
+            if (node.type === 'element' && node.tag === tag) return node.children;
             return node;
         });
 

@@ -38,7 +38,6 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
                 return node;
             }
 
-            // Earlier passes, including an inner template run, can leave tag: false wrappers.
             if (getTagName(node) === 'script' && !('src' in nodeAttrs)) {
                 const mimeType = getScriptType(nodeAttrs);
                 if (redundantScriptTypes.has(mimeType) || mimeType === 'module') {
@@ -180,7 +179,7 @@ function analyzeTreeQuotes(tree: HtmlTree) {
             const hasDoubleQuote = attrValue.includes('"');
             const hasSingleQuote = attrValue.includes('\'');
 
-            if (hasDoubleQuote && isEventHandler(attrName, node.tag || undefined)) {
+            if (hasDoubleQuote && isEventHandler(attrName, node.tag)) {
                 needsSmartQuotes = true;
             }
 
@@ -273,7 +272,7 @@ function processNodeWithOnAttrs(node: HtmlElementNode, terserOptions: MinifyOpti
     const promises: Promise<void>[] = [];
 
     for (const attrName in node.attrs) {
-        if (!isEventHandler(attrName, node.tag || undefined)) {
+        if (!isEventHandler(attrName, node.tag)) {
             continue;
         }
 

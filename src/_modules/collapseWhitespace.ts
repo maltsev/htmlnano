@@ -91,7 +91,7 @@ function collapseWhitespace(tree: HtmlTree | HtmlNode[], options: HtmlnanoOption
                 node.value = collapseRedundantWhitespaces(node.value, collapseType, shouldTrim, parent,
                     getAdjacentNode(tree, index, -1), getAdjacentNode(tree, index, 1));
             }
-        } else if (node.type === 'element' && node.tag) {
+        } else if (node.type === 'element') {
             const tag = getTagName(node);
             const isAllowCollapseWhitespace = !noWhitespaceCollapseElements.has(tag)
                 && !hasWhitespacePreservingStyle(node);
@@ -144,17 +144,13 @@ function collapseRedundantWhitespaces(
             return NONE;
         }
 
-        if (
-            typeof parent !== 'object'
-            || !parent?.node.tag
-            || !hasInlineContent(parent.node)
-        ) {
+        if (!parent || !hasInlineContent(parent.node)) {
             if (
                 // It is the first child node of the parent
                 !prevNode
                 // It is not the first child node, and prevNode not a text node, and prevNode is safe to trim around
                 || (
-                    prevNode?.type === 'element' && prevNode.tag && !isInlineNode(prevNode))
+                    prevNode?.type === 'element' && !isInlineNode(prevNode))
             ) {
                 text = text.replace(startsWithWhitespacePattern, NONE);
             } else {
@@ -180,7 +176,7 @@ function collapseRedundantWhitespaces(
             }
             if (
                 !nextNode
-                || nextNode?.type === 'element' && nextNode.tag && !isInlineNode(nextNode)
+                || nextNode?.type === 'element' && !isInlineNode(nextNode)
             ) {
                 text = text.replace(endsWithWhitespacePattern, NONE);
             }
@@ -325,12 +321,7 @@ function getAdjacentNode(tree: ArrayLike<HtmlNode>, index: number, direction: -1
     return undefined;
 }
 
-/*
- * A tagless node renders only its content, so treat it as
- * inline content — keeping a space that isn't needed is the harmless mistake.
- */
 function isInlineNode(node: HtmlElementNode) {
-    if (typeof node.tag !== 'string') return true;
     const tag = getTagName(node);
     return noTrimWhitespacesArroundElements.has(tag) || tag.includes('-');
 }
@@ -354,7 +345,7 @@ function hasWhitespacePreservingStyle(node: HtmlElementNode) {
 
 function isTrimmableAroundNode(node: HtmlNode | undefined) {
     if (!node) return true;
-    return isComment(node) || node.type === 'element' && !!node.tag && !isInlineNode(node);
+    return isComment(node) || node.type === 'element' && !isInlineNode(node);
 }
 
 export const collapseWhitespaceModule: HtmlnanoModule<CollapseType> = {

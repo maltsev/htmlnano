@@ -441,3 +441,15 @@ describe('removeUnusedCss (purgeCSS)', function () {
         );
     });
 });
+
+describe('removeUnusedCss tree', () => {
+    it('deletes empty styles before optional tags are evaluated', async () => {
+        const input = '<ul><li>one</li><style>.unused{color:red}</style><li>two</li></ul>';
+        const { tree, html } = await htmlnano.process(input, {
+            removeUnusedCss: { tool: 'purgeCSS' },
+            removeOptionalTags: true
+        }, {});
+        expect(tree[0]).toMatchObject({ children: [{ tag: 'li' }, { tag: 'li' }] });
+        expect(html).toBe('<ul><li>one<li>two</ul>');
+    });
+});

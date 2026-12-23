@@ -417,19 +417,12 @@ describe('minifySvg', () => {
         };
 
         try {
-            await init(
-                input,
-                input,
-                {
-                    minifySvg: {
-                        plugins: [
-                            {
-                                name: 'nonexistent-plugin'
-                            }
-                        ]
-                    } as SvgoConfig
-                }
-            );
+            const { html, tree } = await htmlnano.process(input, {
+                minifySvg: { plugins: [{ name: 'nonexistent-plugin' }] }
+            }, {});
+            expect(html).toBe(input);
+            expect(tree[0]).toEqual({ type: 'raw', value: html });
+            expect(parse(html)).toEqual(parse(input));
         } finally {
             console.error = originalConsoleError;
         }

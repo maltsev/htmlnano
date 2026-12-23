@@ -67,10 +67,7 @@ export function loadConfig(
  *
  * `removeOptionalTags` decides what may be dropped from the markup based on the
  * exact shape of the tree, so it has to look at the tree nobody will touch
- * anymore. Running it earlier both misses omissions that only became possible
- * later (e.g. `removeXmlLeftovers` stripping the last attribute off `<html>`)
- * and hides elements from later modules (e.g. `removeUnusedCss` would drop a
- * `body { … }` rule after `<body>` had already been omitted).
+ * anymore. Earlier passes can enable omissions by removing attributes.
  *
  * `removeAttributeQuotes` escapes delimiters in the final attribute values.
  * Running it earlier would miss quotes introduced by other minifiers.

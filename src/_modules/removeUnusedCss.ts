@@ -26,29 +26,9 @@ function warnAboutUncss(options: Partial<HtmlnanoOptions>) {
     console.warn('htmlnano\'s "removeUnusedCss" module with `tool: "uncss"` renders the HTML in jsdom with script execution enabled: every <script> of the minified HTML runs inside your build process, and it may read local files and send network requests. Use `tool: "purgeCSS"` for HTML you don\'t fully trust.');
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss has no types
-function processStyleNodeUnCSS(html: string, styleNode: HtmlElementNode, uncssOptions: object, uncss: any) {
-    const css = extractCssFromStyleNode(styleNode);
-    const { strippedCss, isCdataWrapped } = stripCssCdata(css);
+type Uncss = (html: string, options: object, callback: (error: Error | null, output: string) => void) => void;
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- uncss no types
-    return runUncss(html, strippedCss, uncssOptions, uncss).then((css) => {
-        updateStyleNode(styleNode, css, isCdataWrapped);
-    });
-}
-
-function updateStyleNode(styleNode: HtmlElementNode, css: string, isCdataWrapped: boolean): void {
-    // Removing unused rules may have left the style tag empty.
-    if (css.trim().length === 0) {
-        styleNode.tag = false;
-        styleNode.children = [];
-        return;
-    }
-    styleNode.children = [{ type: 'text', value: wrapCssCdata(css, isCdataWrapped) }];
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss callback uses untyped args
-function runUncss(html: string, css: string, userOptions: object, uncss: (...args: any[]) => void) {
+function runUncss(html: string, css: string, userOptions: object, uncss: Uncss) {
     // An empty CDATA wrapper yields an empty raw string, which uncss rejects.
     if (css.trim().length === 0) {
         return Promise.resolve('');
@@ -57,12 +37,10 @@ function runUncss(html: string, css: string, userOptions: object, uncss: (...arg
         userOptions = {};
     }
 
-    const options: object = { ...userOptions, ...uncssOptions };
+    const options = { ...userOptions, ...uncssOptions, raw: css };
 
     return new Promise<string>((resolve, reject) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access -- we dont have uncss types
-        (options as any).raw = css;
-        uncss(html, options, (error: Error, output: string) => {
+        uncss(html, options, (error, output) => {
             if (error) {
                 reject(error);
                 return;
@@ -104,9 +82,7 @@ function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
                 ids.add(value);
             }
         }
-        if (node.tag) {
-            tags.add(node.tag);
-        }
+        tags.add(node.tag);
         return node;
     });
 
@@ -117,15 +93,6 @@ function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
         tags: [...tags],
         undetermined: []
     };
-}
-
-function processStyleNodePurgeCSS(tree: HtmlTree, styleNode: HtmlElementNode, purgecssOptions: object, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
-    const css = extractCssFromStyleNode(styleNode);
-    const { strippedCss, isCdataWrapped } = stripCssCdata(css);
-    return runPurgecss(tree, strippedCss, purgecssOptions, purgecss, selectors)
-        .then((css) => {
-            updateStyleNode(styleNode, css, isCdataWrapped);
-        });
 }
 
 function runPurgecss(tree: HtmlTree, css: string, userOptions: Partial<PurgeCSSOptions>, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
@@ -195,7 +162,8 @@ interface RemoveUnusedCssOptions {
 /** Remove unused CSS */
 export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
     async onTree(tree, options, userOptions) {
-        const promises: Promise<unknown>[] = [];
+        const promises: Promise<void>[] = [];
+        const emptyStyles = new Set<HtmlNode>();
 
         let html: string;
         let selectors: ExtractorResultDetailed;
@@ -203,12 +171,33 @@ export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
         const resolvedOptions = resolveUserOptions(userOptions);
         const tool = resolvedOptions.tool ?? 'purgeCSS';
         const purgecss = tool === 'purgeCSS' && await optionalImport<typeof import('purgecss')>('purgecss');
-        const uncss = tool === 'uncss' && await optionalImport('uncss');
+        const uncss = tool === 'uncss' && await optionalImport<Uncss>('uncss');
 
         const toolOptions = tool === 'purgeCSS'
             ? resolvePurgecssOptions(tree, stripToolOption(resolvedOptions))
             : stripToolOption(resolvedOptions);
         const recoveredNodes = recoveredStyles.get(options);
+
+        function processStyle(node: HtmlElementNode) {
+            const { strippedCss, isCdataWrapped } = stripCssCdata(extractCssFromStyleNode(node));
+            let result: Promise<string>;
+            if (tool === 'purgeCSS' && purgecss) {
+                selectors ??= purgeFromHtml(tree);
+                result = runPurgecss(tree, strippedCss, toolOptions, purgecss, selectors);
+            } else if (tool === 'uncss' && uncss) {
+                warnAboutUncss(options);
+                html ??= tree.render(tree);
+
+                result = runUncss(html, strippedCss, toolOptions, uncss);
+            } else {
+                return;
+            }
+
+            promises.push(result.then((css) => {
+                if (!css.trim()) emptyStyles.add(node);
+                else node.children = [{ type: 'text', value: wrapCssCdata(css, isCdataWrapped) }];
+            }).catch(preserveInvalidCss));
+        }
 
         function visit(nodes: HtmlNode[]): void {
             for (const node of nodes) {
@@ -217,16 +206,7 @@ export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
                     continue;
                 }
                 if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
-                    if (tool === 'purgeCSS' && purgecss) {
-                        selectors ??= purgeFromHtml(tree);
-                        promises.push(processStyleNodePurgeCSS(tree, node, toolOptions, purgecss, selectors)
-                            .catch(preserveInvalidCss));
-                    } else if (tool === 'uncss' && uncss) {
-                        warnAboutUncss(options);
-                        html ??= tree.render(tree);
-                        promises.push(processStyleNodeUnCSS(html, node, toolOptions, uncss)
-                            .catch(preserveInvalidCss));
-                    }
+                    processStyle(node);
                 }
                 if (node.children.length) {
                     visit(node.children);
@@ -235,7 +215,9 @@ export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
         }
 
         visit(tree);
-        return Promise.all(promises).then(() => tree);
+        await Promise.all(promises);
+        if (emptyStyles.size) tree.walk(node => emptyStyles.has(node) ? null : node);
+        return tree;
     }
 };
 

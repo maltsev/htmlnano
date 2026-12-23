@@ -7,7 +7,7 @@ import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
-import type { HtmlnanoOptions, HtmlTree } from '../../src/types.js';
+import type { HtmlnanoOptions } from '../../src/types.js';
 
 describe('removeOptionalTags', () => {
     for (const preset of [safePreset, maxPreset]) {
@@ -184,7 +184,7 @@ describe('removeOptionalTags', () => {
         it('respects a non-default closingSingleTag renderer option', () => {
             const input = '<html><head><title>Title</title></head><body><p>Hi</p></body></html>';
 
-            return initIdempotent(input, input, conservativeOptions, { closingSingleTag: 'slash' });
+            return initIdempotent(input, '<html><head><title>Title</title><body><p>Hi', conservativeOptions, { closingSingleTag: 'slash' });
         });
 
         it('is idempotent', () => {
@@ -228,24 +228,19 @@ describe('removeOptionalTags', () => {
         });
     });
 
-    it('omits the tags below a node without a tag', () => {
-        // A tagless node can wrap a parsed document.
-        function wrapContentInATaglessNode(tree: HtmlTree) {
-            tree.walk((node) => {
-                if (node.type === 'element' && node.tag === 'div') {
-                    node.children = [{ type: 'element', tag: false, attrs: {}, children: node.children }];
-                }
-
-                return node;
-            });
-
-            return tree;
-        }
-
-        const input = '<div><ul><li>one</li><li>two</li></ul></div>';
-        const expected = '<div><ul><li>one<li>two</ul></div>';
-
-        return init(input, expected, { ...options, custom: wrapContentInATaglessNode });
+    it('preserves element names when both tags or only the end tag are omitted', async () => {
+        const input = '<html><head></head><body><ul><li>one</li></ul></body></html>';
+        const { tree, html } = await htmlnano.process(input, options, {});
+        expect(html).toBe('<ul><li>one</ul>');
+        expect(parse(html)).toEqual(parse(input));
+        const tags: string[] = [];
+        tree.walk((node) => {
+            if (node.type === 'element') tags.push(node.tag);
+            return node;
+        });
+        expect(tags).toEqual(['html', 'head', 'body', 'ul', 'li']);
+        expect(tree[0]).toMatchObject({ serialization: { omitStartTag: true, omitEndTag: true } });
+        expect(tree.render(tree)).toBe(html);
     });
 
     context('omit optional <html>', () => {
@@ -455,20 +450,12 @@ describe('removeOptionalTags', () => {
             }
         });
 
-        it('keeps structural tags when tagless wrappers hide boundary comments', () => {
-            function wrapComments(tree: HtmlTree) {
-                tree.forEach((node, index) => {
-                    if (node.type !== 'element') {
-                        tree[index] = { type: 'element', tag: false, attrs: {}, children: [node] };
-                    } else if (node.tag === 'body') {
-                        node.children = [{ type: 'element', tag: false, attrs: {}, children: node.children }];
-                    }
-                });
-                return tree;
-            }
-
-            const input = '<body><!-- inside --></body><!-- outside -->';
-            return init(input, input, { ...options, custom: wrapComments });
+        it('keeps structural tags when unwrapping exposes boundary comments', () => {
+            const input = '<body><span><!-- inside --></span></body><span><!-- outside --></span>';
+            return init(input, '<body><!-- inside --></body><!-- outside -->', {
+                ...options,
+                custom: tree => tree.walk(node => node.type === 'element' && node.tag === 'span' ? node.children : node)
+            });
         });
 
         it('first child meta keeps the <body> start tag', () => {
@@ -849,10 +836,10 @@ describe('removeOptionalTags', () => {
             return init(input, input, options);
         });
 
-        it('does not omit end tags when the renderer closes void elements itself', () => {
+        it('omits end tags when the renderer closes void elements itself', () => {
             const input = '<ul><li>one</li><li>two</li></ul>';
 
-            return init(input, input, options, { closingSingleTag: 'slash' });
+            return init(input, '<ul><li>one<li>two</ul>', options, { closingSingleTag: 'slash' });
         });
     });
 
@@ -963,7 +950,7 @@ describe('removeOptionalTags', () => {
 
         it('honors closingSingleTag without creating unstable end-tag omissions', () => {
             const input = '<ul><li>one</li><li>two</li></ul><img src="x">';
-            const expected = '<ul><li>one</li><li>two</li></ul><img src=x />';
+            const expected = '<ul><li>one<li>two</ul><img src=x />';
 
             return initIdempotent(input, expected, safeOptions, { closingSingleTag: 'slash' });
         });
@@ -1057,7 +1044,7 @@ describe('removeOptionalTags', () => {
         const settings = Object.freeze({});
         const first = await htmlnano.process('<ul><li>one</li><li>two</li></ul>', options, {}, settings);
         expect(first.html).toBe('<ul><li>one<li>two</ul>');
-        expect(first.tree.options.closingSingleTag).toBe('closeAs');
+        expect(first.tree.options).not.toHaveProperty('closingSingleTag');
         expect(settings).not.toHaveProperty('closingSingleTag');
 
         const input = '<div><p>hi</p><img src="x.png"><br></div>';

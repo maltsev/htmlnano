@@ -63,11 +63,29 @@ describe('self-closing foreign elements with minifySvg disabled', () => {
 
     it('honors XML mode and explicit renderer closing styles', async () => {
         const input = '<svg><path></path></svg><math><mrow></mrow></math>';
-        for (const settings of [{ xmlMode: true }, { closingSingleTag: 'slash' }, { closingSingleTag: 'default' }, { closingSingleTag: 'tag' }]) {
-            await initIdempotent(input, input, options, settings);
+        await initIdempotent(input, input, options, { xmlMode: true });
+        for (const closingSingleTag of ['slash', 'default', 'tag'] as const) {
+            await initIdempotent(input, '<svg><path /></svg><math><mrow /></math>', options, { closingSingleTag });
         }
         await initIdempotent(input, '<svg><path></svg><math><mrow></mrow></math>', options, { singleTags: ['path'] });
-        await initIdempotent(input, '<svg><path /></svg><math><mrow /></math>', options, { closingSingleTag: 'closeAs' });
+    });
+
+    it('records offsets across literal marker comments, Unicode and noscript', async () => {
+        const input = '<!doctype html><body>🌐<!--htmlnano:empty-foreign-element-->'
+            + '<noscript><svg><path></path></svg></noscript><svg><use href="#id"></use></svg>';
+        const { html } = await htmlnano.process(input, { ...options, removeAttributeQuotes: true }, {});
+        expect(html).toBe(input.replace('<use href="#id"></use>', '<use href=#id />'));
+        for (const scriptingEnabled of [true, false]) {
+            expect(parse(html, { scriptingEnabled })).toEqual(parse(input, { scriptingEnabled }));
+        }
+    });
+
+    it('keeps a shared node intact when it also appears in HTML', async () => {
+        const [path] = htmlnano.parser('<path></path>');
+        const { html } = await htmlnano.process([path, {
+            type: 'element', tag: 'svg', attrs: {}, children: [path]
+        }], options, {});
+        expect(html).toBe('<path></path><svg><path></path></svg>');
     });
 
     it('composes with HTML end-tag omission on the document output path', async () => {

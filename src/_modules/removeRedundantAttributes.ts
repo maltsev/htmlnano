@@ -186,8 +186,6 @@ export const removeRedundantAttributesModule: HtmlnanoModule = {
     },
     onAttrs() {
         return (attrs, node) => {
-            if (!node.tag) return attrs;
-
             const newAttrs = attrs;
             const attrsRecord = attrs;
 

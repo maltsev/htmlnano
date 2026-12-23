@@ -10,11 +10,24 @@ describe('htmlnano tree', () => {
                 seen.push(node.value);
                 return { ...node, value: node.value.toUpperCase() };
             }
-            seen.push(node.tag || '');
+            seen.push(node.tag);
             return { type: 'element', tag: 'b', attrs: {}, children: [{ type: 'text', value: 'new' }] };
         })).toBe(tree);
         expect(seen).toEqual(['p', 'new', 'tail']);
         expect(tree.render(tree)).toBe('<b>NEW</b>TAIL');
+    });
+
+    it('visits unwrapped children and skips deleted subtrees', async () => {
+        const { tree } = await htmlnano.process('<div><span>a<b>drop</b>c</span>d</div>', {}, {});
+        const seen: string[] = [];
+        tree.walk((node) => {
+            if (node.type === 'text') seen.push(node.value);
+            if (node.type === 'element' && node.tag === 'span') return node.children;
+            if (node.type === 'element' && node.tag === 'b') return null;
+            return node;
+        });
+        expect(seen).toEqual(['a', 'c', 'd']);
+        expect(tree.render(tree)).toBe('<div>acd</div>');
     });
 
     it('processes parsed nodes without reparsing or attaching methods to the input array', async () => {

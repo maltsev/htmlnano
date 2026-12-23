@@ -20,16 +20,16 @@ optional-tag removal.
   `<html class="no-js">` still gets its `</html>` and the optional tags of
   everything inside it removed. An element whose start tag can be omitted must
   have no attributes at all.
-- htmlnano can omit an end tag on its own, and it can omit a start and an end
-  tag together, but it can’t omit *only* a start tag — the renderer has no way
-  to express that, see [issue #99](https://github.com/maltsev/htmlnano/issues/99).
-  When only the start tag is omissible, both tags are kept.
+- This module omits a start tag only when it can also omit the end tag.
+  Elements retain their names and children in the tree. The renderer reads
+  `serialization.omitStartTag`, `serialization.omitEndTag` and
+  `serialization.selfClosing` independently of the void-element setting
+  `closingSingleTag`.
 - Whitespace and comments between two elements count as content, so they block
   the omissions that require one element to *immediately* follow another. Run
   this module together with `collapseWhitespace: 'all'` (as the `max` preset
   does) to get the most out of it.
 - The module runs after every other module, on the final tree.
-- Tagless nodes render only their content. The module also minifies the elements inside them.
 
 ##### Optional start tags
 

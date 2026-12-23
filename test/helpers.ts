@@ -25,11 +25,6 @@ describe('[helpers]', () => {
             expect(getTagName({ type: 'element', tag: 'my-Widget', attrs: {}, children: [] })).toBe('my-widget');
         });
 
-        it('should return an empty string for tagless nodes', () => {
-            expect(getTagName({ type: 'element', tag: false, attrs: {}, children: [] })).toBe('');
-            expect(getTagName({ type: 'element', tag: '', attrs: {}, children: [] })).toBe('');
-        });
-
         it('should return an empty string for text or missing nodes', () => {
             expect(getTagName({ type: 'text', value: 'text' })).toBe('');
             expect(getTagName(null)).toBe('');
