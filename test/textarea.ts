@@ -1,5 +1,4 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import htmlnano, { parser, presets } from '../dist/index.mjs';
 
 describe('textarea parsing', () => {
@@ -19,16 +18,14 @@ describe('textarea parsing', () => {
         '<textarea><input></textarea><textarea><b>x</textarea>'
     ];
 
-    for (const plugin of [false, true]) {
-        context(plugin ? 'PostHTML plugin' : 'JavaScript API', () => {
+    for (const parsed of [false, true]) {
+        context(parsed ? 'parsed input' : 'string input', () => {
             for (const [name, preset] of Object.entries({ disabled: {}, ...presets })) {
                 for (const input of inputs) {
                     it(`preserves literal content with ${name}: ${JSON.stringify(input)}`, async () => {
                         const options = { skipConfigLoading: true };
                         async function run(html: string): Promise<string> {
-                            const result = plugin
-                                ? await posthtml([htmlnano(options, preset)]).process(html, { parser })
-                                : await htmlnano.process(html, options, preset);
+                            const result = await htmlnano.process(parsed ? parser(html) : html, options, preset);
                             return result.html;
                         }
 
@@ -47,7 +44,7 @@ describe('textarea parsing', () => {
         const expected = '<textarea class="a b" disabled><input disabled="disabled"></textarea><input disabled>';
 
         expect((await htmlnano.process(input)).html).toBe(expected);
-        expect((await posthtml([htmlnano()]).process(input, { parser: htmlnano.parser })).html).toBe(expected);
+        expect((await htmlnano.process(parser(input))).html).toBe(expected);
     });
 
     it('uses a caller-supplied parser', async () => {

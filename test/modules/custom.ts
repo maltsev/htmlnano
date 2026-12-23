@@ -1,5 +1,4 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import htmlnano from '../../dist/index.mjs';
 import { init } from '../htmlnano.ts';
 import type { PostHTMLTreeLike, HtmlnanoOptions } from '../../src/types.js';
@@ -121,9 +120,7 @@ describe('custom', () => {
             throw new Error('custom boom');
         }
 
-        return posthtml([
-            htmlnano({ custom: throwing }, {})
-        ]).process('<div></div>').then(
+        return htmlnano.process('<div></div>', { custom: throwing }, {}).then(
             () => {
                 throw new Error('should have thrown');
             },
@@ -138,9 +135,7 @@ describe('custom', () => {
             return Promise.reject(new Error('async boom'));
         }
 
-        return posthtml([
-            htmlnano({ custom: rejecting }, {})
-        ]).process('<div></div>').then(
+        return htmlnano.process('<div></div>', { custom: rejecting }, {}).then(
             () => {
                 throw new Error('should have rejected');
             },

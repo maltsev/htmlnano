@@ -1,5 +1,4 @@
 const { expect } = require('expect') as typeof import('expect');
-const posthtml = require('posthtml') as typeof import('posthtml');
 const htmlnano = require('../dist/index.js') as typeof import('../src').default;
 
 describe('[commonjs usage]', () => {
@@ -12,16 +11,16 @@ describe('[commonjs usage]', () => {
         });
     });
 
-    it('PostHTML plugin', () => {
-        return posthtml([htmlnano()]).process(html).then((result) => {
-            expect(result.html).toBe(minifiedHtml);
-        });
+    it('runs the plugin on an existing tree', async () => {
+        const { tree } = await htmlnano.process(html, {}, {});
+        const result = await htmlnano()(tree);
+        expect(htmlnano.render(result, result.options)).toBe(minifiedHtml);
     });
 
-    it('preserves literal textarea content through both APIs', async () => {
+    it('preserves literal textarea content with the exported parser', async () => {
         const html = '<textarea><input disabled="disabled"></textarea>';
         expect((await htmlnano.process(html)).html).toBe(html);
-        expect((await posthtml([htmlnano()]).process(html, { parser: htmlnano.parser })).html).toBe(html);
+        expect((await htmlnano.process(htmlnano.parser(html))).html).toBe(html);
     });
 
     it('default export', () => {

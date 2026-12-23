@@ -1,5 +1,4 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import htmlnano from '../dist/index.mjs';
 
 describe('[usage]', () => {
@@ -21,9 +20,9 @@ describe('[usage]', () => {
         });
     });
 
-    it('PostHTML plugin', () => {
-        return posthtml([htmlnano()]).process(html).then((result) => {
-            expect(result.html).toBe(minifiedHtml);
-        });
+    it('runs the plugin on an existing tree', async () => {
+        const { tree } = await htmlnano.process(html, {}, {});
+        const result = await htmlnano()(tree);
+        expect(htmlnano.render(result, result.options)).toBe(minifiedHtml);
     });
 });

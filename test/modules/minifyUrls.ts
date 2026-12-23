@@ -1,7 +1,6 @@
 import { expect } from 'expect';
 import { runInNewContext } from 'node:vm';
-import type { Node } from 'posthtml';
-import posthtml from 'posthtml';
+import type { HtmlElement } from '../../src/types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { parseSrcset } from 'srcset';
 import htmlnano from '../../dist/index.mjs';
@@ -174,9 +173,8 @@ describe('minifyUrls', () => {
         expect(minified).toContain('imagesrcset="//cdn.example/small.png?size=4,8 400w,//cdn.example/large.png?size=8,16 800w"');
         expect(Buffer.byteLength(minified)).toBeLessThan(Buffer.byteLength(html));
 
-        async function resolveResources(source: string) {
-            const { tree } = await posthtml().process(source);
-            const [img, link] = tree as Node[];
+        function resolveResources(source: string) {
+            const [img, link] = htmlnano.parser(source) as HtmlElement[];
             const resolveSet = (value: string) => parseSrcset(decodeHTMLAttribute(value), { strict: true })
                 .map(item => ({ ...item, url: new URL(item.url, base).href }));
             return {
@@ -186,7 +184,7 @@ describe('minifyUrls', () => {
             };
         }
 
-        expect(await resolveResources(minified)).toEqual(await resolveResources(html));
+        expect(resolveResources(minified)).toEqual(resolveResources(html));
     });
 
     it('should keep resource schemes when the base uses a different scheme', () => {
@@ -366,9 +364,8 @@ describe('minifyUrls', () => {
             '"&" + "quot;"'
         ]) {
             const html = `<a href="javascript:${encodeURIComponent(source)}">link</a>`;
-            const result = await posthtml([htmlnano({ minifyUrls: 'https://example.com/' }, {})]).process(html);
-            const parsed = await posthtml().process(result.html);
-            const node = parsed.tree[0] as Node;
+            const result = await htmlnano.process(html, { minifyUrls: 'https://example.com/' }, {});
+            const node = htmlnano.parser(result.html)[0] as HtmlElement;
             const attr = node.attrs!.href as string;
             const code = decodeURIComponent(decodeHTMLAttribute(attr).slice('javascript:'.length));
             const originalContext: Record<string, unknown> = {};
@@ -400,7 +397,7 @@ describe('minifyUrls', () => {
             '\u00a0javascript:alert(true)'
         ].map((value) => {
             const html = `<a href='${value}'>link</a>`;
-            // PostHTML uses double quotes and escapes quotes when re-rendering.
+            // The renderer uses double quotes and escapes quotes when re-rendering.
             const expected = `<a href="${value.replace(/"/g, '&quot;')}">link</a>`;
             return init(html, expected, { minifyUrls: 'https://example.com/' });
         }));

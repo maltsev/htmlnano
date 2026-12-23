@@ -1,5 +1,4 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import { parseFragment } from 'parse5';
 import htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
@@ -27,7 +26,7 @@ describe('sortAttributesWithLists', () => {
             const expected = '<div class=\'{"x":"foo&#39; onmouseover=&#39;alert(1)&#39;"}\'></div>';
             await initIdempotent(input, expected, { sortAttributesWithLists: sortType });
 
-            const result = await posthtml([htmlnano({ sortAttributesWithLists: sortType }, {})]).process(input);
+            const result = await htmlnano.process(input, { sortAttributesWithLists: sortType }, {});
             const element = parseFragment(result.html).childNodes[0];
             if (!('attrs' in element)) throw new Error('Expected an element');
             expect(element.attrs).toEqual([

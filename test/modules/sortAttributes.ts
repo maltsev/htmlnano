@@ -1,5 +1,4 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
 
@@ -35,13 +34,11 @@ describe('sortAttributes', () => {
         });
 
         it(`${sortType} safely preserves attributes named after Object prototype properties`, async () => {
-            // Supply an AST because PostHTML's parser drops __proto__ before plugins run.
             const attrs = Object.fromEntries([
                 ['valueOf', 'value'], ['toString', 'string'], ['hasOwnProperty', 'own'],
                 ['constructor', 'ctor'], ['__proto__', 'proto'], ['z', undefined], ['a', '']
             ]);
-            const result = await posthtml([htmlnano({ sortAttributes: sortType }, {})])
-                .process([{ tag: 'div', attrs }], { skipParse: true });
+            const result = await htmlnano.process([{ tag: 'div', attrs }], { sortAttributes: sortType }, {});
 
             expect(result.tree[0]).toStrictEqual({ tag: 'div', attrs });
             expect(result.html).toBe('<div __proto__="proto" a="" constructor="ctor" hasOwnProperty="own" toString="string" valueOf="value"></div>');

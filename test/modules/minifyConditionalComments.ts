@@ -2,7 +2,6 @@ import { expect } from 'expect';
 import { performance } from 'node:perf_hooks';
 import { spawnSync } from 'node:child_process';
 import { parseFragment } from 'parse5';
-import posthtml from 'posthtml';
 import { init } from '../htmlnano.ts';
 import htmlnano, { process as processHtml } from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
@@ -295,10 +294,10 @@ describe('minifyConditionalComments', () => {
 
     it('should process hidden and revealed wrappers once in a single text node', async () => {
         const input = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->Y';
-        const result = await posthtml([htmlnano({
+        const result = await htmlnano.process([input], {
             minifyConditionalComments: true,
             minifyCharacterReferences: true
-        }, {})]).process([input], { skipParse: true });
+        }, {}, { skipParse: true });
 
         expect(result.html).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->Y');
     });

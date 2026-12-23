@@ -2,7 +2,6 @@
 
 import { expect } from 'expect';
 import { parse, parseFragment } from 'parse5';
-import posthtml from 'posthtml';
 import htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
@@ -190,8 +189,7 @@ describe('removeOptionalTags', () => {
 
         it('is idempotent', () => {
             const input = '<html><head><title>Title</title></head><body><table><tbody><tr><td>Cell</td></tr></tbody></table></body></html>';
-            const process = (html: string) => posthtml([htmlnano(conservativeOptions, {})])
-                .process(html)
+            const process = (html: string) => htmlnano.process(html, conservativeOptions, {})
                 .then(result => String(result.html));
 
             return process(input).then(async (first) => {
@@ -1055,25 +1053,15 @@ describe('removeOptionalTags', () => {
 
         return init(input, expected, options);
     });
-    it('renders a reused options object correctly after setting closingSingleTag', () => {
-        const postHtmlOptions: Record<string, unknown> = {};
-        const process = (html: string) => posthtml([htmlnano(options, {})])
-            .process(html, postHtmlOptions)
-            .then(result => String(result.html));
+    it('keeps closingSingleTag local to the tree when reusing options', async () => {
+        const settings = Object.freeze({});
+        const first = await htmlnano.process('<ul><li>one</li><li>two</li></ul>', options, {}, settings);
+        expect(first.html).toBe('<ul><li>one<li>two</ul>');
+        expect(first.tree.options.closingSingleTag).toBe('closeAs');
+        expect(settings).not.toHaveProperty('closingSingleTag');
 
-        // The first run omits an end tag on its own, which needs
-        // `closingSingleTag: 'closeAs'` at render time. posthtml copies its own
-        // options back onto the tree after every plugin, so the module can only
-        // set that by mutating the object the caller owns.
-        return process('<ul><li>one</li><li>two</li></ul>').then((first) => {
-            expect(first).toBe('<ul><li>one<li>two</ul>');
-            expect(postHtmlOptions.closingSingleTag).toBe('closeAs');
-
-            // The setting that stays behind must not change how a later run
-            // reusing the same object renders void and paired tags.
-            return process('<div><p>hi</p><img src="x.png"><br></div>').then((second) => {
-                expect(second).toBe('<div><p>hi</p><img src="x.png"><br></div>');
-            });
-        });
+        const input = '<div><p>hi</p><img src="x.png"><br></div>';
+        const second = await htmlnano.process(input, options, {}, settings);
+        expect(second.html).toBe(input);
     });
 });
