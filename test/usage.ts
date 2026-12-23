@@ -15,7 +15,7 @@ describe('[usage]', () => {
     it('javascript - pass render options', () => {
         return htmlnano.process('<DIV class="foo"><!-- bar --></DIV>', {}, undefined, {
             lowerCaseTags: true, // posthtml-parser option
-            quoteAllAttributes: false // posthtml-render option
+            quoteAllAttributes: false // renderer option
         }).then((result) => {
             expect(result.html).toBe('<div class=foo></div>');
         });

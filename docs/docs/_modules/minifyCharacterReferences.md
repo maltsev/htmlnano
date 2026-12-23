@@ -29,14 +29,14 @@ and hexadecimal (`&#x2014;`) numeric references are decoded as well.
   following context is not known yet, so `&amp;` is kept there as well.
   An encoded ampersand before `#` is also kept, including `&amp;#topic`, to
   avoid introducing invalid numeric-reference parse errors.
-- `&lt;` is never decoded in text nodes, since posthtml-render does not
+- `&lt;` is never decoded in text nodes, since the renderer does not
   re-escape text and a literal `<` would open a tag. `&gt;` is decoded, and
   both are decoded in attribute values — values containing `<` or `>` are
   always rendered quoted.
-- `&quot;` and `&#34;` are kept in attribute values (posthtml-render would
+- `&quot;` and `&#34;` are kept in attribute values (the renderer would
   re-encode or break on a literal `"`), but decoded in text nodes.
   `&apos;`/`&#39;`/`&#x27;` are decoded in attribute values, except in the
-  ones posthtml-render renders single-quoted (JSON-ish values, or every value
+  ones that use single quotes (JSON-ish values, or every value
   when the `quoteStyle` render option asks for single quotes).
 - Raw-text content (`<script>`, `<style>`, `<xmp>`, `<iframe>`, `<noembed>`,
   and `<noframes>`) is left untouched, including markup parsed by PostHTML

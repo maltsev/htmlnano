@@ -76,7 +76,7 @@ describe('removeAttributeQuotes', () => {
     });
 
     it('should render empty values safely (bare attribute)', () => {
-        // posthtml-render emits empty-valued attributes without a value, which is safe
+        // The renderer emits empty-valued attributes without a value, which is safe
         return init(
             '<div data-x=""></div>',
             '<div data-x></div>',

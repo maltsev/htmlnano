@@ -1,7 +1,7 @@
 import { init } from '../htmlnano.ts';
 import { expect } from 'expect';
 import { parse, serialize } from 'parse5';
-import { render } from 'posthtml-render';
+import { render } from '../../dist/index.mjs';
 import normalizeDoctypeModule from '../../src/_modules/normalizeDoctype.ts';
 import type { PostHTMLTreeLike } from '../../src/types.ts';
 
@@ -195,13 +195,13 @@ describe('normalizeDoctype', () => {
                 });
             }
 
-            it('should not activate markup following an unfinished declaration in a supplied tree', () => {
+            it('should not activate markup following an unfinished declaration in a supplied tree', async () => {
                 const tree = [
                     '<!DOCTYPE html',
                     { tag: 'script', content: ['alert(1)'] }
-                ] as PostHTMLTreeLike;
+                ] as unknown as PostHTMLTreeLike;
                 const original = render(tree);
-                const normalized = render(normalizeDoctypeModule.default!(tree, {}, mode));
+                const normalized = render(await normalizeDoctypeModule.default!(tree, {}, mode));
 
                 expect(normalized).toBe(original);
                 expect(serialize(parse(normalized))).toBe(

@@ -1,8 +1,8 @@
 import { expect } from 'expect';
 import fc from 'fast-check';
 import { parser } from 'posthtml-parser';
-import { render } from 'posthtml-render';
-import htmlnano from '../../dist/index.mjs';
+import type { Content } from 'posthtml-parser';
+import htmlnano, { render } from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
@@ -15,7 +15,7 @@ import type { DomParseOptions, SafePresetName } from '../dom-equivalence.ts';
  *
  * Instead of feeding random strings (which mostly exercise the parser), we
  * generate a nested HTML *tree* from a fixed tag pool, render it to valid-ish
- * HTML with posthtml-render, and assert minifier invariants on the result.
+ * HTML with htmlnano, and assert minifier invariants on the result.
  *
  * Runs are bounded and seeded so CI is deterministic and fast.
  */
@@ -97,7 +97,7 @@ function nodeArb(): fc.Arbitrary<HtmlNode | string> {
 
 // Full document: an array of top-level nodes.
 function documentArb(): fc.Arbitrary<string> {
-    return fc.array(nodeArb(), { minLength: 1, maxLength: 5 }).map(nodes => render(nodes as never));
+    return fc.array(nodeArb(), { minLength: 1, maxLength: 5 }).map(nodes => render(nodes));
 }
 
 interface DomFuzzCase {
@@ -196,9 +196,9 @@ function protectedTextsOf(html: string): string[] {
         if (!Array.isArray(nodes)) return;
         for (const node of nodes) {
             if (node && typeof node === 'object') {
-                const n = node as { tag?: unknown; content?: unknown };
+                const n = node as { tag?: unknown; content?: Content };
                 if (typeof n.tag === 'string' && PROTECTED_TEXT_TAGS.includes(n.tag)) {
-                    out.push(render(n.content as never));
+                    out.push(render(n.content));
                 } else if (n.content) {
                     walk(n.content);
                 }

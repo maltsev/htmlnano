@@ -1,5 +1,8 @@
 import posthtml from 'posthtml';
+import { render } from './render.js';
+import type { RenderOptions } from './render.js';
 import { parser } from 'posthtml-parser';
+import type { Options as ParserOptions } from 'posthtml-parser';
 import { cosmiconfigSync } from 'cosmiconfig';
 import { hasOwn } from './helpers.js';
 import safePreset from './presets/safe.js';
@@ -11,7 +14,8 @@ import { serializedContentNodes } from './_modules/helpers/serializedContent.js'
 import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
 
 export type * from './types';
-export { parser };
+export { parser, render };
+export type { RenderOptions } from './render.js';
 
 /**
  * Maps each module name to its own option type, derived from HtmlnanoOptions.
@@ -308,6 +312,7 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
 }, {
     presets,
     parser,
+    render,
     getRequiredOptionalDependencies,
     process,
     htmlMinimizerWebpackPluginMinify,
@@ -332,11 +337,21 @@ export function process(
     html: string,
     options?: HtmlnanoOptions,
     preset?: HtmlnanoPreset,
-    postHtmlOptions?: PostHTML.Options
+    postHtmlOptions?: Omit<PostHTML.Options, 'render'> & ParserOptions & RenderOptions
 ) {
     // PostHTML's bundled parser treats textarea content as HTML rather than RCDATA.
-    return posthtml([htmlnano(options, preset)])
-        .process(html, { ...postHtmlOptions, parser: postHtmlOptions?.parser ?? parser });
+    const settings = { ...postHtmlOptions, parser: postHtmlOptions?.parser ?? parser, render: undefined };
+    const processor = posthtml([htmlnano(options, preset)]);
+    // PostHTML stores options.render globally, even for concurrent processors.
+    // Bind the renderer to this instance for tree.render and the lazy HTML getter.
+    Object.assign(processor, { render });
+    return processor.process(html, settings).then(({ tree, messages }) => ({
+        tree,
+        messages,
+        get html() {
+            return render(tree, settings);
+        }
+    }));
 }
 
 // https://github.com/webpack-contrib/html-minimizer-webpack-plugin/blob/faca00f2219514bc671c5942685721f0b5dbaa70/src/utils.js#L74

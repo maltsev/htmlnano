@@ -64,7 +64,7 @@ describe('textarea parsing', () => {
 
     it('passes XML options to the parser', async () => {
         const input = '<textarea><div class="a  b"></div></textarea>';
-        const result = await htmlnano.process(input, { collapseAttributeWhitespace: true }, {}, { xmlMode: true } as posthtml.Options);
+        const result = await htmlnano.process(input, { collapseAttributeWhitespace: true }, {}, { xmlMode: true });
         expect(result.html).toBe('<textarea><div class="a b"></div></textarea>');
     });
 });

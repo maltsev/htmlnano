@@ -21,7 +21,7 @@ optional-tag removal.
   everything inside it removed. An element whose start tag can be omitted must
   have no attributes at all.
 - htmlnano can omit an end tag on its own, and it can omit a start and an end
-  tag together, but it can’t omit *only* a start tag — posthtml-render has no way
+  tag together, but it can’t omit *only* a start tag — the renderer has no way
   to express that, see [issue #99](https://github.com/maltsev/htmlnano/issues/99).
   When only the start tag is omissible, both tags are kept.
 - Whitespace and comments between two elements count as content, so they block

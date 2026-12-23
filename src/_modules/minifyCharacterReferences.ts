@@ -147,10 +147,10 @@ const namedReferences: Record<string, string> = {
 
 /**
  * Characters that must never appear as the decoded output, because
- * posthtml-render does NOT re-escape text.
+ * the renderer does NOT re-escape text.
  *
  * In a text node "<" would open a tag. ">" and quotes are harmless there.
- * In an attribute value "<" and ">" are safe because posthtml-render always
+ * In an attribute value "<" and ">" are safe because the renderer always
  * quotes values containing them, but a double quote is not: it is either
  * re-encoded (making the decoding pointless) or it terminates the value.
  * A bare "&" is handled separately by isUnambiguousAmpersand(), and an
@@ -396,7 +396,7 @@ function decodeAttributeValue(
     const decoded = decodeReferences(value, withApostrophe);
 
     // Decoding may have turned the value into a JSON-ish one, which
-    // posthtml-render would then single-quote.
+    // the renderer would then single-quote.
     if (decoded !== value && decoded.indexOf('\'') !== -1 && isJsonLikeValue(decoded)) {
         return decodeReferences(value, withoutApostrophe);
     }

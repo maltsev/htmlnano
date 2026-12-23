@@ -124,7 +124,6 @@
     "knip": "^6.0.2",
     "mocha": "^12.0.0",
     "postcss": "^8.5.35",
-    "posthtml-render": "^3.0.0",
     "publint": "^0.3.21",
     "purgecss": "^9.1.0",
     "relateurl": "^0.2.7",

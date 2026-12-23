@@ -21,11 +21,10 @@ const options = {
     removeEmptyAttributes: false, // Disable the module "removeEmptyAttributes"
     collapseWhitespace: 'conservative' // Pass options to the module "collapseWhitespace"
 };
-// posthtml, posthtml-render, and posthtml-parse options
+// Parser and renderer options
 const postHtmlOptions = {
-    sync: true, // https://github.com/posthtml/posthtml#usage
     lowerCaseTags: true, // https://github.com/posthtml/posthtml-parser#options
-    quoteAllAttributes: false, // https://github.com/posthtml/posthtml-render#options
+    quoteAllAttributes: false // Omit quotes where HTML allows it
 };
 
 htmlnano
@@ -39,6 +38,10 @@ htmlnano
         console.error(err);
     });
 ```
+
+You can also serialize a parsed tree directly with `htmlnano.render(tree, options)`.
+The renderer accepts `quoteAllAttributes`, `quoteStyle` (0 for automatic, 1 for single, 2 for double), `replaceQuote`, `singleTags` and `closingSingleTag`.
+It preserves raw text and character references, so use it with parsed markup you trust.
 
 Also, you can use it as CLI tool:
 

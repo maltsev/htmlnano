@@ -13,7 +13,7 @@ interface NormalizedOptions {
 const startWithWhitespacePattern = /^\s/;
 
 /**
- * `closeAs` is understood by posthtml-render: together with the
+ * `closeAs` is understood by the renderer: together with the
  * `closingSingleTag: 'closeAs'` render option it makes the renderer emit the
  * start tag and the content of a node, but no end tag. That is the only way to
  * omit an end tag on its own, since `tag = false` always drops both tags.
@@ -171,7 +171,7 @@ function startsWithWhitespace(text: string) {
     return startWithWhitespacePattern.test(text.startsWith('&') ? decodeHTML(text) : text);
 }
 
-/** Empty strings are dropped by posthtml-render, so they can't separate two nodes. */
+/** Empty strings are dropped by the renderer, so they can't separate two nodes. */
 function isRenderedNode(node: PostHTMLNodeLike | undefined) {
     if (node === undefined || node === null) return false;
     if (typeof node === 'string') return node.length > 0;
@@ -575,7 +575,7 @@ function removeOptionalTags(
     const normalizedOptions = normalizeOptions(moduleOptions);
 
     /*
-     * posthtml-render can only skip a single end tag when it renders with
+     * The renderer can only skip a single end tag when it renders with
      * `closingSingleTag: 'closeAs'`. When the consumer already asked for another
      * void-element style we must not override it, so we fall back to omitting
      * pairs of tags only.

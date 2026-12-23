@@ -31,7 +31,7 @@ Minified:
 
 #### Notice
 
-The feature is implemented by [posthtml-render's `quoteAllAttributes`](https://github.com/posthtml/posthtml-render#options), which is a PostHTML option.
+This module sets the renderer’s `quoteAllAttributes` option to `false`.
 With `removeAttributeQuotes: true` (including the preset default), htmlnano sets
 this renderer option to `false` only when it is not already defined. An explicit
 PostHTML setting or an earlier plugin can therefore override the preset.

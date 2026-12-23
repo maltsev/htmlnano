@@ -35,7 +35,7 @@ function collectCandidates(nodes: PostHTMLNodeLike[], inForeignContent: boolean,
     }
 }
 
-/** Render a copy because posthtml-render normalizes content in place. */
+/** Place markers on a copy so the original content stays intact. */
 function markCandidates(nodes: PostHTMLNodeLike[], candidates: Set<ForeignCandidate>): PostHTMLNodeLike[] {
     return nodes.map((node) => {
         if (Array.isArray(node)) return markCandidates(node, candidates) as unknown as PostHTMLNodeLike;
@@ -67,7 +67,7 @@ function emptyForeignOffsets(markup: string, scriptingEnabled: boolean): Set<num
 
 export function selfCloseForeignElements(tree: PostHTMLTreeLike) {
     const options = tree.options;
-    if (!options || options.xmlMode || options.render || options.singleTags
+    if (!options || options.xmlMode || options.singleTags
         || (options.closingSingleTag !== undefined && options.closingSingleTag !== 'closeAs')) return;
 
     const candidates = new Set<ForeignCandidate>();

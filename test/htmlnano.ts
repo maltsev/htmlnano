@@ -1,5 +1,4 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import htmlnano, { loadConfig } from '../dist/index.mjs';
 import safePreset from '../dist/presets/safe.mjs';
 import ampSafePreset from '../dist/presets/ampSafe.mjs';
@@ -104,7 +103,7 @@ export function initWithPostHtmlOptions(
     options?: HtmlnanoOptions,
     postHtmlOptions?: Record<string, unknown>
 ): Promise<void> {
-    return posthtml([htmlnano(options, {})]).process(html, postHtmlOptions).then((result) => {
+    return htmlnano.process(html, options, {}, postHtmlOptions).then((result) => {
         expect(result.html).toBe(minifiedHtml);
     });
 }
@@ -115,8 +114,7 @@ export async function initIdempotent(
     options?: HtmlnanoOptions,
     postHtmlOptions?: Record<string, unknown>
 ): Promise<void> {
-    const process = (source: string) => posthtml([htmlnano(options, {})])
-        .process(source, postHtmlOptions ? { ...postHtmlOptions } : undefined)
+    const process = (source: string) => htmlnano.process(source, options, {}, postHtmlOptions)
         .then(result => String(result.html));
 
     const first = await process(html);

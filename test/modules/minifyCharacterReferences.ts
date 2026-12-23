@@ -305,7 +305,7 @@ describe('minifyCharacterReferences', () => {
     });
 
     it('should keep apostrophe references in JSON-ish attribute values', () => {
-        // posthtml-render renders JSON-ish attribute values single-quoted
+        // The renderer emits JSON-ish attribute values single-quoted
         return init(
             '<div data-config="{&quot;a&quot;:&#39;b&#39;}">x</div>',
             '<div data-config=\'{"a":&#39;b&#39;}\'>x</div>',

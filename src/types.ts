@@ -1,22 +1,16 @@
+import type { RenderOptions } from './render.js';
 import type PostHTML from 'posthtml';
 
 export type PostHTMLNodeLike = PostHTML.Node | string;
 
 export type PostHTMLTreeLike = [PostHTMLNodeLike] & PostHTML.NodeAPI & {
-    options?: {
+    options?: RenderOptions & {
         xmlMode?: boolean;
         decodeEntities?: boolean;
-        quoteAllAttributes?: boolean | undefined;
-        quoteStyle?: 0 | 1 | 2 | undefined;
-        replaceQuote?: boolean | undefined;
-        closingSingleTag?: 'tag' | 'slash' | 'default' | 'closeAs' | undefined;
-        render?: PostHTML.Options['render'];
-        singleTags?: Array<string | RegExp>;
     } | undefined;
 
     render(): string;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- posthtml render options are untyped
-    render(node: PostHTMLNodeLike | PostHTMLTreeLike, renderOptions?: any): string;
+    render(node: PostHTMLNodeLike | PostHTMLTreeLike, renderOptions?: RenderOptions): string;
 };
 
 type MaybeArray<T> = T | Array<T>;

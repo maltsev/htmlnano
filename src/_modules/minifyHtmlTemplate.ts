@@ -1,5 +1,4 @@
 import type PostHTML from 'posthtml';
-import posthtml from 'posthtml';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
 import type { HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
@@ -36,7 +35,7 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
             return tree;
         }
 
-        const { default: htmlnano, process: processHtml } = await import('../index.js');
+        const { process: processHtml } = await import('../index.js');
 
         const innerOptions: HtmlnanoOptions = {
             ...options,
@@ -92,7 +91,7 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                 const promise = (isTextElement
                     ? processHtml(collectNodeContent(tree, node), templateOptions, {}, { ...tree.options, skipParse: false })
                     // @ts-expect-error -- PostHTML supports trees with skipParse, but its types accept only strings
-                    : posthtml([htmlnano(templateOptions, {})]).process(content, { ...tree.options, skipParse: true }))
+                    : processHtml(content, templateOptions, {}, { ...tree.options, skipParse: true }))
                     .then((result) => {
                         if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
                             return;

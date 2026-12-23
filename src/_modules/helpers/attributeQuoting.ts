@@ -1,10 +1,8 @@
-/** Options of posthtml-render that decide the attribute quote character. */
-export type RenderQuotingOptions = {
-    quoteStyle?: 0 | 1 | 2 | undefined;
-    replaceQuote?: boolean | undefined;
-};
+import type { RenderOptions } from '../../render.js';
 
-/** Conservatively identify values that posthtml-render may single-quote as JSON. */
+export type RenderQuotingOptions = Pick<RenderOptions, 'quoteStyle' | 'replaceQuote'>;
+
+/** Conservatively identify values that the renderer may single-quote as JSON. */
 export function isJsonLikeValue(value: string): boolean {
     const compacted = value.replace(/\s/g, '');
     if (/^\{.*\}$/.test(compacted)) {
@@ -13,7 +11,7 @@ export function isJsonLikeValue(value: string): boolean {
     return /^\[.*\]$/.test(compacted);
 }
 
-/** Whether posthtml-render is guaranteed to double-quote the given value. */
+/** Whether the renderer is guaranteed to double-quote the given value. */
 export function canRenderApostrophe(value: string, quoting: RenderQuotingOptions): boolean {
     if (quoting.quoteStyle === 1) {
         return false;
@@ -25,7 +23,7 @@ export function canRenderApostrophe(value: string, quoting: RenderQuotingOptions
     return !isJsonLikeValue(value);
 }
 
-/** Escape delimiters that posthtml-render does not escape for this quote style. */
+/** Escape delimiters that the renderer does not escape for this quote style. */
 export function escapeAttributeQuotes(value: string, quoting: RenderQuotingOptions): string {
     if (value.includes('\'') && !canRenderApostrophe(value, quoting)) {
         value = value.replace(/'/g, '&#39;');
