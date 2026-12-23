@@ -27,7 +27,7 @@ In most setups, the typical flow is:
 
 1. Start with a preset (`safe`, `ampSafe`, or `max`).
 2. Override only the modules you care about.
-3. Run `htmlnano.process()` or add htmlnano as the final plugin in a PostHTML pipeline.
+3. Run `htmlnano.process()` or pass the output of a PostHTML pipeline to it.
 
 ## Next steps
 

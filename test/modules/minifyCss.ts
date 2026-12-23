@@ -252,13 +252,13 @@ describe('minifyCss', function () {
     it('should retain the original if raw style closing text would be serialized', async () => {
         const { tree: sourceTree } = await htmlnano.process('<style></style>', {}, {});
         const style = sourceTree[0];
-        if (typeof style === 'string') throw new TypeError('Expected a style node');
+        if (style.type !== 'element') throw new TypeError('Expected a style node');
         const css = 'p{--bad name: red;content:"</sTyLe >"}';
-        style.content = [css];
+        style.content = [{ type: 'text', value: css }];
 
         await minifyCssModule.default!(sourceTree, {}, { recoverSyntaxErrors: true });
 
-        expect(style.content).toEqual([css]);
+        expect(style.content).toEqual([{ type: 'text', value: css }]);
     });
 
     for (const [description, input] of [

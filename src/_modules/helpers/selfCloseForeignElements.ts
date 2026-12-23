@@ -15,20 +15,16 @@ const marker = '<!--htmlnano:empty-foreign-element-->';
 
 function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candidates: Set<ForeignCandidate>) {
     for (const node of nodes) {
-        if (Array.isArray(node)) {
-            collectCandidates(node, inForeignContent, candidates);
-            continue;
-        }
-        if (!node || typeof node !== 'object') continue;
+        if (node.type !== 'element') continue;
 
         const tag = getTagName(node);
         const foreignContent = tag === 'svg' || tag === 'math'
             || inForeignContent && !postHtmlIntegrationPoints.has(tag);
 
         const { content } = node;
-        if (Array.isArray(content) && content.some(child => child !== '')) {
+        if (content?.some(child => child.type !== 'text' || child.value !== '')) {
             collectCandidates(content, foreignContent, candidates);
-        } else if ((!content || Array.isArray(content)) && tag && foreignContent && !(node as ForeignCandidate).closeAs) {
+        } else if (tag && foreignContent && !(node as ForeignCandidate).closeAs) {
             candidates.add(node);
         }
     }
@@ -37,11 +33,10 @@ function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candida
 /** Place markers on a copy so the original content stays intact. */
 function markCandidates(nodes: HtmlNode[], candidates: Set<ForeignCandidate>): HtmlNode[] {
     return nodes.map((node) => {
-        if (Array.isArray(node)) return markCandidates(node, candidates) as unknown as HtmlNode;
-        if (!node || typeof node !== 'object') return node;
-        if (candidates.has(node)) return { ...node, content: [marker] };
+        if (node.type !== 'element') return node;
+        if (candidates.has(node)) return { ...node, content: [{ type: 'comment', value: marker }] };
         const { content } = node;
-        return { ...node, content: Array.isArray(content) ? markCandidates(content, candidates) : content };
+        return { ...node, content: content && markCandidates(content, candidates) };
     });
 }
 

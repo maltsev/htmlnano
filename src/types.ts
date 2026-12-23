@@ -9,12 +9,31 @@ export interface SourcePosition {
 
 export type HtmlAttributes = Record<string, string | boolean | void>;
 export interface HtmlElement {
+    type: 'element';
     tag?: string | false;
     location?: { start: SourcePosition; end: SourcePosition };
     attrs?: HtmlAttributes;
-    content?: string | HtmlNode[];
+    content?: HtmlNode[];
 }
-export type HtmlNode = HtmlElement | string;
+
+export interface HtmlText {
+    type: 'text';
+    value: string;
+}
+
+/** The complete comment, including its delimiters. */
+export interface HtmlComment {
+    type: 'comment';
+    value: string;
+}
+
+/** The complete declaration, preserving case and public/system identifiers. */
+export interface HtmlDoctype {
+    type: 'doctype';
+    value: string;
+}
+
+export type HtmlNode = HtmlElement | HtmlText | HtmlComment | HtmlDoctype;
 export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions & {
@@ -23,11 +42,16 @@ export type ProcessOptions = ParserOptions & RenderOptions & {
 };
 
 export interface ElementMatcher {
+    type?: 'element';
     tag?: string | RegExp;
     attrs?: Record<string, string | RegExp | boolean>;
     content?: NodeMatcher[];
 }
-export type NodeMatcher = string | RegExp | ElementMatcher;
+export interface ValueMatcher {
+    type: 'text' | 'comment' | 'doctype';
+    value?: string | RegExp;
+}
+export type NodeMatcher = string | RegExp | ElementMatcher | ValueMatcher;
 
 export interface HtmlTree extends Array<HtmlNode> {
     options: ProcessOptions;

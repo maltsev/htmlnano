@@ -44,7 +44,7 @@ function updateStyleNode(styleNode: HtmlElement, css: string, isCdataWrapped: bo
         styleNode.content = [];
         return;
     }
-    styleNode.content = [wrapCssCdata(css, isCdataWrapped)];
+    styleNode.content = [{ type: 'text', value: wrapCssCdata(css, isCdataWrapped) }];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss callback uses untyped args
@@ -86,7 +86,7 @@ function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
     }
 
     tree.walk((node) => {
-        if (typeof node === 'string') return node;
+        if (node.type !== 'element') return node;
         for (const [name, rawValue] of Object.entries(node.attrs ?? {})) {
             const attributeName = tree.options?.xmlMode ? name : name.toLowerCase();
             attributeNames.add(attributeName);
@@ -168,7 +168,7 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
     let styleCount = 0;
     let hasInlineStyles = false;
     tree.walk((node) => {
-        if (typeof node === 'string') return node;
+        if (node.type !== 'element') return node;
         // Include protected styles too: they can refer to definitions in another block.
         if (getTagName(node) === 'style' && isCssStyleType(node)) {
             styleCount += 1;
@@ -213,7 +213,7 @@ const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
         function visit(nodes: HtmlNode[]): void {
             for (const node of nodes) {
                 // The document-level extractors lack the shadow root's selector context.
-                if (!node || typeof node === 'string' || isDeclarativeShadowTemplate(node)) {
+                if (node.type !== 'element' || isDeclarativeShadowTemplate(node)) {
                     continue;
                 }
                 if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
@@ -228,7 +228,7 @@ const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
                             .catch(preserveInvalidCss));
                     }
                 }
-                if (Array.isArray(node.content)) {
+                if (node.content) {
                     visit(node.content);
                 }
             }

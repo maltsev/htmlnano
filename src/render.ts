@@ -1,3 +1,5 @@
+import type { HtmlComment, HtmlDoctype, HtmlText } from './types.js';
+
 type ClosingStyle = 'default' | 'slash' | 'tag';
 
 export interface RenderOptions {
@@ -12,7 +14,8 @@ export interface RenderOptions {
 type Attributes = Record<string, string | number | boolean | null | void>;
 
 // Minifier passes can leave fragments, tagless wrappers and deleted nodes.
-type RenderNode = string | number | false | null | undefined | RenderNode[] | {
+type RenderNode = HtmlText | HtmlComment | HtmlDoctype | string | number | false | null | undefined | RenderNode[] | {
+    type?: 'element';
     tag?: string | boolean | void;
     attrs?: Attributes | void;
     content?: RenderNode;
@@ -81,6 +84,15 @@ export function render(node?: RenderNode, options: RenderOptions = {}): string {
         let html = '';
         for (const child of node) html += render(child, options);
         return html;
+    }
+    switch (node.type) {
+        case 'text':
+        case 'comment':
+        case 'doctype':
+            return node.value;
+        case 'element':
+        case undefined:
+            break;
     }
     if (node.tag === false) return render(node.content, options);
 

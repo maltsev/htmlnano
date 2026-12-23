@@ -24,15 +24,10 @@ function trackPositions(html: string) {
     };
 }
 
-interface ParsedElement extends HtmlElement {
-    tag: string;
-    content?: HtmlNode[];
-}
-
 /** Build the minifier's tree directly, preserving source spelling by default. */
 export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
     const root: HtmlNode[] = [];
-    const stack: ParsedElement[] = [];
+    const stack: HtmlElement[] = [];
     const attributes = new Map<string, string | true>();
     const position = options.sourceLocations ? trackPositions(html) : undefined;
     let lastOpenEnd = 0;
@@ -57,7 +52,7 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
                 : value.replace(/&quot;/g, '"'));
         },
         onopentag(tag) {
-            const node: ParsedElement = { tag };
+            const node: HtmlElement = { type: 'element', tag };
             if (attributes.size) {
                 node.attrs = Object.fromEntries(attributes);
                 attributes.clear();
@@ -81,23 +76,23 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
             const nodes = children();
             const last = nodes[nodes.length - 1];
             // Entity decoding can split a single text run across callbacks.
-            if (stack.length && typeof last === 'string' && !last.startsWith('<!--')) {
-                nodes[nodes.length - 1] = last + text;
+            if (last?.type === 'text') {
+                last.value += text;
             } else {
-                nodes.push(text);
+                nodes.push({ type: 'text', value: text });
             }
         },
         oncomment(text) {
-            children().push(`<!--${text}-->`);
+            children().push({ type: 'comment', value: `<!--${text}-->` });
         },
         onprocessinginstruction(name, data) {
             const key = name.toLowerCase();
             if (key === '!doctype') {
-                children().push(`<${data}>`);
+                children().push({ type: 'doctype', value: `<${data}>` });
                 return;
             }
             const directive = directives?.find(({ name }) => typeof name === 'string' ? name === key : name.test(key));
-            if (directive) children().push(directive.start + data + directive.end);
+            if (directive) children().push({ type: 'text', value: directive.start + data + directive.end });
         }
     }, {
         lowerCaseTags: false,

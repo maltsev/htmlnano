@@ -160,11 +160,11 @@ const mod: HtmlnanoModule = {
         // children to retain submit types on buttons directly inside select.
         const selectButtons = new WeakSet<object>();
         tree.walk((node) => {
-            if (!node || typeof node !== 'object') return node;
+            if (node.type !== 'element') return node;
 
-            if (node.tag === 'select' && Array.isArray(node.content)) {
+            if (node.tag === 'select' && node.content) {
                 for (const child of node.content) {
-                    if (typeof child === 'object' && child !== null && child.tag === 'button') {
+                    if (child.type === 'element' && child.tag === 'button') {
                         selectButtons.add(child);
                     }
                 }

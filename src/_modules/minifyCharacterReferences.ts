@@ -1,5 +1,5 @@
 import { decodeHTML, decodeHTMLAttribute, decodeHTMLStrict } from 'entities';
-import { getTagName, isComment } from '../helpers';
+import { getTagName } from '../helpers';
 import type { HtmlnanoModule, HtmlNode } from '../types';
 import { canRenderApostrophe, isJsonLikeValue } from './helpers/attributeQuoting.js';
 import type { RenderQuotingOptions } from './helpers/attributeQuoting.js';
@@ -188,7 +188,7 @@ export function collectProtectedNodes(content: HtmlNode[]): WeakMap<object, 'con
 
     function visit(nodes: HtmlNode[], protectedContent: boolean): void {
         for (const node of nodes) {
-            if (!node || typeof node !== 'object') continue;
+            if (node.type !== 'element') continue;
 
             if (protectedContent || inPlaintext) protectedNodes.set(node, 'all');
             const tag = getTagName(node);
@@ -198,7 +198,7 @@ export function collectProtectedNodes(content: HtmlNode[]): WeakMap<object, 'con
 
             if (node.content) {
                 visit(
-                    Array.isArray(node.content) ? node.content : [node.content],
+                    node.content,
                     protectedContent || inPlaintext || rawTextElements.has(tag)
                 );
             }
@@ -434,17 +434,10 @@ const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
                 return content;
             }
 
-            return content.map((child: HtmlNode) => {
-                if (typeof child === 'string') {
-                    // Browsers do not entity-decode comment data, and decoding
-                    // `--&gt;` there would terminate the comment early.
-                    if (isComment(child)) {
-                        return child;
-                    }
-                    return decodeReferences(child, context);
-                }
-                return child;
-            });
+            for (const child of content) {
+                if (child.type === 'text') child.value = decodeReferences(child.value, context);
+            }
+            return content;
         };
     },
 

@@ -145,13 +145,8 @@ function isEmptyContent(content: HtmlElement['content'], ignoreComments: boolean
         return true;
     }
 
-    const contentArray = Array.isArray(content) ? content : [content];
-    if (contentArray.length === 0) {
-        return true;
-    }
-
-    return contentArray.every(child => typeof child === 'string'
-        && (child === '' || ignoreComments && isComment(child) && !isConditionalComment(child.toLowerCase())));
+    return content.every(child => child.type === 'text' && child.value === ''
+        || ignoreComments && isComment(child) && !isConditionalComment(child.value.toLowerCase()));
 }
 
 function shouldRemoveNode(node: HtmlElement, options: NormalizedOptions) {
@@ -195,10 +190,10 @@ function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPl
             continue;
         }
 
-        if (typeof node === 'string') {
+        if (node.type !== 'element') {
             const previous = result[result.length - 1];
-            if (removedElement && typeof previous === 'string') {
-                result[result.length - 1] = escapeTextBoundary(previous);
+            if (removedElement && previous?.type === 'text' && node.type === 'text') {
+                previous.value = escapeTextBoundary(previous.value);
             }
             removedElement = false;
             result.push(node);
@@ -216,8 +211,7 @@ function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPl
         }
 
         if (node.content && !textElements.has(tag)) {
-            const contentArray = Array.isArray(node.content) ? node.content : [node.content];
-            node.content = pruneNodes(contentArray, options, state);
+            node.content = pruneNodes(node.content, options, state);
         }
 
         if (shouldRemoveNode(node, options)) {

@@ -30,7 +30,7 @@ const mod: HtmlnanoModule<MinifyCssOptions> = {
         const inlineJobs = new Map<string, CssJob>();
 
         tree.walk((node) => {
-            if (typeof node === 'string') return node;
+            if (node.type !== 'element') return node;
             // Skip SRI, reasons are documented in "minifyJs" module
             if (node.attrs && 'integrity' in node.attrs) {
                 return node;
@@ -47,7 +47,7 @@ const mod: HtmlnanoModule<MinifyCssOptions> = {
                                 || (isCdataWrapped && minifiedCss.includes(']]>'))) return;
                             recoveredNodes?.add(node);
                         }
-                        node.content = [output];
+                        node.content = [{ type: 'text', value: output }];
                     }, `${isCdataWrapped}:${strippedCss}`);
                 }
             } else if (typeof node.attrs?.style === 'string' && node.attrs.style.trim() !== '') {

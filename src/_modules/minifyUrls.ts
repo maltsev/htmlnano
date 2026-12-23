@@ -122,7 +122,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
 
         let hasBaseHref = false;
         tree.walk((node) => {
-            if (typeof node === 'string') return node;
+            if (node.type !== 'element') return node;
             if (getTagName(node) === 'base' && node.attrs
                 && Object.keys(node.attrs).some(name => name.toLowerCase() === 'href')) {
                 hasBaseHref = true;
@@ -132,7 +132,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
 
         const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
         tree.walk((node) => {
-            if (typeof node === 'string' || !node.attrs) return node;
+            if (node.type !== 'element' || !node.attrs) return node;
 
             const tag = getTagName(node);
             if (!tag) return node;

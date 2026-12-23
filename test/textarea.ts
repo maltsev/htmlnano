@@ -49,9 +49,9 @@ describe('textarea parsing', () => {
 
     it('uses a caller-supplied parser', async () => {
         const options = { parser: customParser };
-        function customParser(html: string) {
+        function customParser(html: string): ReturnType<typeof parser> {
             expect(html).toBe('<textarea><input></textarea>');
-            return [{ tag: 'p', content: ['custom parser'] }];
+            return [{ type: 'element', tag: 'p', content: [{ type: 'text', value: 'custom parser' }] }];
         }
 
         const result = await htmlnano.process('<textarea><input></textarea>', {}, {}, options);

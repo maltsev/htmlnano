@@ -6,12 +6,12 @@ describe('htmlnano tree', () => {
         const { tree } = await htmlnano.process('<p>old</p>tail', {}, {});
         const seen: string[] = [];
         expect(tree.walk((node) => {
-            if (typeof node === 'string') {
-                seen.push(node);
-                return node.toUpperCase();
+            if (node.type !== 'element') {
+                seen.push(node.value);
+                return { ...node, value: node.value.toUpperCase() };
             }
             seen.push(node.tag || '');
-            return { tag: 'b', content: ['new'] };
+            return { type: 'element', tag: 'b', content: [{ type: 'text', value: 'new' }] };
         })).toBe(tree);
         expect(seen).toEqual(['p', 'new', 'tail']);
         expect(tree.render(tree)).toBe('<b>NEW</b>TAIL');
@@ -29,7 +29,7 @@ describe('htmlnano tree', () => {
             return node;
         });
         expect(ids).toEqual(['a']);
-        result.tree.match(/^[a-z]+$/g, text => text.toUpperCase());
+        result.tree.match(/^[a-z]+$/g, text => ({ ...text, value: text.value.toUpperCase() }));
         expect(result.html).toBe('<b id="a">ONE</b><p id="b">TWO</p><p>THREE</p>');
     });
 
@@ -40,6 +40,25 @@ describe('htmlnano tree', () => {
         });
         expect(result.html).toBe('<div>text</div>');
         expect(nodes).not.toHaveProperty('walk');
+    });
+
+    it('matches text separately from comments and doctypes with identical values', async () => {
+        const { tree } = await htmlnano.process('<!DOCTYPE html><!--x-->', {}, {});
+        tree.push({ type: 'text', value: '<!--x-->' }, { type: 'text', value: '<!DOCTYPE html>' });
+        tree.match(/^</, node => ({ ...node, value: 'text' }));
+        tree.match({ type: 'comment', value: /x/ }, node => ({ ...node, value: '<!--y-->' }));
+        expect(tree.render(tree)).toBe('<!DOCTYPE html><!--y-->texttext');
+    });
+
+    it('leaves markup in explicit text nodes alone during comment and doctype passes', async () => {
+        const comment = '<!--[if IE]><p>one   two</p><![endif]-->';
+        const result = await htmlnano.process([
+            { type: 'text', value: '<!DOCTYPE html>' },
+            { type: 'text', value: '<!--keep-->' },
+            { type: 'text', value: comment },
+            { type: 'comment', value: '<!--drop-->' }
+        ], { normalizeDoctype: true, removeComments: 'all', minifyConditionalComments: true }, {});
+        expect(result.html).toBe('<!DOCTYPE html><!--keep-->' + comment);
     });
 
     it('keeps messages and mutable settings local to each call', async () => {

@@ -13,6 +13,6 @@ export function isIsolatedScope(node: HtmlNode) {
 }
 
 export function isDeclarativeShadowTemplate(node: HtmlNode) {
-    return typeof node !== 'string' && getTagName(node) === 'template'
+    return node.type === 'element' && getTagName(node) === 'template'
         && Object.keys(node.attrs ?? {}).some(name => name.toLowerCase() === 'shadowrootmode');
 }

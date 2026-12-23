@@ -28,7 +28,7 @@ const mod: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
         const attributeNames = new Set((attributes ?? []).map(name => name.toLowerCase()));
 
         tree.walk((node) => {
-            if (typeof node === 'string' || !node.attrs) return node;
+            if (node.type !== 'element' || !node.attrs) return node;
 
             for (const [name, value] of Object.entries(node.attrs)) {
                 if (typeof value !== 'string') continue;
@@ -84,16 +84,11 @@ const mod: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOptions> = {
                 : undefined;
 
             if (nodeType && rNodeAttrsTypeJson.test(nodeType)) {
-                const jsonContent = typeof content === 'string'
-                    ? content
-                    : Array.isArray(content) && content.every(item => typeof item === 'string')
-                        ? content.join('')
-                        : null;
-
-                const minified = jsonContent === null ? null : minifyJson(jsonContent);
+                if (!content.every(child => child.type === 'text')) return content;
+                const minified = minifyJson(content.map(child => child.value).join(''));
                 if (minified !== null) {
                     // Prevent script breakout and comment/double-escaped states.
-                    return [minified.replace(/</g, '\\u003C')];
+                    return [{ type: 'text', value: minified.replace(/</g, '\\u003C') }];
                 }
             }
 

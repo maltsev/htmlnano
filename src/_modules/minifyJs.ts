@@ -19,7 +19,7 @@ const mod: HtmlnanoModule<MinifyOptions> = {
         let p: Promise<void> | undefined;
 
         tree.walk((node) => {
-            if (typeof node === 'string') return node;
+            if (node.type !== 'element') return node;
             const nodeAttrs = normalizeScriptAttrs(node.attrs || {}, tree.options?.decodeEntities === true);
 
             /**
@@ -170,7 +170,7 @@ function analyzeTreeQuotes(tree: HtmlTree) {
     let hasMixedQuotes = false;
 
     tree.walk((node) => {
-        if (!node || typeof node === 'string' || !node.attrs) {
+        if (node.type !== 'element' || !node.attrs) {
             return node;
         }
 
@@ -206,11 +206,11 @@ function analyzeTreeQuotes(tree: HtmlTree) {
 
 function collectSvgScripts(nodes: HtmlNode[], inSvg = false, scripts = new WeakSet<object>()): WeakSet<object> {
     for (const node of nodes) {
-        if (!node || typeof node !== 'object') continue;
+        if (node.type !== 'element') continue;
         const tag = getTagName(node);
         const svgContent = tag === 'svg' || (inSvg && !['foreignobject', 'desc', 'title', 'math'].includes(tag));
         if (svgContent && tag === 'script') scripts.add(node);
-        if (Array.isArray(node.content)) collectSvgScripts(node.content, svgContent, scripts);
+        if (node.content) collectSvgScripts(node.content, svgContent, scripts);
     }
     return scripts;
 }
@@ -260,7 +260,7 @@ function processScriptNode(scriptNode: HtmlElement, terserOptions: MinifyOptions
                 return;
             }
 
-            scriptNode.content = [content];
+            scriptNode.content = [{ type: 'text', value: content }];
         })
         .catch((error: unknown) => {
             if (isTerserParseError(error)) return;

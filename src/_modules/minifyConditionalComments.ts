@@ -24,11 +24,11 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
             if (inPlaintext) return;
             const node = nodes[i];
 
-            if (typeof node === 'string') {
-                if (isConditionalComment(node)) {
-                    nodes[i] = await minifyContentInsideConditionalComments(node, htmlnanoOptions);
+            if (node.type === 'comment') {
+                if (isConditionalComment(node.value)) {
+                    node.value = await minifyContentInsideConditionalComments(node.value, htmlnanoOptions);
                 }
-            } else if (node) {
+            } else if (node.type === 'element') {
                 const tag = getTagName(node);
                 if (tag === 'plaintext') {
                     inPlaintext = true;
@@ -36,7 +36,6 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
                 }
                 if (textElements.has(tag)) continue;
                 if (node.content && node.content.length) {
-                    if (typeof node.content === 'string') node.content = [node.content];
                     await visit(node.content);
                 }
             }

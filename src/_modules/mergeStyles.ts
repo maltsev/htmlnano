@@ -59,14 +59,6 @@ function buildStyleKey(attrs: HtmlAttributes) {
     return JSON.stringify(Object.fromEntries(Object.entries(keyObject).sort()));
 }
 
-function extractStyleTextContent(node: HtmlElement) {
-    if (typeof node.content === 'string') {
-        return node.content;
-    }
-
-    return extractTextContentFromNode(node);
-}
-
 function needsStyleBoundary(css: string) {
     // Consume complete comments/strings or a single character. Stop on the
     // first unfinished token, so malformed input cannot trigger repeated scans.
@@ -155,7 +147,7 @@ function flushGroup(group: MergeGroup) {
 
 function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
     nodes.forEach((node, index) => {
-        if (typeof node !== 'object' || !node.tag) {
+        if (node.type !== 'element' || !node.tag) {
             return;
         }
 
@@ -182,7 +174,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
                 flushGroup(group);
             }
 
-            if (Array.isArray(node.content)) {
+            if (node.content) {
                 mergeStylesInScope(node.content, { key: null, node: null });
             }
 
@@ -197,7 +189,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         }
 
         if (tag !== 'style' || !node.content) {
-            if (Array.isArray(node.content)) {
+            if (node.content) {
                 mergeStylesInScope(node.content, group);
             }
 
@@ -222,7 +214,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
             return;
         }
 
-        const styleContent = extractStyleTextContent(node);
+        const styleContent = extractTextContentFromNode(node);
         if (needsStyleBoundary(styleContent)) {
             flushGroup(group);
             return;
@@ -231,13 +223,9 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         const styleKey = buildStyleKey(nodeAttrs);
 
         if (group.node && group.key === styleKey) {
-            // PostHTML plugins can also supply text as a string, not an array.
-            if (!Array.isArray(group.node.content)) {
-                group.node.content = [extractStyleTextContent(group.node)];
-            }
-
-            group.node.content.push(' ' + styleContent);
-            nodes[index] = ''; // Remove node
+            group.node.content ??= [];
+            group.node.content.push({ type: 'text', value: ' ' + styleContent });
+            nodes[index] = { type: 'text', value: '' };
             return;
         }
 

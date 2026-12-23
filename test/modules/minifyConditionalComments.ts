@@ -263,7 +263,9 @@ describe('minifyConditionalComments', () => {
                     minifyCharacterReferences: true
                 }, {}, {});
 
-                expect(result.html).toBe(input);
+                // Title is RCDATA, so character references in its text can still be minified.
+                const expected = tag === 'title' ? input.replace(/&gt;/g, '>').replace('&copy;', '©') : input;
+                expect(result.html).toBe(expected);
                 expect(parseFragment(String(result.html)).childNodes.map(node => node.nodeName))
                     .toStrictEqual([tag]);
             });
@@ -292,9 +294,9 @@ describe('minifyConditionalComments', () => {
         });
     }
 
-    it('should process hidden and revealed wrappers once in a single text node', async () => {
+    it('should process parsed hidden and revealed wrappers once', async () => {
         const input = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->Y';
-        const result = await htmlnano.process([input], {
+        const result = await htmlnano.process(htmlnano.parser(input), {
             minifyConditionalComments: true,
             minifyCharacterReferences: true
         }, {}, { skipParse: true });

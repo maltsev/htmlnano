@@ -1,4 +1,4 @@
-import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlTree, RemoveOptionalTagsOptions } from '../types.js';
+import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree, RemoveOptionalTagsOptions } from '../types.js';
 import { decodeHTML } from 'entities';
 import { getTagName, isComment } from '../helpers';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
@@ -173,7 +173,7 @@ function startsWithWhitespace(text: string) {
 /** Empty strings are dropped by the renderer, so they can't separate two nodes. */
 function isRenderedNode(node: HtmlNode | undefined) {
     if (node === undefined || node === null) return false;
-    if (typeof node === 'string') return node.length > 0;
+    if (node.type === 'text') return node.value.length > 0;
     return true;
 }
 
@@ -216,7 +216,7 @@ function getNodeTagName(node: HtmlElement) {
 }
 
 function getTagNameOf(node: HtmlNode | null) {
-    if (node === null || typeof node === 'string') return false;
+    if (node?.type !== 'element') return false;
     return getNodeTagName(node);
 }
 
@@ -286,10 +286,9 @@ function canOmitEndTag(
     const nextTagName = getTagNameOf(nextNode);
     // A tagless wrapper can hide a comment or whitespace at the rendered
     // boundary. Keep the structural end tag when that boundary is unknown.
-    const isNextTaglessNode = nextNode !== null && typeof nextNode !== 'string' && nextTagName === false;
-    const isNextComment = typeof nextNode === 'string' && isComment(nextNode);
-    const isNextWhitespaceOrComment = typeof nextNode === 'string'
-        && (startsWithWhitespace(nextNode) || isComment(nextNode));
+    const isNextTaglessNode = nextNode?.type === 'element' && nextTagName === false;
+    const isNextComment = isComment(nextNode);
+    const isNextWhitespaceOrComment = isNextComment || nextNode?.type === 'text' && startsWithWhitespace(nextNode.value);
 
     switch (tagName) {
         /** An "html" element's end tag may be omitted if it is not IMMEDIATELY followed by a comment. */
@@ -410,7 +409,7 @@ function canOmitStartTag(
     switch (tagName) {
         /** An "html" element's start tag may be omitted if the first thing inside it is not a comment. */
         case 'html':
-            return firstChildNode === null || (typeof firstChildNode === 'string'
+            return firstChildNode === null || (firstChildNode.type !== 'element'
                 ? !isComment(firstChildNode)
                 : firstChildTagName !== false);
 
@@ -426,8 +425,8 @@ function canOmitStartTag(
         case 'body': {
             if (firstChildNode === null) return true;
 
-            if (typeof firstChildNode === 'string') {
-                return !(startsWithWhitespace(firstChildNode) || isComment(firstChildNode));
+            if (firstChildNode.type !== 'element') {
+                return firstChildNode.type === 'text' && !startsWithWhitespace(firstChildNode.value);
             }
 
             return typeof firstChildTagName === 'string'
@@ -462,7 +461,7 @@ function canOmitStartTag(
 function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, context: OmissionContext) {
     nodes.forEach((node, index) => {
         if (context.inPlaintext) return;
-        if (typeof node === 'string') return;
+        if (node.type !== 'element') return;
 
         const tagName = getTagName(node);
 
@@ -480,7 +479,6 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, c
          * where its missing tag name blocks every "no more content in the parent
          * element" rule: what its content really ends up nested in is unknown.
          */
-        if (typeof node.content === 'string') node.content = [node.content];
         if (typeof node.tag !== 'string') {
             if (node.content && node.content.length) {
                 removeOptionalTagsFrom(node.content, node, context);
@@ -491,8 +489,7 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, c
 
         const prevNode = getPrevRenderedNode(nodes, index);
         const nextNode = getNextRenderedNode(nodes, index);
-        const isPrevEndTagOmitted = prevNode !== null
-            && typeof prevNode !== 'string'
+        const isPrevEndTagOmitted = prevNode?.type === 'element'
             && context.endTagOmittedNodes.has(prevNode);
 
         const isStartTagOmittable = context.removeStartTags
@@ -521,22 +518,24 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, c
 }
 
 interface TextBoundaryContext {
-    previousText: { nodes: HtmlNode[]; index: number } | null;
+    previousText: HtmlText | null;
     inPlaintext: boolean;
 }
 
 /** Follow rendered boundaries, including nested omitted tags and tagless nodes. */
 function escapeJoinedText(nodes: HtmlNode[], omission: OmissionContext, context: TextBoundaryContext) {
-    nodes.forEach((node, index) => {
+    nodes.forEach((node) => {
         if (context.inPlaintext) return;
 
-        if (typeof node === 'string') {
-            if (!node.length) return;
-            if (context.previousText) {
-                const previous = context.previousText;
-                previous.nodes[previous.index] = escapeTextBoundary(previous.nodes[previous.index] as string);
-            }
-            context.previousText = { nodes, index };
+        if (node.type === 'text') {
+            if (!node.value) return;
+            const previous = context.previousText;
+            if (previous) previous.value = escapeTextBoundary(previous.value);
+            context.previousText = node;
+            return;
+        }
+        if (node.type !== 'element') {
+            context.previousText = null;
             return;
         }
 
@@ -545,7 +544,7 @@ function escapeJoinedText(nodes: HtmlNode[], omission: OmissionContext, context:
         if (tagName === 'plaintext') context.inPlaintext = true;
         if (context.inPlaintext || foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
 
-        if (Array.isArray(node.content)) escapeJoinedText(node.content, omission, context);
+        if (node.content) escapeJoinedText(node.content, omission, context);
         if (tagName && !omission.endTagOmittedNodes.has(node)) context.previousText = null;
     });
 }
@@ -557,9 +556,9 @@ function escapeJoinedText(nodes: HtmlNode[], omission: OmissionContext, context:
  */
 function isNoQuirksDocument(tree: HtmlTree) {
     for (const node of tree) {
-        if (typeof node === 'string' && (asciiWhitespacePattern.test(node) || node.startsWith('<!--'))) continue;
+        if (isComment(node) || node.type === 'text' && asciiWhitespacePattern.test(node.value)) continue;
         // A doctype after content or another doctype is ignored by browsers.
-        return typeof node === 'string' && noQuirksDoctypePattern.test(node);
+        return node.type === 'doctype' && noQuirksDoctypePattern.test(node.value);
     }
 
     return false;

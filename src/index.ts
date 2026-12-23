@@ -267,8 +267,8 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
 
         return promise.then((tree) => {
             tree.walk((node) => {
-                if (node) {
-                    if (typeof node !== 'string' && node.attrs && typeof node.attrs === 'object') {
+                if (node.type === 'element') {
+                    if (node.attrs) {
                         // Convert all attrs' key to lower case
                         let newAttrsObj: Record<string, string | boolean | void> = {};
                         Object.entries(node.attrs).forEach(([attrName, attrValue]) => {
@@ -282,22 +282,16 @@ const htmlnano = Object.assign(function htmlnano(optionsRun: HtmlnanoOptions = {
                         node.attrs = newAttrsObj;
                     }
 
-                    if (typeof node !== 'string' && node.content && !serializedContentNodes.has(node)) {
-                        node.content = typeof node.content === 'string' ? [node.content] : node.content;
-
-                        if (Array.isArray(node.content) && node.content.length > 0) {
-                            for (const handler of contentsHandlers) {
-                                const result = handler(node.content ?? [], node);
-                                node.content = Array.isArray(result) ? result : [result];
-                            }
+                    if (node.content?.length && !serializedContentNodes.has(node)) {
+                        for (const handler of contentsHandlers) {
+                            const result = handler(node.content, node);
+                            node.content = Array.isArray(result) ? result : [result];
                         }
                     }
+                }
 
-                    for (const handler of nodeHandlers) {
-                        if (handler) {
-                            node = handler(node);
-                        }
-                    }
+                for (const handler of nodeHandlers) {
+                    node = handler(node);
                 }
 
                 return node;

@@ -73,40 +73,14 @@ htmlnano
 
 ## PostHTML
 
-Install `posthtml` separately and add `htmlnano` as the final plugin:
+PostHTML uses a different tree format. Pass the HTML produced by your
+PostHTML pipeline to `htmlnano.process()` so htmlnano can parse it into
+typed nodes.
 
 ```js
-const posthtml = require('posthtml');
-const htmlnano = require('htmlnano');
-const options = {
-    removeComments: false,
-    collapseWhitespace: 'conservative'
-};
-const posthtmlPlugins = [
-    /* other PostHTML plugins */
-
-    htmlnano(options)
-];
-
-const posthtmlOptions = {
-    parser: htmlnano.parser,
-    // See PostHTML docs
-};
-
-posthtml(posthtmlPlugins)
-    .process(html, posthtmlOptions)
-    .then((result) => {
-        // result.html is minified
-    })
-    .catch((err) => {
-        console.error(err);
-    });
+const result = await posthtml(plugins).process(html);
+const minified = await htmlnano.process(result.html);
 ```
-
-Use `htmlnano.parser` when configuring PostHTML. PostHTML's default parser can
-interpret literal `<textarea>` content as elements and change its value before
-plugins run. `htmlnano.process()` and the CLI already use this parser. A custom
-`parser` passed to `htmlnano.process()` takes precedence over the default.
 
 ## CLI
 

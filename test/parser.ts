@@ -5,9 +5,9 @@ describe('htmlnano parser', () => {
     it('preserves fragments, casing, entity spelling and comment boundaries', () => {
         expect(htmlnano.parser).toBe(parser);
         expect(parser('<!DOCTYPE html>\n<DIV Title="&quot;&amp;">a<!--x-->b&amp;<br></DIV>tail')).toEqual([
-            '<!DOCTYPE html>', '\n',
-            { tag: 'DIV', attrs: { Title: '"&amp;' }, content: ['a', '<!--x-->', 'b&amp;', { tag: 'br' }] },
-            'tail'
+            { type: 'doctype', value: '<!DOCTYPE html>' }, { type: 'text', value: '\n' },
+            { type: 'element', tag: 'DIV', attrs: { Title: '"&amp;' }, content: [{ type: 'text', value: 'a' }, { type: 'comment', value: '<!--x-->' }, { type: 'text', value: 'b&amp;' }, { type: 'element', tag: 'br' }] },
+            { type: 'text', value: 'tail' }
         ]);
     });
 
@@ -18,21 +18,22 @@ describe('htmlnano parser', () => {
             recognizeNoValueAttribute: true
         });
         expect(nodes).toStrictEqual([{
+            type: 'element',
             tag: 'input',
             attrs: { a: 'x', disabled: true, empty: '', constructor: true, ['__proto__']: 'ok' }
         }]);
-        expect(parser('<input disabled>')).toEqual([{ tag: 'input', attrs: { disabled: '' } }]);
+        expect(parser('<input disabled>')).toEqual([{ type: 'element', tag: 'input', attrs: { disabled: '' } }]);
     });
 
     it('joins decoded text within elements and keeps raw script text intact', () => {
         expect(parser('<p>a&amp;b<script>a&amp;b</script></p>', { decodeEntities: true })).toEqual([
-            { tag: 'p', content: ['a&b', { tag: 'script', content: ['a&amp;b'] }] }
+            { type: 'element', tag: 'p', content: [{ type: 'text', value: 'a&b' }, { type: 'element', tag: 'script', content: [{ type: 'text', value: 'a&amp;b' }] }] }
         ]);
     });
 
     it('supports self-closing tags and CDATA in XML mode', () => {
         expect(parser('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
-            { tag: 'X' }, { tag: 'Y', content: ['<X>'] }
+            { type: 'element', tag: 'X' }, { type: 'element', tag: 'Y', content: [{ type: 'text', value: '<X>' }] }
         ]);
     });
 
@@ -42,24 +43,25 @@ describe('htmlnano parser', () => {
                 { name: '?php', start: '<', end: '>' },
                 { name: /^!custom$/, start: '[', end: ']' }
             ]
-        })).toEqual(['<?PHP echo 1?>', { tag: 'div', content: ['[!custom x]'] }]);
+        })).toEqual([{ type: 'text', value: '<?PHP echo 1?>' }, { type: 'element', tag: 'div', content: [{ type: 'text', value: '[!custom x]' }] }]);
     });
 
     it('tracks inclusive positions for implied, explicit, void and EOF closes', () => {
         const nodes = parser('<ul>\n<li>a<li>b</ul><br>\n<p>x', { sourceLocations: true });
         expect(nodes).toEqual([
             {
+                type: 'element',
                 tag: 'ul',
                 location: { start: { line: 1, column: 1 }, end: { line: 2, column: 15 } },
                 content: [
-                    '\n',
-                    { tag: 'li', content: ['a'], location: { start: { line: 2, column: 1 }, end: { line: 2, column: 5 } } },
-                    { tag: 'li', content: ['b'], location: { start: { line: 2, column: 6 }, end: { line: 2, column: 10 } } }
+                    { type: 'text', value: '\n' },
+                    { type: 'element', tag: 'li', content: [{ type: 'text', value: 'a' }], location: { start: { line: 2, column: 1 }, end: { line: 2, column: 5 } } },
+                    { type: 'element', tag: 'li', content: [{ type: 'text', value: 'b' }], location: { start: { line: 2, column: 6 }, end: { line: 2, column: 10 } } }
                 ]
             },
-            { tag: 'br', location: { start: { line: 2, column: 16 }, end: { line: 2, column: 19 } } },
-            '\n',
-            { tag: 'p', content: ['x'], location: { start: { line: 3, column: 1 }, end: { line: 3, column: 4 } } }
+            { type: 'element', tag: 'br', location: { start: { line: 2, column: 16 }, end: { line: 2, column: 19 } } },
+            { type: 'text', value: '\n' },
+            { type: 'element', tag: 'p', content: [{ type: 'text', value: 'x' }], location: { start: { line: 3, column: 1 }, end: { line: 3, column: 4 } } }
         ]);
     });
 });

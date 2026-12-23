@@ -10,9 +10,6 @@ const shortDoctype = '<!doctype html>';
 /**
  * Normalize doctypes to the short HTML5 form `<!doctype html>`.
  *
- * The parser emits the doctype as a raw string node at the top level of
- * the tree, so we only need to inspect top-level string nodes.
- *
  * The `html5` mode only canonicalizes doctypes that are already the short
  * HTML5 form. The boolean mode also rewrites legacy doctypes for backward
  * compatibility.
@@ -24,15 +21,11 @@ function normalizeDoctype(
 ): HtmlTree {
     const doctypePattern = moduleOptions === 'html5' ? rHtml5Doctype : rDoctype;
 
-    tree.forEach((node, index) => {
-        if (typeof node !== 'string') {
-            return;
+    for (const node of tree) {
+        if (node.type === 'doctype' && doctypePattern.test(node.value)) {
+            node.value = shortDoctype;
         }
-
-        if (doctypePattern.test(node) && node !== shortDoctype) {
-            tree[index] = shortDoctype;
-        }
-    });
+    }
 
     return tree;
 }

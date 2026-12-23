@@ -38,9 +38,9 @@ describe('sortAttributes', () => {
                 ['valueOf', 'value'], ['toString', 'string'], ['hasOwnProperty', 'own'],
                 ['constructor', 'ctor'], ['__proto__', 'proto'], ['z', undefined], ['a', '']
             ]);
-            const result = await htmlnano.process([{ tag: 'div', attrs }], { sortAttributes: sortType }, {});
+            const result = await htmlnano.process([{ type: 'element', tag: 'div', attrs }], { sortAttributes: sortType }, {});
 
-            expect(result.tree[0]).toStrictEqual({ tag: 'div', attrs });
+            expect(result.tree[0]).toStrictEqual({ type: 'element', tag: 'div', attrs });
             expect(result.html).toBe('<div __proto__="proto" a="" constructor="ctor" hasOwnProperty="own" toString="string" valueOf="value"></div>');
         });
     }

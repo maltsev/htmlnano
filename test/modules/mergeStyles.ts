@@ -1,3 +1,4 @@
+import type { HtmlNode } from '../../src/types.js';
 import { init } from '../htmlnano.ts';
 import maxPreset from '../../dist/presets/max.mjs';
 
@@ -365,15 +366,17 @@ describe('mergeStyles', () => {
             `<style>${first} ${second}</style>`, options);
     });
 
-    it('should handle string content supplied by an earlier PostHTML plugin', () => {
+    it('should handle split text nodes supplied by a custom module', () => {
         return init(
             '<style>a {}</style><style>b {}</style>',
             '<style>a {} b {}</style>',
             {
                 custom: [(tree) => {
                     tree.walk((node) => {
-                        if (typeof node !== 'string' && node.tag === 'style' && Array.isArray(node.content)) {
-                            node.content = node.content.filter(child => typeof child === 'string').join('');
+                        if (node.type === 'element' && node.tag === 'style' && Array.isArray(node.content)) {
+                            node.content = node.content.flatMap<HtmlNode>(child => child.type === 'text'
+                                ? [...child.value].map(value => ({ type: 'text' as const, value }))
+                                : [child]);
                         }
 
                         return node;

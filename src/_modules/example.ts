@@ -32,7 +32,7 @@ const mod: HtmlnanoModule<ModuleOptions> = {
      *
      * @param {Partial<import('../types').HtmlnanoOptions>} options - Options that were passed to htmlnano
      * @param {ModuleOptions} moduleOptions — Module options. For most modules this is just "true" (indication that the module was enabled)
-     * @return {Function} - Return a function that takes contents (an array of node and string) and the node (for the context), and returns the modified content array.
+     * @return {Function} - Return a function that takes contents (an array of HtmlNode objects) and the node (for the context), and returns the modified content array.
      */
     onContent(options, moduleOptions) {
         // you can run some init operation here

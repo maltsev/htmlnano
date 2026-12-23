@@ -74,19 +74,19 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
     let previousKey: string | null = null;
 
     nodes.forEach((node, index) => {
-        if (typeof node === 'string' && /^[\t\n\f\r ]*$/.test(node)) {
+        if (node.type === 'text' && /^[\t\n\f\r ]*$/.test(node.value)) {
             return;
         }
 
-        if (typeof node !== 'object' || getTagName(node) !== 'script') {
+        if (node.type !== 'element' || getTagName(node) !== 'script') {
             previousScript = null;
             previousKey = null;
 
             // Inert and foreign content does not follow HTML script execution
             // rules. Leave its scripts untouched, including nested descendants.
-            if (typeof node === 'object'
+            if (node.type === 'element'
                 && !untouchedTags.has(getTagName(node))
-                && Array.isArray(node.content)) {
+                && node.content) {
                 mergeScriptsInScope(node.content);
             }
 
@@ -113,11 +113,11 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
                 // HTML close comments in the next script. No lexer is needed.
                 scriptContent += '\n;\n';
 
-                node.content = typeof node.content === 'string' ? [node.content] : node.content ?? [];
-                node.content.unshift(scriptContent);
+                node.content ??= [];
+                node.content.unshift({ type: 'text', value: scriptContent });
             }
 
-            nodes[previousIndex] = '';
+            nodes[previousIndex] = { type: 'text', value: '' };
         }
 
         previousScript = node;

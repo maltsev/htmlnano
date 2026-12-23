@@ -51,7 +51,7 @@ describe('render', () => {
         expect(quoted.tree).toHaveProperty('render', render);
         expect(quoted.html).toBe(source);
         expect(bare.html).toBe('<p id=a>text</p>');
-        Object.assign(quoted.tree, { 0: { tag: 'p', content: 'changed' } });
+        quoted.tree[0] = { type: 'element', tag: 'p', content: [{ type: 'text', value: 'changed' }] };
         expect(quoted.html).toBe('<p>changed</p>');
     });
 });

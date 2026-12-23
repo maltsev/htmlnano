@@ -46,8 +46,7 @@ const mod: HtmlnanoModule<SvgoConfig> = {
                 const result = svgo.optimize(svgStr, svgoOptionsWithDefaults);
                 node.tag = false;
                 node.attrs = {};
-                // result.data is a string, we need to cast it to an array
-                node.content = [result.data];
+                node.content = [{ type: 'text', value: result.data }];
                 serializedContentNodes.add(node);
                 return node;
             } catch (error) {
@@ -70,7 +69,7 @@ const mod: HtmlnanoModule<SvgoConfig> = {
                     }
                     node.tag = false;
                     node.attrs = {};
-                    node.content = [fallbackSvgStr];
+                    node.content = [{ type: 'text', value: fallbackSvgStr }];
                     serializedContentNodes.add(node);
                 }
                 // We return the node as-is
@@ -95,7 +94,7 @@ function hasUnsafeNumericReferences(svg: string): boolean {
 }
 
 function containsHtmlContent(node: HtmlNode): boolean {
-    if (!node || typeof node !== 'object') return false;
+    if (node.type !== 'element') return false;
 
     const tag = getTagName(node);
     if (tag === 'foreignobject' || tag && htmlBreakoutTags.has(tag)) return true;
@@ -103,14 +102,13 @@ function containsHtmlContent(node: HtmlNode): boolean {
         ['color', 'face', 'size'].includes(name.toLowerCase())
     ))) return true;
 
-    const content = Array.isArray(node.content) ? node.content : [node.content];
-    // SVG title/desc are also HTML integration points. PostHTML parses title
-    // markup as a string, so checking only for child nodes would miss it.
+    const content = node.content ?? [];
+    // SVG title/desc are HTML integration points. The parser can emit title markup as text.
     if ((tag === 'title' || tag === 'desc') && content.some(child => (
-        typeof child === 'string' ? child.includes('<') : child && typeof child === 'object'
+        child.type !== 'text' || child.value.includes('<')
     ))) return true;
 
-    return content.some(child => child && containsHtmlContent(child));
+    return content.some(containsHtmlContent);
 }
 
 function resolveSvgoOptions(svgoOptions: SvgoConfig | true | null | undefined): SvgoConfig {

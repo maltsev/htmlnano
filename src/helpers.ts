@@ -1,4 +1,4 @@
-import type { HtmlElement, HtmlNode } from './types.js';
+import type { HtmlComment, HtmlElement, HtmlNode } from './types.js';
 
 const ampBoilerplateAttributes = [
     'amp-boilerplate',
@@ -21,7 +21,7 @@ export function hasOwn(object: object, key: PropertyKey): boolean {
 }
 
 export function getTagName(node: HtmlNode | null | undefined): string {
-    return node && typeof node === 'object' && typeof node.tag === 'string'
+    return node?.type === 'element' && typeof node.tag === 'string'
         ? node.tag.toLowerCase()
         : '';
 }
@@ -38,11 +38,8 @@ export function isAmpBoilerplate(node: HtmlElement) {
     return false;
 }
 
-export function isComment(content: HtmlNode | null) {
-    if (typeof content === 'string') {
-        return content.trim().startsWith('<!--');
-    }
-    return false;
+export function isComment(node: HtmlNode | null | undefined): node is HtmlComment {
+    return node?.type === 'comment';
 }
 
 export function isConditionalComment(content: string) {
@@ -55,7 +52,7 @@ export function isStyleNode(node: HtmlElement) {
 }
 
 export function extractCssFromStyleNode(node: HtmlElement) {
-    return Array.isArray(node.content) ? (node.content as string[]).join(' ') : node.content;
+    return node.content?.filter(child => child.type === 'text').map(child => child.value).join(' ');
 }
 
 export function stripCssCdata(css: string): { strippedCss: string; isCdataWrapped: boolean } {
@@ -147,14 +144,11 @@ export function extractTextContentFromNode(node: HtmlElement): string {
     if (!node.content) {
         return '';
     }
-    if (!Array.isArray(node.content)) {
-        return '';
-    }
 
     let content = '';
     for (const child of node.content) {
-        if (typeof child === 'string') {
-            content += child;
+        if (child.type === 'text') {
+            content += child.value;
         }
     }
 

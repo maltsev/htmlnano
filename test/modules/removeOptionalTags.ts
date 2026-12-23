@@ -232,8 +232,8 @@ describe('removeOptionalTags', () => {
         // posthtml-include and friends splice a parsed document in as such a node
         function wrapContentInATaglessNode(tree: PostHTMLTreeLike) {
             tree.walk((node) => {
-                if (typeof node !== 'string' && node.tag === 'div') {
-                    node.content = [{ tag: false, content: node.content }];
+                if (node.type === 'element' && node.tag === 'div') {
+                    node.content = [{ type: 'element', tag: false, content: node.content }];
                 }
 
                 return node;
@@ -458,10 +458,10 @@ describe('removeOptionalTags', () => {
         it('keeps structural tags when tagless wrappers hide boundary comments', () => {
             function wrapComments(tree: PostHTMLTreeLike) {
                 tree.forEach((node, index) => {
-                    if (typeof node === 'string') {
-                        tree[index] = { tag: false, content: [node] };
+                    if (node.type !== 'element') {
+                        tree[index] = { type: 'element', tag: false, content: [node] };
                     } else if (node.tag === 'body') {
-                        node.content = [{ tag: false, content: node.content }];
+                        node.content = [{ type: 'element', tag: false, content: node.content }];
                     }
                 });
                 return tree;

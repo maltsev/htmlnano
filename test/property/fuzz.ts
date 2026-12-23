@@ -190,10 +190,9 @@ function domFuzzCaseArb(): fc.Arbitrary<DomFuzzCase> {
 function protectedTextsOf(html: string): string[] {
     const out: string[] = [];
     const tree = parser(html);
-    function walk(nodes: ParsedNode[] | string): void {
-        if (!Array.isArray(nodes)) return;
+    function walk(nodes: ParsedNode[]): void {
         for (const node of nodes) {
-            if (typeof node === 'object') {
+            if (node.type === 'element') {
                 if (typeof node.tag === 'string' && PROTECTED_TEXT_TAGS.includes(node.tag)) {
                     out.push(render(node.content));
                 } else if (node.content) {

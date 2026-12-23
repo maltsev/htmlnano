@@ -38,21 +38,21 @@ const mod: HtmlnanoModule<RemoveCommentsOptions> = {
                         continue;
                     }
 
-                    if (node && typeof node === 'object') {
+                    if (node.type === 'element') {
                         const tag = getTagName(node);
                         if (tag === 'plaintext') {
                             // Plaintext consumes the rest of the document, even
                             // beyond its apparent closing tag in PostHTML's tree.
                             inPlaintext = true;
-                        } else if (!textElements.has(tag) && Array.isArray(node.content)) {
+                        } else if (!textElements.has(tag) && node.content) {
                             visit(node.content, inAstroIsland || tag === 'astro-island');
                         }
                     }
                 }
 
                 const previous = nodes[writeIndex - 1];
-                if (removedComment && typeof previous === 'string' && typeof node === 'string') {
-                    nodes[writeIndex - 1] = escapeTextBoundary(previous);
+                if (removedComment && previous?.type === 'text' && node.type === 'text') {
+                    previous.value = escapeTextBoundary(previous.value);
                 }
                 removedComment = false;
                 nodes[writeIndex++] = node;
@@ -75,15 +75,9 @@ function findLeadingAstroComments(nodes: HtmlNode[]): Set<number> {
     // Scan backwards so each sibling is examined only once.
     for (let index = nodes.length - 1; index >= 0; index--) {
         const node = nodes[index];
-        if (typeof node === 'string') {
-            if (isComment(node)) {
-                if (beforeIsland) {
-                    comments.add(index);
-                }
-            } else if (node.trim()) {
-                beforeIsland = false;
-            }
-        } else {
+        if (isComment(node)) {
+            if (beforeIsland) comments.add(index);
+        } else if (node.type !== 'text' || node.value.trim()) {
             beforeIsland = getTagName(node) === 'astro-island';
         }
     }
@@ -91,18 +85,11 @@ function findLeadingAstroComments(nodes: HtmlNode[]): Set<number> {
     return comments;
 }
 
-function isCommentToRemove(text: HtmlNode, removeType: Partial<RemoveCommentsOptions>): boolean {
-    if (typeof text !== 'string') {
-        return false;
-    }
-
-    if (!isComment(text)) {
-        // Not HTML comment
-        return false;
-    }
-
+function isCommentToRemove(node: HtmlNode, removeType: Partial<RemoveCommentsOptions>): boolean {
+    if (!isComment(node)) return false;
+    const text = node.value;
     if (removeType === 'safe') {
-        const commentBody = getCommentBody(text);
+        const commentBody = text.slice(4, -3);
 
         // Preserve license comments "<!--! ... -->", the HTML analogue of the
         // "/*! ... */" comments kept by Terser/cssnano.
@@ -203,13 +190,4 @@ function tryCreateRegExp(pattern: string, flags?: string): RegExp | null {
     } catch {
         return null;
     }
-}
-
-function getCommentBody(text: string): string | null {
-    const trimmed = text.trim();
-    const match = trimmed.match(/^<!--([\s\S]*?)-->$/);
-    if (!match) {
-        return null;
-    }
-    return match[1];
 }

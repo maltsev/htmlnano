@@ -56,8 +56,8 @@ const validOptions = ['all', 'aggressive', 'conservative'];
 type CollapseType = 'all' | 'aggressive' | 'conservative';
 interface ParentInfo {
     node: HtmlElement;
-    prevNode: HtmlElement | string | undefined;
-    nextNode: HtmlElement | string | undefined;
+    prevNode: HtmlNode | undefined;
+    nextNode: HtmlNode | undefined;
     /**
      * 'all' only: whether whitespace at the very start / end of this node's
      * content is rendered as a space separating two pieces of inline content.
@@ -69,13 +69,13 @@ interface ParentInfo {
 
 /** Collapses redundant whitespaces */
 function collapseWhitespace(tree: HtmlTree, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): HtmlTree;
-function collapseWhitespace(tree: Array<HtmlElement | string>, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): Array<HtmlElement | string>;
-function collapseWhitespace(tree: HtmlTree | Array<HtmlElement | string>, options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo) {
+function collapseWhitespace(tree: HtmlNode[], options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo): HtmlNode[];
+function collapseWhitespace(tree: HtmlTree | HtmlNode[], options: HtmlnanoOptions, collapseType: CollapseType, parent?: ParentInfo) {
     collapseType = validOptions.includes(collapseType) ? collapseType : 'conservative';
     tree.forEach((node, index) => {
-        if (typeof node === 'string') {
+        if (node.type === 'text') {
             if (collapseType === 'all') {
-                node = collapseAllWhitespaces(node, tree, index, parent);
+                node.value = collapseAllWhitespaces(node.value, tree, index, parent);
             } else {
                 const parentNodeTag = getTagName(parent?.node) || undefined;
                 const isTopLevel = parentNodeTag == null || parentNodeTag === 'html' || parentNodeTag === 'head';
@@ -88,10 +88,10 @@ function collapseWhitespace(tree: HtmlTree | Array<HtmlElement | string>, option
                     || collapseType === 'aggressive'
                 );
 
-                node = collapseRedundantWhitespaces(node, collapseType, shouldTrim, parent,
+                node.value = collapseRedundantWhitespaces(node.value, collapseType, shouldTrim, parent,
                     getAdjacentNode(tree, index, -1), getAdjacentNode(tree, index, 1));
             }
-        } else if (node.tag) {
+        } else if (node.type === 'element' && node.tag) {
             const tag = getTagName(node);
             const isAllowCollapseWhitespace = !noWhitespaceCollapseElements.has(tag)
                 && !hasWhitespacePreservingStyle(node);
@@ -104,7 +104,6 @@ function collapseWhitespace(tree: HtmlTree | Array<HtmlElement | string>, option
                  */
                 const isInlineContent = collapseType === 'all' && hasInlineContent(node);
 
-                if (typeof node.content === 'string') node.content = [node.content];
                 node.content = collapseWhitespace(node.content, options, collapseType, {
                     node,
                     prevNode: getAdjacentNode(tree, index, -1),
@@ -114,7 +113,6 @@ function collapseWhitespace(tree: HtmlTree | Array<HtmlElement | string>, option
                 });
             }
         }
-        tree[index] = node;
     });
 
     return tree;
@@ -128,9 +126,7 @@ function collapseRedundantWhitespaces(
         return NONE;
     }
 
-    if (!isComment(text)) {
-        text = text.replace(multipleWhitespacePattern, SINGLE_SPACE);
-    }
+    text = text.replace(multipleWhitespacePattern, SINGLE_SPACE);
 
     if (shouldTrim) {
         // top level, trim all ('all' is handled by collapseAllWhitespaces)
@@ -143,7 +139,7 @@ function collapseRedundantWhitespaces(
             && text.replace(edgeWhitespacePattern, NONE).length === 0
             && (isTrimmableAroundNode(prevNode) || prevNode == null)
             && (isTrimmableAroundNode(nextNode) || nextNode == null)
-            && !(isCommentNode(prevNode) && isCommentNode(nextNode))
+            && !(isComment(prevNode) && isComment(nextNode))
         ) {
             return NONE;
         }
@@ -158,14 +154,14 @@ function collapseRedundantWhitespaces(
                 !prevNode
                 // It is not the first child node, and prevNode not a text node, and prevNode is safe to trim around
                 || (
-                    typeof prevNode === 'object' && prevNode.tag && !isInlineNode(prevNode))
+                    prevNode?.type === 'element' && prevNode.tag && !isInlineNode(prevNode))
             ) {
                 text = text.replace(startsWithWhitespacePattern, NONE);
             } else {
                 // previous node is a "no trim whitespaces arround element"
                 if (
                 // but previous node ends with a whitespace
-                    typeof prevNode === 'object' && prevNode.content
+                    prevNode?.type === 'element' && prevNode.content
                 ) {
                     if (
                         endsWithRenderedWhitespace(prevNode)
@@ -173,8 +169,8 @@ function collapseRedundantWhitespaces(
                             !nextNode // either the current node is the last child of the parent
                             || (
                             // or the next node starts with a white space
-                                typeof nextNode === 'object' && nextNode.content && typeof nextNode.content[0] === 'string'
-                                && !startsWithWhitespacePattern.test(nextNode.content[0])
+                                nextNode?.type === 'element' && nextNode.content?.[0]?.type === 'text'
+                                && !startsWithWhitespacePattern.test(nextNode.content[0].value)
                             )
                         )
                     ) {
@@ -184,7 +180,7 @@ function collapseRedundantWhitespaces(
             }
             if (
                 !nextNode
-                || typeof nextNode === 'object' && nextNode.tag && !isInlineNode(nextNode)
+                || nextNode?.type === 'element' && nextNode.tag && !isInlineNode(nextNode)
             ) {
                 text = text.replace(endsWithWhitespacePattern, NONE);
             }
@@ -193,8 +189,8 @@ function collapseRedundantWhitespaces(
             if (
                 !prevNode // it the textnode is the first child of the node
                 && startsWithWhitespacePattern.test(text[0]) // it starts with white space
-                && typeof parent?.prevNode === 'string' // the prev of the node is a textNode as well
-                && endsWithWhitespacePattern.test(parent.prevNode[parent.prevNode.length - 1] ?? '') // that prev is ends with a white
+                && parent?.prevNode?.type === 'text' // the prev of the node is a textNode as well
+                && endsWithWhitespacePattern.test(parent.prevNode.value) // that prev is ends with a white
             ) {
                 text = text.replace(startsWithWhitespacePattern, NONE);
             }
@@ -213,10 +209,6 @@ function collapseRedundantWhitespaces(
 function collapseAllWhitespaces(text: string, tree: ArrayLike<HtmlNode>, index: number, parent: ParentInfo | undefined) {
     if (!text) {
         return NONE;
-    }
-
-    if (isComment(text)) {
-        return text;
     }
 
     text = text.replace(multipleWhitespacePattern, SINGLE_SPACE);
@@ -245,12 +237,12 @@ function isRenderedSpaceBefore(tree: ArrayLike<HtmlNode>, index: number, parent:
     for (let i = index - 1; i >= 0; i--) {
         const sibling = tree[i];
 
-        if (typeof sibling === 'string') {
-            if (sibling === NONE || isComment(sibling)) continue;
-            return !endsWithWhitespacePattern.test(sibling);
+        if (sibling.type === 'text') {
+            if (sibling.value === NONE) continue;
+            return !endsWithWhitespacePattern.test(sibling.value);
         }
 
-        if (isNonRenderingNode(sibling)) continue;
+        if (sibling.type !== 'element' || isNonRenderingNode(sibling)) continue;
         return isInlineNode(sibling) && !endsWithRenderedWhitespace(sibling);
     }
 
@@ -281,12 +273,12 @@ function endsWithRenderedWhitespace(node: HtmlElement): boolean {
     for (let i = node.content.length - 1; i >= 0; i--) {
         const child = node.content[i];
 
-        if (typeof child === 'string') {
-            if (child === NONE || isComment(child)) continue;
-            return endsWithWhitespacePattern.test(child);
+        if (child.type === 'text') {
+            if (child.value === NONE) continue;
+            return endsWithWhitespacePattern.test(child.value);
         }
 
-        if (isNonRenderingNode(child)) continue;
+        if (child.type !== 'element' || isNonRenderingNode(child)) continue;
         return endsWithRenderedWhitespace(child);
     }
 
@@ -302,12 +294,12 @@ function isRenderedSpaceAfter(tree: ArrayLike<HtmlNode>, index: number, parent: 
     for (let i = index + 1; i < tree.length; i++) {
         const sibling = tree[i];
 
-        if (typeof sibling === 'string') {
-            if (sibling === NONE || isComment(sibling)) continue;
-            return !startsWithWhitespacePattern.test(sibling);
+        if (sibling.type === 'text') {
+            if (sibling.value === NONE) continue;
+            return !startsWithWhitespacePattern.test(sibling.value);
         }
 
-        if (isNonRenderingNode(sibling)) continue;
+        if (sibling.type !== 'element' || isNonRenderingNode(sibling)) continue;
         return isInlineNode(sibling);
     }
 
@@ -323,7 +315,7 @@ function getAdjacentNode(tree: ArrayLike<HtmlNode>, index: number, direction: -1
         const sibling = tree[i];
         // Unprocessed whitespace ahead is subject to the same block boundary.
         // Behind us it may already carry the separator we need to preserve.
-        if (direction === 1 && typeof sibling === 'string' && !sibling.replace(edgeWhitespacePattern, NONE)) continue;
+        if (direction === 1 && sibling.type === 'text' && !sibling.value.replace(edgeWhitespacePattern, NONE)) continue;
         if (!isNonRenderingNode(sibling)) return sibling;
     }
 
@@ -358,14 +350,9 @@ function hasWhitespacePreservingStyle(node: HtmlElement) {
     return typeof style === 'string' && whitespacePreservingStylePattern.test(decodeHTMLAttribute(style));
 }
 
-function isTrimmableAroundNode(node: HtmlElement | string | undefined) {
+function isTrimmableAroundNode(node: HtmlNode | undefined) {
     if (!node) return true;
-    if (typeof node === 'string') return isComment(node);
-    return typeof node.tag === 'string' && !isInlineNode(node);
-}
-
-function isCommentNode(node: HtmlElement | string | undefined) {
-    return typeof node === 'string' && isComment(node);
+    return isComment(node) || node.type === 'element' && !!node.tag && !isInlineNode(node);
 }
 
 const mod: HtmlnanoModule<CollapseType> = {
