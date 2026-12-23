@@ -1,5 +1,7 @@
 import { render } from '../render.js';
-import { process as processHtml } from '../index.js';
+import { createContext } from '../context.js';
+import { processInput } from '../pipeline.js';
+import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
@@ -24,7 +26,7 @@ export const defaultRules: HtmlnanoTemplateRule[] = [
     { tag: 'template' }
 ];
 
-export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions> = (moduleOptions, { options, parserOptions, renderOptions }) => ({
+export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions> = (moduleOptions, { options, parserOptions, renderOptions, state }) => ({
     async run(tree) {
         const rules = resolveTemplateRules(moduleOptions);
         if (!rules.length) {
@@ -33,8 +35,7 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
 
         const innerOptions: HtmlnanoOptions = {
             ...options,
-            minifyHtmlTemplate: false,
-            skipConfigLoading: true
+            minifyHtmlTemplate: false
         };
         // The inner pass receives the template contents without the shadow root marker.
         const shadowRootOptions = { ...innerOptions, removeUnusedCss: false };
@@ -84,7 +85,18 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
 
                 const templateOptions = nodeInShadowRoot ? shadowRootOptions : innerOptions;
                 const input = isTextElement ? render(content, renderOptions) : content;
-                const promise = processHtml(input, templateOptions, {}, { ...parserOptions, ...renderOptions })
+                const context = createContext(templateOptions, { ...parserOptions, ...renderOptions });
+                // Native templates reuse nodes already repaired by the outer CSS pass.
+                // Carry only those nodes into the template's own recovery set.
+                if (!isTextElement && templateOptions.removeUnusedCss && state.recoveredStyles) {
+                    walkElements(content, (element) => {
+                        if (state.recoveredStyles?.has(element)) {
+                            context.state.recoveredStyles ??= new WeakSet();
+                            context.state.recoveredStyles.add(element);
+                        }
+                    });
+                }
+                const promise = processInput(input, context)
                     .then((result) => {
                         if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
                             return;

@@ -70,7 +70,6 @@ export interface ProcessingContext {
     readonly renderOptions: RenderOptions;
     readonly state: {
         recoveredStyles?: WeakSet<HtmlElementNode>;
-        protectedNodes?: WeakMap<object, 'content' | 'all'>;
     };
 }
 

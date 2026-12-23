@@ -1,6 +1,6 @@
 import { decodeHTML, decodeHTMLAttribute, decodeHTMLStrict } from 'entities';
 import { getTagName } from '../helpers';
-import type { HtmlnanoModule, HtmlNode } from '../types';
+import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types';
 import { canRenderApostrophe, isJsonLikeValue } from './helpers/attributeQuoting.js';
 import type { RenderQuotingOptions } from './helpers/attributeQuoting.js';
 
@@ -172,8 +172,8 @@ const referencePattern = /&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);/g
 const ampersandLookaheadLimit = 64;
 
 /** The parsed tree may contain elements where browsers see only raw text. */
-export function collectProtectedNodes(content: HtmlNode[]): WeakMap<object, 'content' | 'all'> {
-    const protectedNodes = new WeakMap<object, 'content' | 'all'>();
+export function collectProtectedNodes(content: HtmlNode[]): WeakMap<HtmlElement, 'content' | 'all'> {
+    const protectedNodes = new WeakMap<HtmlElement, 'content' | 'all'>();
     let inPlaintext = false;
 
     function visit(nodes: HtmlNode[], protectedContent: boolean): void {
@@ -402,7 +402,8 @@ export function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterR
         decodeAttributeValue(value, quoting, withApostrophe, withoutApostrophe);
 }
 
-export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions | boolean> = function minifyCharacterReferences(moduleOptions, { state, renderOptions }) {
+export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions | boolean> = function minifyCharacterReferences(moduleOptions, { renderOptions }) {
+    let protectedNodes: ReturnType<typeof collectProtectedNodes>;
     const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions);
     const context: DecodeContext = {
         decodeAll: typeof moduleOptions === 'object' && moduleOptions.decodeAll === true,
@@ -412,10 +413,10 @@ export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterRefe
 
     return {
         run(tree) {
-            state.protectedNodes = collectProtectedNodes(tree);
+            protectedNodes = collectProtectedNodes(tree);
         },
         visit(node) {
-            const protection = state.protectedNodes?.get(node);
+            const protection = protectedNodes.get(node);
             if (protection === 'all') return;
             for (const [name, value] of Object.entries(node.attrs)) {
                 if (typeof value === 'string') node.attrs[name] = minifyAttributeReferences(value, renderOptions);

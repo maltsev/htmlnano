@@ -21,6 +21,46 @@ describe('module pipeline', () => {
         });
     }
 
+    it('uses the final quote style for each concurrent character reference visit', async () => {
+        const options = Object.freeze({
+            skipConfigLoading: true,
+            minifyCharacterReferences: true,
+            custom(tree, _options, context) {
+                if (tree[0].type === 'element' && tree[0].tag === 'p') context.renderOptions.quoteStyle = 1;
+            }
+        } satisfies HtmlnanoOptions);
+        const results = await Promise.all(['p', 'b'].map(tag =>
+            process(`<${tag} title="it&apos;s"></${tag}>`, options, {})));
+        expect(results.map(result => result.html)).toEqual([
+            '<p title=\'it&apos;s\'></p>',
+            `<b title="it's"></b>`
+        ]);
+    });
+
+    it('isolates protected content and recovered styles across documents and nested templates', async () => {
+        const options = Object.freeze({
+            skipConfigLoading: true,
+            minifyCharacterReferences: true,
+            minifyHtmlTemplate: true,
+            minifyCss: Object.freeze({ recoverSyntaxErrors: true }),
+            removeUnusedCss: Object.freeze({ tool: 'purgeCSS' })
+        } satisfies HtmlnanoOptions);
+        const malformed = '<style>.dynamic {color: green;--bad name: red;}</style>';
+        const repaired = '<style>.dynamic {color: green;}</style>';
+        const protectedHtml = '<iframe><b title="&copy;">&copy;</b></iframe>';
+        const ordinary = '<b title="&copy;">&copy;</b>';
+        const decoded = '<b title="©">©</b>';
+        const [first, second] = await Promise.all([
+            process(`<template><template>${malformed}${protectedHtml}</template></template>${ordinary}`, options, {}),
+            process(`<template><template>${repaired}${ordinary}</template></template>${malformed}`, options, {})
+        ]);
+        expect(first.html).toBe(`<template><template>${repaired}${protectedHtml}</template></template>${decoded}`);
+        expect(second.html).toBe(`<template><template>${decoded}</template></template>${repaired}`);
+        // The same nodes are ordinary, valid CSS on the next invocation.
+        const repeated = await process(first.tree, options, {});
+        expect(repeated.html).toBe(`<template><template>${protectedHtml}</template></template>${decoded}`);
+    });
+
     it('decodes attributes before classifying script content in either option order', async () => {
         const input = '<script TYPE="application&#47;json">{ "x": 1 }</script>';
         for (const options of [

@@ -25,14 +25,12 @@ type MinifyCssOptions = CssnanoOptions & { recoverSyntaxErrors?: boolean };
 export const minifyCssModule: HtmlnanoModule<MinifyCssOptions | boolean> = (userOptions, { options, state }) => ({
     async run(tree) {
         const { recoverSyntaxErrors, ...cssnanoOptions } = typeof userOptions === 'object' ? userOptions : {};
-        const recoveredNodes = recoverSyntaxErrors === true && options.removeUnusedCss ? new WeakSet() : undefined;
-        if (recoveredNodes) state.recoveredStyles = recoveredNodes;
         const styleJobs = new Map<string, CssJob>();
         const inlineJobs = new Map<string, CssJob>();
 
         walkElements(tree, (node) => {
             // Skip SRI, reasons are documented in "minifyJs" module
-            if ('integrity' in node.attrs) {
+            if ('integrity' in node.attrs || state.recoveredStyles?.has(node)) {
                 return;
             }
 
@@ -45,7 +43,10 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions | boolean> = (user
                         if (recovered) {
                             if (Buffer.byteLength(output) >= Buffer.byteLength(css)
                                 || (isCdataWrapped && minifiedCss.includes(']]>'))) return;
-                            recoveredNodes?.add(node);
+                            if (options.removeUnusedCss) {
+                                state.recoveredStyles ??= new WeakSet();
+                                state.recoveredStyles.add(node);
+                            }
                         }
                         node.children = [{ type: 'text', value: output }];
                     }, `${isCdataWrapped}:${strippedCss}`);

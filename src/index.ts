@@ -1,5 +1,5 @@
 import { createContext } from './context.js';
-import { walkElements } from './tree.js';
+import { processInput } from './pipeline.js';
 import { render } from './render.js';
 import { parser } from './parser.js';
 import { cosmiconfigSync } from 'cosmiconfig';
@@ -7,9 +7,7 @@ import { hasOwn } from './helpers.js';
 import safePreset from './presets/safe.js';
 import ampSafePreset from './presets/ampSafe.js';
 import maxPreset from './presets/max.js';
-import type { HtmlnanoModule, ModuleInstance, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessingContext, ProcessOptions, HtmlInput, HtmlTree } from './types';
-import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
-import * as modules from './_modules/index.js';
+import type { HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessOptions, HtmlInput, HtmlTree } from './types';
 
 export { defaultRules as defaultTemplateRules } from './_modules/minifyHtmlTemplate.js';
 export type * from './types';
@@ -49,31 +47,6 @@ export function loadConfig(
     ];
 }
 
-type ModuleName = keyof typeof modules;
-type ModuleRegistry = {
-    [K in ModuleName]: HtmlnanoModule<NonNullable<HtmlnanoOptions[K]>>;
-};
-
-// The order here governs both tree passes and the subsequent shared walk.
-// Attribute visitors precede character references and JSON script content.
-const transformOrder = [
-    'normalizeAttributeValues', 'removeEmptyAttributes', 'collapseAttributeWhitespace',
-    'removeRedundantAttributes', 'removeXmlLeftovers', 'collapseBooleanAttributes',
-    'deduplicateAttributeValues', 'minifyAttributes', 'minifyUrls', 'sortAttributes',
-    'sortAttributesWithLists', 'collapseWhitespace', 'minifyCharacterReferences',
-    'removeComments', 'removeEmptyElements', 'minifyConditionalComments', 'normalizeDoctype',
-    'mergeStyles', 'mergeScripts', 'minifyCss', 'minifyHtmlTemplate', 'minifyJs',
-    'minifyJson', 'minifySvg', 'removeUnusedCss', 'custom'
-] as const satisfies readonly ModuleName[];
-
-const finalizationOrder = ['removeOptionalTags', 'removeAttributeQuotes'] as const satisfies readonly ModuleName[];
-
-function createModule<K extends ModuleName>(name: K, context: ProcessingContext): ModuleInstance | undefined {
-    const settings = context.options[name];
-    const registry: ModuleRegistry = modules;
-    return settings ? registry[name](settings, context) : undefined;
-}
-
 const optionalDependencies = {
     minifyCss: ['cssnano', 'postcss'],
     minifyJs: ['terser'],
@@ -92,53 +65,10 @@ export function createMinifier(options?: HtmlnanoOptions, preset?: HtmlnanoPrese
 function createProcessor(optionsRun?: HtmlnanoOptions, presetRun?: HtmlnanoPreset) {
     const [configuredOptions, preset] = loadConfig(optionsRun, presetRun);
 
-    return async function run(input: HtmlInput, settings: ProcessOptions = {}) {
-        const context = createContext({ ...preset, ...configuredOptions }, settings);
-        const tree = typeof input === 'string' ? parser(input, context.parserOptions) : input;
-        const result = await minifyTree(tree, context);
-        return {
-            tree: result,
-            get html() {
-                return render(result, context.renderOptions);
-            }
-        };
+    const options = { ...preset, ...configuredOptions };
+    return function run(input: HtmlInput, settings: ProcessOptions = {}) {
+        return processInput(input, createContext(options, settings));
     };
-}
-
-async function minifyTree(tree: HtmlTree, context: ProcessingContext): Promise<HtmlTree> {
-    const { options } = context;
-    for (const [name, value] of Object.entries(options)) {
-        if (value && name !== 'skipInternalWarnings' && !hasOwn(modules, name)) {
-            throw new Error('Module "' + name + '" is not defined');
-        }
-    }
-
-    const visitors: NonNullable<ModuleInstance['visit']>[] = [];
-    for (const name of transformOrder) {
-        const instance = createModule(name, context);
-        if (instance?.run) tree = await instance.run(tree) ?? tree;
-        if (instance?.visit) visitors.push(instance.visit);
-    }
-
-    if (visitors.length) {
-        walkElements(tree, (element) => {
-            // Avoid rebuilding the common case of already lowercase attributes.
-            const { attrs } = element;
-            if (Object.keys(attrs).some(name => name !== name.toLowerCase())) {
-                element.attrs = Object.fromEntries(Object.entries(attrs).map(([name, value]) => [name.toLowerCase(), value]));
-            }
-            for (const visit of visitors) visit(element);
-        });
-    }
-
-    // CSS analysis and custom replacements must see explicit tags. Decide
-    // omissions on the final structure and escape final values before rendering.
-    for (const name of finalizationOrder) {
-        const instance = createModule(name, context);
-        if (instance?.run) tree = await instance.run(tree) ?? tree;
-    }
-    if (options.removeOptionalTags) await selfCloseForeignElements(tree, context);
-    return tree;
 }
 
 export function getRequiredOptionalDependencies(optionsRun: HtmlnanoOptions, presetRun: HtmlnanoPreset) {
