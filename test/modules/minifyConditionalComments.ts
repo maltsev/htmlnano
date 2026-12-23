@@ -294,15 +294,18 @@ describe('minifyConditionalComments', () => {
         });
     }
 
-    it('should process parsed hidden and revealed wrappers once', async () => {
-        const input = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->Y';
-        const result = await htmlnano.process(htmlnano.parser(input), {
-            minifyConditionalComments: true,
-            minifyCharacterReferences: true
-        }, {});
+    for (const parsed of [true, false]) {
+        const description = parsed ? 'parsed nodes' : 'one supplied comment node';
+        it(`should process hidden and revealed wrappers once in ${description}`, async () => {
+            const value = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->Y';
+            const result = await htmlnano.process(parsed ? htmlnano.parser(value) : [{ type: 'comment', value }], {
+                minifyConditionalComments: true,
+                minifyCharacterReferences: true
+            }, {});
 
-        expect(result.html).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->Y');
-    });
+            expect(result.html).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->Y');
+        });
+    }
 
     it('should reject large malformed wrappers without excessive backtracking', () => {
         // A subprocess timeout bounds the test even if synchronous regexp
