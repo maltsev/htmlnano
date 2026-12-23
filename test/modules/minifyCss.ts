@@ -151,11 +151,17 @@ describe('minifyCss', function () {
             const input = `<style>${selector}{color:red}</style><style>a { color: #ff0000; }</style>`;
             const result = await htmlnano.process(input, { ...options, skipConfigLoading: true }, {});
 
-            expect(result.html).toContain('<style>');
-            expect(result.html).toContain('<style>a{color:red}</style>');
-            expect(result.tree[0]).toMatchObject({ tag: 'style' });
+            expect(result.html).toBe(`<style>${selector}{color:red}</style><style>a{color:red}</style>`);
         });
     }
+
+    it('should preserve duplicate styles and CDATA when a selector fails to parse', () => {
+        const css = ' a:not( { color: #ff0000; } ';
+        const invalid = `<style>${css}</style>`;
+        const cdata = `<svg><style> \n<![CDATA[${css}]]> \n</style></svg>`;
+        const prefix = invalid + cdata + invalid;
+        return init(prefix + '<style>a { color: #ff0000; }</style>', prefix + '<style>a{color:red}</style>', options);
+    });
 
     it('should preserve the original CDATA wrapper around invalid CSS', () => {
         const invalidStyle = '<svg><style> \n<![CDATA[a { color: red;]]> \n</style></svg>';

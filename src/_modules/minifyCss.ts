@@ -129,7 +129,11 @@ async function processCssJobs(
     const parsedJobs: Array<{ job: CssJob; root: Root }> = [];
     for (const job of jobs.values()) {
         try {
-            parsedJobs.push({ job, root: postcss.parse(job.css, postcssOptions) });
+            const root = postcss.parse(job.css, postcssOptions);
+            // CSS ignores top-level HTML comment openers. cssnano escapes the
+            // '<' as part of the selector instead, changing which elements match.
+            if (!inline && root.nodes.some(node => node.type === 'rule' && node.selector.startsWith('<!--'))) continue;
+            parsedJobs.push({ job, root });
         } catch (error) {
             if (!(error instanceof postcss.CssSyntaxError)) throw error;
             if (recoverSyntaxErrors) {
