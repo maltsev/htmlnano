@@ -1,4 +1,4 @@
-import type { HtmlComment, HtmlElement, HtmlNode, HtmlTree } from './types.js';
+import type { HtmlComment, HtmlElementNode, HtmlNode, HtmlTree } from './types.js';
 
 const ampBoilerplateAttributes = [
     'amp-boilerplate',
@@ -23,10 +23,10 @@ export function hasOwn(object: object, key: PropertyKey): boolean {
 /** Returning undefined leaves the original attribute untouched. */
 export function transformStringAttributes(
     tree: HtmlTree,
-    transform: (value: string, name: string, node: HtmlElement) => string | undefined
+    transform: (value: string, name: string, node: HtmlElementNode) => string | undefined
 ): void {
     tree.walk((node) => {
-        if (node.type !== 'element' || !node.attrs) return node;
+        if (node.type !== 'element') return node;
 
         for (const [name, value] of Object.entries(node.attrs)) {
             if (typeof value !== 'string') continue;
@@ -43,10 +43,7 @@ export function getTagName(node: HtmlNode | null | undefined): string {
         : '';
 }
 
-export function isAmpBoilerplate(node: HtmlElement) {
-    if (!node.attrs) {
-        return false;
-    }
+export function isAmpBoilerplate(node: HtmlElementNode) {
     for (const attr of ampBoilerplateAttributes) {
         if (hasOwn(node.attrs, attr)) {
             return true;
@@ -60,21 +57,21 @@ export function isComment(node: HtmlNode | null | undefined): node is HtmlCommen
 }
 
 export function isConditionalComment(content: string) {
-    const clean = (content || '').trim();
-    return clean.startsWith('<!--[if') || clean === '<!--<![endif]-->';
+    const clean = content.trim();
+    return clean.startsWith('[if') || clean === '<![endif]';
 }
 
-// Text-only transforms would discard CDATA when replacing the element's content.
-export function hasCdata(node: HtmlElement): boolean {
-    return node.content?.some(child => child.type === 'cdata') ?? false;
+// Text-only transforms would discard CDATA or serialized markup when replacing the element's content.
+export function hasOpaqueChildren(node: HtmlElementNode): boolean {
+    return node.children.some(child => child.type === 'cdata' || child.type === 'raw');
 }
 
-export function isStyleNode(node: HtmlElement) {
-    return node.tag === 'style' && !isAmpBoilerplate(node) && 'content' in node && node.content && node.content.length > 0 && !hasCdata(node);
+export function isStyleNode(node: HtmlElementNode) {
+    return node.tag === 'style' && !isAmpBoilerplate(node) && node.children.length > 0 && !hasOpaqueChildren(node);
 }
 
-export function extractCssFromStyleNode(node: HtmlElement) {
-    return node.content?.filter(child => child.type === 'text').map(child => child.value).join(' ');
+export function extractCssFromStyleNode(node: HtmlElementNode) {
+    return node.children.filter(child => child.type === 'text').map(child => child.value).join(' ');
 }
 
 export function stripCssCdata(css: string): { strippedCss: string; isCdataWrapped: boolean } {
@@ -94,8 +91,8 @@ export function wrapCssCdata(css: string, isCdataWrapped: boolean): string {
     return `${cssCdataStart}${css}${cssCdataEnd}`;
 }
 
-export function isCssStyleType(node: HtmlElement): boolean {
-    if (!node.attrs || !('type' in node.attrs)) {
+export function isCssStyleType(node: HtmlElementNode): boolean {
+    if (!('type' in node.attrs)) {
         return true;
     }
 
@@ -162,13 +159,9 @@ export function isEventHandler(attributeName: string, tagName?: string): boolean
             && (tagName === undefined || tagName.toLowerCase() === 'body' || tagName.toLowerCase() === 'frameset'));
 }
 
-export function extractTextContentFromNode(node: HtmlElement): string {
-    if (!node.content) {
-        return '';
-    }
-
+export function extractTextContentFromNode(node: HtmlElementNode): string {
     let content = '';
-    for (const child of node.content) {
+    for (const child of node.children) {
         if (child.type === 'text') {
             content += child.value;
         }

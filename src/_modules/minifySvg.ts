@@ -2,7 +2,6 @@ import { getTagName, optionalImport } from '../helpers';
 import { decodeHTMLStrict, decodeXML } from 'entities';
 import type { HtmlnanoModule, HtmlNode } from '../types';
 import type { Config as SvgoConfig, PluginConfig } from 'svgo';
-import { serializedContentNodes } from './helpers/serializedContent.js';
 
 // Inline SVG IDs and definitions can be referenced by other SVGs, HTML, CSS, or JS.
 // Optimizing one SVG at a time cannot determine whether they are unused or hidden.
@@ -46,11 +45,7 @@ export const minifySvgModule: HtmlnanoModule<SvgoConfig> = {
 
             try {
                 const result = svgo.optimize(svgStr, svgoOptionsWithDefaults);
-                node.tag = false;
-                node.attrs = {};
-                node.content = [{ type: 'text', value: result.data }];
-                serializedContentNodes.add(node);
-                return node;
+                return { type: 'raw', value: result.data };
             } catch (error) {
                 const isSvgoParserError = Boolean(
                     error
@@ -69,10 +64,7 @@ export const minifySvgModule: HtmlnanoModule<SvgoConfig> = {
                     } catch {
                         fallbackSvgStr = svgStr;
                     }
-                    node.tag = false;
-                    node.attrs = {};
-                    node.content = [{ type: 'text', value: fallbackSvgStr }];
-                    serializedContentNodes.add(node);
+                    return { type: 'raw', value: fallbackSvgStr };
                 }
                 // We return the node as-is
                 return node;
@@ -94,15 +86,16 @@ function hasUnsafeNumericReferences(svg: string): boolean {
 }
 
 function containsHtmlContent(node: HtmlNode): boolean {
+    if (node.type === 'raw') return true;
     if (node.type !== 'element') return false;
 
     const tag = getTagName(node);
     if (tag === 'foreignobject' || tag && htmlBreakoutTags.has(tag)) return true;
-    if (tag === 'font' && Object.keys(node.attrs ?? {}).some(name => (
+    if (tag === 'font' && Object.keys(node.attrs).some(name => (
         ['color', 'face', 'size'].includes(name.toLowerCase())
     ))) return true;
 
-    const content = node.content ?? [];
+    const content = node.children;
     // SVG title/desc are HTML integration points. The parser can emit title markup as text.
     if ((tag === 'title' || tag === 'desc') && content.some(child => (
         child.type !== 'text' || child.value.includes('<')

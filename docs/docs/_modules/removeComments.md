@@ -15,6 +15,7 @@
 - A string — treated as a regexp pattern. Supports `/pattern/flags` or a plain pattern string (useful in JSON config files)
 - A `Function` that returns boolean — removes HTML comments for which the callback returns a truthy value
 
+Matchers receive the comment body including whitespace, without `<!--` and `-->`.
 Regexp matching starts at the beginning of each comment, including with `g` or `y`
 flags. The supplied regexp's `lastIndex` is left unchanged.
 
@@ -80,7 +81,7 @@ Source:
 
 ```js
 {
-    removeComments: /<!--(\/)?noindex-->/
+    removeComments: /^(\/)?noindex$/
 }
 ```
 
@@ -98,7 +99,7 @@ Source (JSON config):
 
 ```json
 {
-    "removeComments": "/<!--(\\/)?noindex-->/"
+    "removeComments": "/^(\\/)?noindex$/"
 }
 ```
 

@@ -1,4 +1,4 @@
-import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree, RemoveOptionalTagsOptions } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree, RemoveOptionalTagsOptions } from '../types.js';
 import { decodeHTML } from 'entities';
 import { getTagName, isComment } from '../helpers';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
@@ -17,9 +17,8 @@ const startWithWhitespacePattern = /^\s/;
  * start tag and the content of a node, but no end tag. That is the only way to
  * omit an end tag on its own, since `tag = false` always drops both tags.
  */
-type OptionalTagNode = HtmlElement & {
+type OptionalTagNode = HtmlElementNode & {
     optionalTagName?: string;
-    closeAs?: 'default';
 };
 
 const optionalStartTags = new Set(['html', 'head', 'body', 'colgroup', 'tbody']);
@@ -144,7 +143,7 @@ const textContentTags = new Set([
 
 interface OmissionContext {
     /** Nodes whose end tag is not rendered anymore. */
-    endTagOmittedNodes: WeakSet<HtmlElement>;
+    endTagOmittedNodes: WeakSet<HtmlElementNode>;
     /** Whether the render options allow omitting an end tag on its own. */
     canOmitEndTagAlone: boolean;
     /** Whether the document is parsed in no-quirks mode. */
@@ -171,16 +170,13 @@ function startsWithWhitespace(text: string) {
 }
 
 /** Empty strings are dropped by the renderer, so they can't separate two nodes. */
-function isRenderedNode(node: HtmlNode | undefined) {
-    if (node === undefined || node === null) return false;
-    if (node.type === 'text') return node.value.length > 0;
+function isRenderedNode(node: HtmlNode) {
+    if (node.type === 'text' || node.type === 'raw') return node.value.length > 0;
     return true;
 }
 
-function getFirstRenderedChild(node: HtmlElement): HtmlNode | null {
-    if (!node.content) return null;
-
-    for (const childNode of node.content) {
+function getFirstRenderedChild(node: HtmlElementNode): HtmlNode | null {
+    for (const childNode of node.children) {
         if (isRenderedNode(childNode)) return childNode;
     }
 
@@ -203,13 +199,13 @@ function getNextRenderedNode(nodes: HtmlNode[], currentNodeIndex: number): HtmlN
     return null;
 }
 
-function omitTag(node: HtmlElement) {
+function omitTag(node: HtmlElementNode) {
     const optionalTagNode = node as OptionalTagNode;
     optionalTagNode.optionalTagName = typeof node.tag === 'string' ? node.tag : undefined;
     node.tag = false;
 }
 
-function getNodeTagName(node: HtmlElement) {
+function getNodeTagName(node: HtmlElementNode) {
     if (node.tag) return node.tag;
     const optionalTagNode = node as OptionalTagNode;
     return optionalTagNode.optionalTagName || false;
@@ -231,7 +227,7 @@ function getTagNameOf(node: HtmlNode | null) {
  * allows keeps the omission meaningful in exactly the cases the specification
  * talks about.
  */
-function canOmitLastChildEndTag(tagName: string, parent: HtmlElement | null) {
+function canOmitLastChildEndTag(tagName: string, parent: HtmlElementNode | null) {
     if (!parent) return false;
 
     const allowedParentTags = lastChildEndTagParentTags[tagName];
@@ -248,7 +244,7 @@ function canOmitLastChildEndTag(tagName: string, parent: HtmlElement | null) {
  * unless that parent is one of the elements listed in the specification or an
  * autonomous custom element.
  */
-function isParentAllowingLastChildPEndTagOmission(parent: HtmlElement | null) {
+function isParentAllowingLastChildPEndTagOmission(parent: HtmlElementNode | null) {
     if (!parent) return false;
 
     const parentTagName = getNodeTagName(parent);
@@ -278,10 +274,11 @@ function isParentAllowingLastChildPEndTagOmission(parent: HtmlElement | null) {
 function canOmitEndTag(
     tagName: string,
     nextNode: HtmlNode | null,
-    parent: HtmlElement | null,
+    parent: HtmlElementNode | null,
     context: OmissionContext,
     isStartTagOmittable: boolean
 ) {
+    if (nextNode?.type === 'raw') return false;
     const isLastInParent = nextNode === null;
     const nextTagName = getTagNameOf(nextNode);
     // A tagless wrapper can hide a comment or whitespace at the rendered
@@ -395,14 +392,15 @@ function canOmitEndTag(
  * there would be nowhere left to put them.
  */
 function canOmitStartTag(
-    node: HtmlElement,
+    node: HtmlElementNode,
     tagName: string,
     prevNode: HtmlNode | null,
     isPrevEndTagOmitted: boolean
 ) {
-    if (node.attrs && Object.keys(node.attrs).length) return false;
+    if (Object.keys(node.attrs).length) return false;
 
     const firstChildNode = getFirstRenderedChild(node);
+    if (firstChildNode?.type === 'raw') return false;
     const firstChildTagName = getTagNameOf(firstChildNode);
     const prevTagName = getTagNameOf(prevNode);
 
@@ -458,7 +456,7 @@ function canOmitStartTag(
     }
 }
 
-function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, context: OmissionContext) {
+function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElementNode | null, context: OmissionContext) {
     nodes.forEach((node, index) => {
         if (context.inPlaintext) return;
         if (node.type !== 'element') return;
@@ -478,8 +476,8 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, c
          * element" rule: what its content really ends up nested in is unknown.
          */
         if (typeof node.tag !== 'string') {
-            if (node.content && node.content.length) {
-                removeOptionalTagsFrom(node.content, node, context);
+            if (node.children.length) {
+                removeOptionalTagsFrom(node.children, node, context);
             }
 
             return;
@@ -496,8 +494,8 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, c
         const isEndTagOmittable = optionalEndTags.has(tagName)
             && canOmitEndTag(tagName, nextNode, parent, context, isStartTagOmittable);
 
-        if (node.content && node.content.length) {
-            removeOptionalTagsFrom(node.content, node, context);
+        if (node.children.length) {
+            removeOptionalTagsFrom(node.children, node, context);
         }
 
         // Ancestor end tags after plaintext are literal text too. Decide on
@@ -508,7 +506,7 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, c
             omitTag(node);
             context.endTagOmittedNodes.add(node);
         } else if (isEndTagOmittable && context.canOmitEndTagAlone) {
-            (node as OptionalTagNode).closeAs = 'default';
+            node.closeAs = 'default';
             context.usedCloseAs = true;
             context.endTagOmittedNodes.add(node);
         }
@@ -542,7 +540,7 @@ function escapeJoinedText(nodes: HtmlNode[], omission: OmissionContext, context:
         if (tagName === 'plaintext') context.inPlaintext = true;
         if (context.inPlaintext || foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
 
-        if (node.content) escapeJoinedText(node.content, omission, context);
+        if (node.children.length) escapeJoinedText(node.children, omission, context);
         if (tagName && !omission.endTagOmittedNodes.has(node)) context.previousText = null;
     });
 }

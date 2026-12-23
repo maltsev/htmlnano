@@ -44,11 +44,21 @@ Use `htmlnano.parser(html, options)` to get the same array of nodes that
 preserves entity spelling except for `&quot;` in attribute values,
 which the renderer can quote again.
 
+The parser, custom modules and renderer share the same nodes. Pass one node or
+a flat array of nodes to `render`. Each element has a string `tag`, an `attrs`
+object and a `children` array, even when empty. Bare attributes such as
+`disabled` have the value `true`, while `disabled=""` has the value `''`.
+Use `delete node.attrs.disabled` to remove an attribute.
+
+Comment values contain only the body. The renderer adds the delimiters.
+Doctype and CDATA values include the entire declaration or section.
+Use `{ type: 'text', value: '...' }` for text and `{ type: 'raw', value: '...' }`
+for already serialized markup such as optimized SVG. The renderer writes both
+verbatim, and text transforms skip raw nodes.
+
 You can also pass `xmlMode`, `recognizeSelfClosing` and `recognizeCDATA`, or
 use these htmlnano options:
 
-- `recognizeNoValueAttribute: true` represents bare attributes such as
-  `disabled` as `true` and keeps `disabled=""` as an empty string.
 - `sourceLocations: true` adds `location.start` and `location.end` to elements.
   Both positions use one-based line and column numbers and include the endpoints.
 - `directives` accepts an array of rules such as

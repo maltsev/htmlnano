@@ -11,7 +11,7 @@ describe('htmlnano tree', () => {
                 return { ...node, value: node.value.toUpperCase() };
             }
             seen.push(node.tag || '');
-            return { type: 'element', tag: 'b', content: [{ type: 'text', value: 'new' }] };
+            return { type: 'element', tag: 'b', attrs: {}, children: [{ type: 'text', value: 'new' }] };
         })).toBe(tree);
         expect(seen).toEqual(['p', 'new', 'tail']);
         expect(tree.render(tree)).toBe('<b>NEW</b>TAIL');
@@ -26,12 +26,12 @@ describe('htmlnano tree', () => {
         expect(nodes).not.toHaveProperty('walk');
     });
 
-    it('walks text separately from comments and doctypes with identical values', async () => {
+    it('walks text separately from comments and doctypes with similar markup', async () => {
         const { tree } = await htmlnano.process('<!DOCTYPE html><!--x-->', {}, {});
         tree.push({ type: 'text', value: '<!--x-->' }, { type: 'text', value: '<!DOCTYPE html>' });
         tree.walk((node) => {
             if (node.type === 'text') return { ...node, value: 'text' };
-            if (node.type === 'comment') return { ...node, value: '<!--y-->' };
+            if (node.type === 'comment') return { ...node, value: 'y' };
             return node;
         });
         expect(tree.render(tree)).toBe('<!DOCTYPE html><!--y-->texttext');
@@ -43,9 +43,32 @@ describe('htmlnano tree', () => {
             { type: 'text', value: '<!DOCTYPE html>' },
             { type: 'text', value: '<!--keep-->' },
             { type: 'text', value: comment },
-            { type: 'comment', value: '<!--drop-->' }
+            { type: 'comment', value: 'drop' }
         ], { normalizeDoctype: true, removeComments: 'all', minifyConditionalComments: true }, {});
         expect(result.html).toBe('<!DOCTYPE html><!--keep-->' + comment);
+    });
+
+    it('keeps custom raw markup opaque while transforming adjacent text', async () => {
+        const value = '<svg><text>  &copy;  </text></svg>';
+        const result = await htmlnano.process('<p>&copy;   <icon></icon>   end</p>', {
+            custom(tree) {
+                return tree.walk(node => node.type === 'element' && node.tag === 'icon'
+                    ? { type: 'raw', value }
+                    : node);
+            },
+            collapseWhitespace: 'all',
+            minifyCharacterReferences: true
+        }, {});
+        expect(result.html).toBe(`<p>© ${value} end</p>`);
+    });
+
+    it('keeps styles in source order across opaque markup', async () => {
+        const result = await htmlnano.process([
+            ...htmlnano.parser('<style>a{color:red}</style>'),
+            { type: 'raw', value: '<style>a{color:blue}</style>' },
+            ...htmlnano.parser('<style>a{color:green}</style>')
+        ], { mergeStyles: true }, {});
+        expect(result.html).toBe('<style>a{color:red}</style><style>a{color:blue}</style><style>a{color:green}</style>');
     });
 
     it('keeps messages and mutable settings local to each call', async () => {

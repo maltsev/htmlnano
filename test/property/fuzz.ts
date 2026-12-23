@@ -5,7 +5,7 @@ import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import type { HtmlnanoPreset, HtmlNode as ParsedNode } from '../../src';
+import type { HtmlnanoPreset, HtmlNode } from '../../src';
 import { assertSafeDomEquivalent } from '../dom-equivalence.ts';
 import type { DomParseOptions, SafePresetName } from '../dom-equivalence.ts';
 
@@ -63,30 +63,26 @@ function attrsArb(): fc.Arbitrary<Record<string, string>> {
     return fc.dictionary(key, value, { maxKeys: 3 });
 }
 
-interface HtmlNode {
-    tag: string;
-    attrs: Record<string, string>;
-    content: Array<HtmlNode | string>;
-}
-
-function nodeArb(): fc.Arbitrary<HtmlNode | string> {
-    const leafText: fc.Arbitrary<HtmlNode | string> = textArb;
+function nodeArb(): fc.Arbitrary<HtmlNode> {
+    const leafText: fc.Arbitrary<HtmlNode> = textArb.map(value => ({ type: 'text', value }));
 
     const protectedNode: fc.Arbitrary<HtmlNode> = fc.record({
+        type: fc.constant('element' as const),
         tag: fc.constantFrom(...PROTECTED_TEXT_TAGS),
         attrs: attrsArb(),
-        content: protectedTextArb.map(t => [t])
+        children: protectedTextArb.map(value => [{ type: 'text' as const, value }])
     });
 
-    const treeArb: fc.Arbitrary<HtmlNode | string> = fc.letrec<{ node: HtmlNode | string }>(tie => ({
+    const treeArb: fc.Arbitrary<HtmlNode> = fc.letrec<{ node: HtmlNode }>(tie => ({
         node: fc.oneof(
             { depthSize: 'small', withCrossShrink: true },
             leafText,
             protectedNode,
             fc.record({
+                type: fc.constant('element' as const),
                 tag: fc.constantFrom(...CONTAINER_TAGS),
                 attrs: attrsArb(),
-                content: fc.array(tie('node'), { maxLength: 4 })
+                children: fc.array(tie('node'), { maxLength: 4 })
             })
         )
     })).node;
@@ -191,13 +187,13 @@ function domFuzzCaseArb(): fc.Arbitrary<DomFuzzCase> {
 function protectedTextsOf(html: string): string[] {
     const out: string[] = [];
     const tree = parser(html);
-    function walk(nodes: ParsedNode[]): void {
+    function walk(nodes: HtmlNode[]): void {
         for (const node of nodes) {
             if (node.type === 'element') {
                 if (typeof node.tag === 'string' && PROTECTED_TEXT_TAGS.includes(node.tag)) {
-                    out.push(render(node.content));
-                } else if (node.content) {
-                    walk(node.content);
+                    out.push(render(node.children));
+                } else {
+                    walk(node.children);
                 }
             }
         }

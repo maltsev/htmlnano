@@ -19,16 +19,15 @@ import {
 describe('[helpers]', () => {
     context('getTagName()', () => {
         it('should normalize element names without changing the node', () => {
-            const node = { type: 'element' as const, tag: 'ScRiPt' };
+            const node = { type: 'element' as const, tag: 'ScRiPt', attrs: {}, children: [] };
             expect(getTagName(node)).toBe('script');
             expect(node.tag).toBe('ScRiPt');
-            expect(getTagName({ type: 'element', tag: 'my-Widget' })).toBe('my-widget');
+            expect(getTagName({ type: 'element', tag: 'my-Widget', attrs: {}, children: [] })).toBe('my-widget');
         });
 
         it('should return an empty string for tagless nodes', () => {
-            expect(getTagName({ type: 'element', tag: false })).toBe('');
-            expect(getTagName({ type: 'element', content: [{ type: 'text', value: 'text' }] })).toBe('');
-            expect(getTagName({ type: 'element', tag: '' })).toBe('');
+            expect(getTagName({ type: 'element', tag: false, attrs: {}, children: [] })).toBe('');
+            expect(getTagName({ type: 'element', tag: '', attrs: {}, children: [] })).toBe('');
         });
 
         it('should return an empty string for text or missing nodes', () => {
@@ -63,39 +62,39 @@ describe('[helpers]', () => {
         it('should detect AMP boilerplate', () => {
             expect(isAmpBoilerplate({
                 type: 'element',
-                tag: 'style',
+                tag: 'style', children: [],
                 attrs: { 'amp-boilerplate': '' }
             })).toBe(true);
-            expect(isAmpBoilerplate({ type: 'element', tag: 'style' })).toBe(false);
+            expect(isAmpBoilerplate({ type: 'element', tag: 'style', attrs: {}, children: [] })).toBe(false);
         });
     });
 
     context('isComment()', () => {
         it('should detect HTML comments', () => {
-            expect(isComment({ type: 'comment', value: ' <!-- comment --> ' })).toBe(true);
-            expect(isComment({ type: 'comment', value: ' <!--[if IE 6]><p>You are using IE 6<![endif]-->' })).toBe(true);
+            expect(isComment({ type: 'comment', value: ' comment ' })).toBe(true);
+            expect(isComment({ type: 'comment', value: ' [if IE 6]><p>You are using IE 6<![endif]' })).toBe(true);
             expect(isComment({ type: 'text', value: 'Some text' })).toBe(false);
         });
     });
 
     context('isConditionalComment()', () => {
         it('should detect conditional HTML comments', () => {
-            expect(isConditionalComment(' <!--[if IE 6]><p>You are using IE 6<![endif]-->')).toBe(true);
-            expect(isConditionalComment(' <!-- comment --> ')).toBe(false);
+            expect(isConditionalComment(' [if IE 6]><p>You are using IE 6<![endif]')).toBe(true);
+            expect(isConditionalComment(' comment ')).toBe(false);
             expect(isConditionalComment('Some text')).toBe(false);
         });
     });
 
     context('isStyleNode()', () => {
         it('should detect <style> nodes', () => {
-            expect(isStyleNode({ type: 'element', tag: 'style', content: [{ type: 'text', value: 'abc' }] })).toBe(true);
-            expect(isStyleNode({ type: 'element', tag: 'style', content: [{ type: 'text', value: 'a' }, { type: 'text', value: 'b' }] })).toBe(true);
-            expect(isStyleNode({ type: 'element', tag: 'style' })).toBe(false);
-            expect(isStyleNode({ type: 'element', tag: 'div' })).toBe(false);
+            expect(isStyleNode({ type: 'element', tag: 'style', attrs: {}, children: [{ type: 'text', value: 'abc' }] })).toBe(true);
+            expect(isStyleNode({ type: 'element', tag: 'style', attrs: {}, children: [{ type: 'text', value: 'a' }, { type: 'text', value: 'b' }] })).toBe(true);
+            expect(isStyleNode({ type: 'element', tag: 'style', attrs: {}, children: [] })).toBe(false);
+            expect(isStyleNode({ type: 'element', tag: 'div', attrs: {}, children: [] })).toBe(false);
             expect(isStyleNode({
                 type: 'element',
                 tag: 'style',
-                content: [{ type: 'text', value: 'abc' }],
+                children: [{ type: 'text', value: 'abc' }],
                 attrs: { 'amp-boilerplate': '' }
             })).toBe(false);
         });
@@ -105,13 +104,13 @@ describe('[helpers]', () => {
         it('should extract CSS from <style> node', () => {
             expect(extractCssFromStyleNode({
                 type: 'element',
-                tag: 'style',
-                content: [{ type: 'text', value: 'abc' }]
+                tag: 'style', attrs: {},
+                children: [{ type: 'text', value: 'abc' }]
             })).toBe('abc');
             expect(extractCssFromStyleNode({
                 type: 'element',
-                tag: 'style',
-                content: [
+                tag: 'style', attrs: {},
+                children: [
                     { type: 'text', value: 'abc' },
                     { type: 'text', value: 'def' }
                 ]
@@ -161,14 +160,13 @@ describe('[helpers]', () => {
         it('should extract only text children from node content arrays', () => {
             expect(extractTextContentFromNode({
                 type: 'element',
-                tag: 'div',
-                content: [{ type: 'text', value: 'hello' }, { type: 'element', tag: 'span', content: [{ type: 'text', value: 'ignored' }] }, { type: 'text', value: ' world' }]
+                tag: 'div', attrs: {},
+                children: [{ type: 'text', value: 'hello' }, { type: 'element', tag: 'span', attrs: {}, children: [{ type: 'text', value: 'ignored' }] }, { type: 'text', value: ' world' }]
             })).toBe('hello world');
         });
 
-        it('should return empty string for missing or empty content', () => {
-            expect(extractTextContentFromNode({ type: 'element', tag: 'div' })).toBe('');
-            expect(extractTextContentFromNode({ type: 'element', tag: 'div', content: [] })).toBe('');
+        it('should return empty string for empty children', () => {
+            expect(extractTextContentFromNode({ type: 'element', tag: 'div', attrs: {}, children: [] })).toBe('');
         });
     });
 
@@ -200,24 +198,23 @@ describe('[helpers]', () => {
 
     context('isCssStyleType()', () => {
         it('should treat missing type as CSS', () => {
-            expect(isCssStyleType({ type: 'element', tag: 'style' })).toBe(true);
-            expect(isCssStyleType({ type: 'element', tag: 'style', attrs: {} })).toBe(true);
+            expect(isCssStyleType({ type: 'element', tag: 'style', attrs: {}, children: [] })).toBe(true);
         });
 
         it('should treat empty type as CSS', () => {
-            expect(isCssStyleType({ type: 'element', tag: 'style', attrs: { type: '' } })).toBe(true);
+            expect(isCssStyleType({ type: 'element', tag: 'style', children: [], attrs: { type: '' } })).toBe(true);
         });
 
         it('should reject non-string types', () => {
-            expect(isCssStyleType({ type: 'element', tag: 'style', attrs: { type: true } })).toBe(false);
+            expect(isCssStyleType({ type: 'element', tag: 'style', children: [], attrs: { type: true } })).toBe(false);
         });
 
         it('should detect text/css types with parameters', () => {
-            expect(isCssStyleType({ type: 'element', tag: 'style', attrs: { type: 'text/css; charset=utf-8' } })).toBe(true);
+            expect(isCssStyleType({ type: 'element', tag: 'style', children: [], attrs: { type: 'text/css; charset=utf-8' } })).toBe(true);
         });
 
         it('should reject non-CSS types', () => {
-            expect(isCssStyleType({ type: 'element', tag: 'style', attrs: { type: 'text/plain' } })).toBe(false);
+            expect(isCssStyleType({ type: 'element', tag: 'style', children: [], attrs: { type: 'text/plain' } })).toBe(false);
         });
     });
 

@@ -32,7 +32,7 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions> = {
         tree.walk((node) => {
             if (node.type !== 'element') return node;
             // Skip SRI, reasons are documented in "minifyJs" module
-            if (node.attrs && 'integrity' in node.attrs) {
+            if ('integrity' in node.attrs) {
                 return node;
             }
 
@@ -47,13 +47,13 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions> = {
                                 || (isCdataWrapped && minifiedCss.includes(']]>'))) return;
                             recoveredNodes?.add(node);
                         }
-                        node.content = [{ type: 'text', value: output }];
+                        node.children = [{ type: 'text', value: output }];
                     }, `${isCdataWrapped}:${strippedCss}`);
                 }
-            } else if (typeof node.attrs?.style === 'string' && node.attrs.style.trim() !== '') {
+            } else if (typeof node.attrs.style === 'string' && node.attrs.style.trim() !== '') {
                 // A declaration list needs a temporary rule for cssnano to parse it.
                 addCssJob(inlineJobs, `a{${node.attrs.style}}`, (minifiedCss) => {
-                    node.attrs!.style = minifiedCss.substring(2, minifiedCss.length - 1);
+                    node.attrs.style = minifiedCss.substring(2, minifiedCss.length - 1);
                 });
             }
 

@@ -1,6 +1,6 @@
 import { getTagName } from '../helpers';
 import { decodeHTMLAttribute } from 'entities';
-import type { HtmlnanoModule } from '../types';
+import type { HtmlAttributes, HtmlnanoModule } from '../types';
 import { collapseAttributeWhitespace } from './collapseAttributeWhitespace';
 
 const asciiWhitespace = new Set(['\t', '\n', '\f', '\r', ' ']);
@@ -160,7 +160,7 @@ function trimViewportWhitespace(value: string): string {
     return value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, '');
 }
 
-function isMetaViewport(attrs: Record<string, string | boolean | void>, tagName?: string): boolean {
+function isMetaViewport(attrs: HtmlAttributes, tagName?: string): boolean {
     if (!tagName || tagName.toLowerCase() !== 'meta') return false;
 
     const name = attrs.name;
@@ -169,7 +169,7 @@ function isMetaViewport(attrs: Record<string, string | boolean | void>, tagName?
     return name.toLowerCase() === 'viewport';
 }
 
-function isMetaRefresh(attrs: Record<string, string | boolean | void>, tagName?: string): boolean {
+function isMetaRefresh(attrs: HtmlAttributes, tagName?: string): boolean {
     if (!tagName || tagName.toLowerCase() !== 'meta') return false;
 
     const httpEquiv = attrs['http-equiv'];

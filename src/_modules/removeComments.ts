@@ -44,8 +44,8 @@ export const removeCommentsModule: HtmlnanoModule<RemoveCommentsOptions> = {
                             // Plaintext consumes the rest of the document, even
                             // beyond its apparent closing tag in the parsed tree.
                             inPlaintext = true;
-                        } else if (!textElements.has(tag) && node.content) {
-                            visit(node.content, inAstroIsland || tag === 'astro-island');
+                        } else if (!textElements.has(tag)) {
+                            visit(node.children, inAstroIsland || tag === 'astro-island');
                         }
                     }
                 }
@@ -87,21 +87,19 @@ function isCommentToRemove(node: HtmlNode, removeType: Partial<RemoveCommentsOpt
     if (!isComment(node)) return false;
     const text = node.value;
     if (removeType === 'safe') {
-        const commentBody = text.slice(4, -3);
-
         // Preserve license comments "<!--! ... -->", the HTML analogue of the
         // "/*! ... */" comments kept by Terser/cssnano.
-        if (commentBody && commentBody.startsWith('!')) {
+        if (text.startsWith('!')) {
             return false;
         }
 
-        const isNoindex = commentBody ? MATCH_NOINDEX_REGEXP.test(commentBody) : false;
+        const isNoindex = MATCH_NOINDEX_REGEXP.test(text);
         // Don't remove noindex comments. It was used by some search engines in the past.
         if (isNoindex) {
             return false;
         }
 
-        const isServerSideExclude = commentBody ? MATCH_SSE_REGEXP.test(commentBody) : false;
+        const isServerSideExclude = MATCH_SSE_REGEXP.test(text);
         // Don't remove sse comments.
         // See: https://support.cloudflare.com/hc/en-us/articles/200170036-What-does-Server-Side-Excludes-SSE-do-
         if (isServerSideExclude) {
@@ -117,7 +115,7 @@ function isCommentToRemove(node: HtmlNode, removeType: Partial<RemoveCommentsOpt
         // Hugo: https://gohugo.io/content-management/summaries/#manual-summary-splitting
         // WordPress: https://wordpress.com/support/wordpress-editor/blocks/more-block/2/
         // Jekyll: https://jekyllrb.com/docs/posts/#post-excerpts
-        const isCMSExcerptComment = commentBody ? MATCH_EXCERPT_REGEXP.test(commentBody) : false;
+        const isCMSExcerptComment = MATCH_EXCERPT_REGEXP.test(text);
         if (isCMSExcerptComment) {
             return false;
         }

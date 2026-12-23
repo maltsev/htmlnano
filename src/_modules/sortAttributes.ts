@@ -66,7 +66,7 @@ export const sortAttributesModule: HtmlnanoModule<boolean | SortAttributesOption
 
 function sortAttributesInAlphabeticalOrder(tree: HtmlTree) {
     tree.walk((node) => {
-        if (node.type !== 'element' || !node.attrs) {
+        if (node.type !== 'element') {
             return node;
         }
 
@@ -88,7 +88,7 @@ function sortAttributesByFrequency(tree: HtmlTree) {
 
     // Traverse through tree to get frequency
     tree.walk((node) => {
-        if (node.type !== 'element' || !node.attrs) {
+        if (node.type !== 'element') {
             return node;
         }
 
@@ -99,7 +99,7 @@ function sortAttributesByFrequency(tree: HtmlTree) {
 
     // Traverse through tree again, this time sort the attributes
     tree.walk((node) => {
-        if (node.type !== 'element' || !node.attrs) {
+        if (node.type !== 'element') {
             return node;
         }
 

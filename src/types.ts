@@ -6,13 +6,24 @@ export interface SourcePosition {
     column: number;
 }
 
-export type HtmlAttributes = Record<string, string | boolean | void>;
+export type HtmlAttributes = Record<string, string | true>;
+
 export interface HtmlElement {
     type: 'element';
-    tag?: string | false;
+    tag: string;
+    closeAs?: 'default' | 'slash' | 'tag';
     location?: { start: SourcePosition; end: SourcePosition };
-    attrs?: HtmlAttributes;
-    content?: HtmlNode[];
+    attrs: HtmlAttributes;
+    children: HtmlNode[];
+}
+
+/** Transitional support for passes that still omit both tags with tag: false. */
+export type HtmlElementNode = HtmlElement | (Omit<HtmlElement, 'tag'> & { tag: false });
+
+/** Serialized markup, opaque to text transforms. */
+export interface HtmlRaw {
+    type: 'raw';
+    value: string;
 }
 
 export interface HtmlText {
@@ -20,7 +31,7 @@ export interface HtmlText {
     value: string;
 }
 
-/** The complete comment, including its delimiters. */
+/** Comment body without delimiters. */
 export interface HtmlComment {
     type: 'comment';
     value: string;
@@ -38,7 +49,7 @@ export interface HtmlCdata {
     value: string;
 }
 
-export type HtmlNode = HtmlElement | HtmlText | HtmlComment | HtmlDoctype | HtmlCdata;
+export type HtmlNode = HtmlElementNode | HtmlRaw | HtmlText | HtmlComment | HtmlDoctype | HtmlCdata;
 export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions;
@@ -54,7 +65,7 @@ type MaybeArray<T> = T | Array<T>;
 
 export type HtmlnanoTemplateRule = {
     tag: string;
-    attrs?: Record<string, string | boolean | void>;
+    attrs?: HtmlAttributes;
 };
 export type MinifyHtmlTemplateOptions = boolean | HtmlnanoTemplateRule[];
 export interface RemoveOptionalTagsOptions {
@@ -194,8 +205,8 @@ export type HtmlnanoOptionsConfigFile = Omit<HtmlnanoOptions, 'skipConfigLoading
 };
 
 export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions) => HtmlTree | Promise<HtmlTree>;
-export type HtmlnanoModuleAttrsHandler = (attrs: HtmlAttributes, node: HtmlElement) => HtmlAttributes;
-export type HtmlnanoModuleContentHandler = (content: Array<HtmlNode>, node: HtmlElement) => MaybeArray<HtmlNode>;
+export type HtmlnanoModuleAttrsHandler = (attrs: HtmlAttributes, node: HtmlElementNode) => HtmlAttributes;
+export type HtmlnanoModuleContentHandler = (content: Array<HtmlNode>, node: HtmlElementNode) => MaybeArray<HtmlNode>;
 export type HtmlnanoModuleNodeHandler = (node: HtmlNode) => HtmlNode;
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- match any functions deliberately

@@ -3,7 +3,7 @@ import { getTagName, isConditionalComment } from '../helpers';
 import type { HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types';
 
 // Spec: https://docs.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/compatibility/ms537512(v=vs.85)
-const CONDITIONAL_COMMENT_OPEN_REGEXP = /<!--\[if\s+[^<>\s[\]][^<>[\]]*]>(<!-->)?/g;
+const CONDITIONAL_COMMENT_OPEN_REGEXP = /^\[if\s+[^<>\s[\]][^<>[\]]*]>/;
 const CONDITIONAL_COMMENT_START_REGEXP = /<!(?:--)?\[if\s/i;
 
 // These elements contain literal text, not conditional comments. Noscript must
@@ -35,8 +35,8 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
                     return;
                 }
                 if (textElements.has(tag)) continue;
-                if (node.content && node.content.length) {
-                    await visit(node.content);
+                if (node.children.length) {
+                    await visit(node.children);
                 }
             }
         }
@@ -50,41 +50,6 @@ async function minifyConditionalComments(tree: HtmlTree, htmlnanoOptions: Partia
 export const minifyConditionalCommentsModule: HtmlnanoModule = {
     onTree: minifyConditionalComments
 };
-
-type ConditionalCommentMatch = {
-    start: number;
-    end: number;
-    open: string;
-    content: string;
-    close: string;
-};
-
-function collectConditionalCommentMatches(text: string): ConditionalCommentMatch[] {
-    const matches: ConditionalCommentMatch[] = [];
-    const regexp = CONDITIONAL_COMMENT_OPEN_REGEXP;
-    regexp.lastIndex = 0;
-
-    let match: RegExpExecArray | null;
-    while ((match = regexp.exec(text)) !== null) {
-        const contentStart = regexp.lastIndex;
-        const close = match[1] ? '<!--<![endif]-->' : '<![endif]-->';
-        // Searching once avoids rescanning the suffix for every opener when a
-        // malformed or deeply nested comment has no matching closing marker.
-        const contentEnd = text.indexOf(close, contentStart);
-        if (contentEnd === -1) break;
-
-        regexp.lastIndex = contentEnd + close.length;
-        matches.push({
-            start: match.index,
-            end: regexp.lastIndex,
-            open: match[0],
-            content: text.slice(contentStart, contentEnd),
-            close
-        });
-    }
-
-    return matches;
-}
 
 function hasHtmlOpeningWithoutClosing(content: string) {
     return /<html\b/i.test(content) && !/<\/html>/i.test(content);
@@ -129,41 +94,21 @@ function shouldPreserveContent(content: string) {
 }
 
 async function minifyContentInsideConditionalComments(text: string, htmlnanoOptions: Partial<HtmlnanoOptions>) {
-    const matches = collectConditionalCommentMatches(text);
+    // Revealed conditions span separate nodes. Their children already run
+    // through the normal pipeline, so only process complete hidden bodies.
+    const open = CONDITIONAL_COMMENT_OPEN_REGEXP.exec(text)?.[0];
+    const close = '<![endif]';
+    if (!open || !text.endsWith(close)) return text;
 
-    if (!matches.length) {
-        return Promise.resolve(text);
+    const content = text.slice(open.length, -close.length);
+    if (shouldPreserveContent(content)) return text;
+
+    const processed = await processHtml(content, htmlnanoOptions, {}, {});
+    let minified = processed.html;
+    if (hasHtmlOpeningWithoutClosing(content) && /<\/html>/i.test(minified)) {
+        minified = minified.replace(/<\/html>/i, '');
     }
 
-    let result = '';
-    let lastIndex = 0;
-
-    for (const match of matches) {
-        result += text.slice(lastIndex, match.start);
-
-        if (shouldPreserveContent(match.content)) {
-            result += text.slice(match.start, match.end);
-            lastIndex = match.end;
-            continue;
-        }
-
-        const processed = await processHtml(match.content, htmlnanoOptions, {}, {});
-        let minified = processed.html;
-
-        if (hasHtmlOpeningWithoutClosing(match.content) && /<\/html>/i.test(minified)) {
-            minified = minified.replace(/<\/html>/i, '');
-        }
-
-        // Hidden content is still an HTML comment in other browsers. Decoding
-        // references (even in attributes) must not expose it as active markup.
-        if (!match.open.endsWith('<!-->') && /--!?>/.test(minified)) {
-            result += text.slice(match.start, match.end);
-        } else {
-            result += match.open + minified + match.close;
-        }
-        lastIndex = match.end;
-    }
-
-    result += text.slice(lastIndex);
-    return result;
+    // Decoding references must not expose hidden content as active markup.
+    return /--!?>/.test(minified) ? text : open + minified + close;
 }

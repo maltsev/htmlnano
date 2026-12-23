@@ -243,7 +243,7 @@ describe('mergeStyles', () => {
             '<style amp-custom>h1 { color: red }</style>'
             + '<style>div { color: blue }</style>',
 
-            '<style amp-custom="">h1 { color: red }</style>'
+            '<style amp-custom>h1 { color: red }</style>'
             + '<style>div { color: blue }</style>',
 
             options
@@ -256,7 +256,7 @@ describe('mergeStyles', () => {
             + '<div>hello</div>'
             + '<style amp-custom>div { color: blue }</style>',
 
-            '<style amp-custom="">h1 { color: red } div { color: blue }</style>'
+            '<style amp-custom>h1 { color: red } div { color: blue }</style>'
             + '<div>hello</div>',
 
             options
@@ -373,8 +373,8 @@ describe('mergeStyles', () => {
             {
                 custom: [(tree) => {
                     tree.walk((node) => {
-                        if (node.type === 'element' && node.tag === 'style' && Array.isArray(node.content)) {
-                            node.content = node.content.flatMap<HtmlNode>(child => child.type === 'text'
+                        if (node.type === 'element' && node.tag === 'style') {
+                            node.children = node.children.flatMap<HtmlNode>(child => child.type === 'text'
                                 ? [...child.value].map(value => ({ type: 'text' as const, value }))
                                 : [child]);
                         }

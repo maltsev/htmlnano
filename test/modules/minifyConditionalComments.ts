@@ -296,15 +296,23 @@ describe('minifyConditionalComments', () => {
     }
 
     for (const parsed of [true, false]) {
-        const description = parsed ? 'parsed nodes' : 'one supplied comment node';
+        const description = parsed ? 'parsed nodes' : 'supplied native nodes';
         it(`should process hidden and revealed wrappers once in ${description}`, async () => {
-            const value = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->Y';
-            const result = await htmlnano.process(parsed ? htmlnano.parser(value) : [{ type: 'comment', value }], {
+            const value = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->';
+            const result = await htmlnano.process(parsed
+                ? htmlnano.parser(value)
+                : [
+                        { type: 'comment', value: '[if IE]><div>&copy;</div><![endif]' },
+                        { type: 'text', value: 'X' },
+                        { type: 'comment', value: '[if !IE]><!' },
+                        ...htmlnano.parser('<div>&copy;</div>'),
+                        { type: 'comment', value: '<![endif]' }
+                    ], {
                 minifyConditionalComments: true,
                 minifyCharacterReferences: true
             }, {});
 
-            expect(result.html).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->Y');
+            expect(result.html).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->');
         });
     }
 

@@ -36,11 +36,11 @@ describe('sortAttributes', () => {
         it(`${sortType} safely preserves attributes named after Object prototype properties`, async () => {
             const attrs = Object.fromEntries([
                 ['valueOf', 'value'], ['toString', 'string'], ['hasOwnProperty', 'own'],
-                ['constructor', 'ctor'], ['__proto__', 'proto'], ['z', undefined], ['a', '']
+                ['constructor', 'ctor'], ['__proto__', 'proto'], ['a', '']
             ]);
-            const result = await htmlnano.process([{ type: 'element', tag: 'div', attrs }], { sortAttributes: sortType }, {});
+            const result = await htmlnano.process([{ type: 'element', tag: 'div', children: [], attrs }], { sortAttributes: sortType }, {});
 
-            expect(result.tree[0]).toStrictEqual({ type: 'element', tag: 'div', attrs });
+            expect(result.tree[0]).toStrictEqual({ type: 'element', tag: 'div', children: [], attrs });
             expect(result.html).toBe('<div __proto__="proto" a="" constructor="ctor" hasOwnProperty="own" toString="string" valueOf="value"></div>');
         });
     }

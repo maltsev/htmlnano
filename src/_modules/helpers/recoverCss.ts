@@ -1,9 +1,9 @@
-import type { HtmlElement } from '../../types.js';
+import type { HtmlElementNode } from '../../types.js';
 import type { CssSyntaxError } from 'postcss';
 
 // Share the recovered nodes only within one htmlnano invocation, even when
 // a custom preset puts pruning after minification.
-export const recoveredStyles = new WeakMap<object, WeakSet<HtmlElement>>();
+export const recoveredStyles = new WeakMap<object, WeakSet<HtmlElementNode>>();
 
 export function recoverCss(
     css: string,

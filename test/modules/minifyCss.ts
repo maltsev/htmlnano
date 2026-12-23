@@ -260,11 +260,11 @@ describe('minifyCss', function () {
         const style = sourceTree[0];
         if (style.type !== 'element') throw new TypeError('Expected a style node');
         const css = 'p{--bad name: red;content:"</sTyLe >"}';
-        style.content = [{ type: 'text', value: css }];
+        style.children = [{ type: 'text', value: css }];
 
         await minifyCssModule.onTree!(sourceTree, {}, { recoverSyntaxErrors: true });
 
-        expect(style.content).toEqual([{ type: 'text', value: css }]);
+        expect(style.children).toEqual([{ type: 'text', value: css }]);
     });
 
     for (const [description, input] of [

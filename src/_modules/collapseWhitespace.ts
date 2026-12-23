@@ -1,4 +1,4 @@
-import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { getTagName, isComment } from '../helpers';
 
@@ -55,7 +55,7 @@ const validOptions = ['all', 'aggressive', 'conservative'];
 
 type CollapseType = 'all' | 'aggressive' | 'conservative';
 interface ParentInfo {
-    node: HtmlElement;
+    node: HtmlElementNode;
     prevNode: HtmlNode | undefined;
     nextNode: HtmlNode | undefined;
     /**
@@ -95,7 +95,7 @@ function collapseWhitespace(tree: HtmlTree | HtmlNode[], options: HtmlnanoOption
             const tag = getTagName(node);
             const isAllowCollapseWhitespace = !noWhitespaceCollapseElements.has(tag)
                 && !hasWhitespacePreservingStyle(node);
-            if (isAllowCollapseWhitespace && node.content?.length) {
+            if (isAllowCollapseWhitespace && node.children.length) {
                 /*
                  * Whitespace at the edges of an element's content is only rendered
                  * when the element itself is inline: a block box drops it. So the
@@ -104,7 +104,7 @@ function collapseWhitespace(tree: HtmlTree | HtmlNode[], options: HtmlnanoOption
                  */
                 const isInlineContent = collapseType === 'all' && hasInlineContent(node);
 
-                node.content = collapseWhitespace(node.content, options, collapseType, {
+                node.children = collapseWhitespace(node.children, options, collapseType, {
                     node,
                     prevNode: getAdjacentNode(tree, index, -1),
                     nextNode: getAdjacentNode(tree, index, 1),
@@ -161,7 +161,7 @@ function collapseRedundantWhitespaces(
                 // previous node is a "no trim whitespaces arround element"
                 if (
                 // but previous node ends with a whitespace
-                    prevNode?.type === 'element' && prevNode.content
+                    prevNode?.type === 'element'
                 ) {
                     if (
                         endsWithRenderedWhitespace(prevNode)
@@ -169,8 +169,8 @@ function collapseRedundantWhitespaces(
                             !nextNode // either the current node is the last child of the parent
                             || (
                             // or the next node starts with a white space
-                                nextNode?.type === 'element' && nextNode.content?.[0]?.type === 'text'
-                                && !startsWithWhitespacePattern.test(nextNode.content[0].value)
+                                nextNode?.type === 'element' && nextNode.children[0]?.type === 'text'
+                                && !startsWithWhitespacePattern.test(nextNode.children[0].value)
                             )
                         )
                     ) {
@@ -242,6 +242,7 @@ function isRenderedSpaceBefore(tree: ArrayLike<HtmlNode>, index: number, parent:
             return !endsWithWhitespacePattern.test(sibling.value);
         }
 
+        if (sibling.type === 'raw') return true;
         if (sibling.type !== 'element' || isNonRenderingNode(sibling)) continue;
         return isInlineNode(sibling) && !endsWithRenderedWhitespace(sibling);
     }
@@ -261,23 +262,24 @@ function isRenderedSpaceBefore(tree: ArrayLike<HtmlNode>, index: number, parent:
  * `false`, since a trailing space of theirs is their own text rather than a
  * separator.
  */
-function endsWithRenderedWhitespace(node: HtmlElement): boolean {
+function endsWithRenderedWhitespace(node: HtmlElementNode): boolean {
     if (noWhitespaceCollapseElements.has(getTagName(node))) {
         return false;
     }
 
-    if (hasWhitespacePreservingStyle(node) || !node.content) {
+    if (hasWhitespacePreservingStyle(node)) {
         return false;
     }
 
-    for (let i = node.content.length - 1; i >= 0; i--) {
-        const child = node.content[i];
+    for (let i = node.children.length - 1; i >= 0; i--) {
+        const child = node.children[i];
 
         if (child.type === 'text') {
             if (child.value === NONE) continue;
             return endsWithWhitespacePattern.test(child.value);
         }
 
+        if (child.type === 'raw') return false;
         if (child.type !== 'element' || isNonRenderingNode(child)) continue;
         return endsWithRenderedWhitespace(child);
     }
@@ -299,6 +301,7 @@ function isRenderedSpaceAfter(tree: ArrayLike<HtmlNode>, index: number, parent: 
             return !startsWithWhitespacePattern.test(sibling.value);
         }
 
+        if (sibling.type === 'raw') return true;
         if (sibling.type !== 'element' || isNonRenderingNode(sibling)) continue;
         return isInlineNode(sibling);
     }
@@ -326,13 +329,13 @@ function getAdjacentNode(tree: ArrayLike<HtmlNode>, index: number, direction: -1
  * A tagless node renders only its content, so treat it as
  * inline content — keeping a space that isn't needed is the harmless mistake.
  */
-function isInlineNode(node: HtmlElement) {
+function isInlineNode(node: HtmlElementNode) {
     if (typeof node.tag !== 'string') return true;
     const tag = getTagName(node);
     return noTrimWhitespacesArroundElements.has(tag) || tag.includes('-');
 }
 
-function hasInlineContent(node: HtmlElement) {
+function hasInlineContent(node: HtmlElementNode) {
     const tag = getTagName(node);
     return noTrimWhitespacesInsideElements.has(tag) || tag.includes('-');
 }
@@ -341,11 +344,11 @@ function hasInlineContent(node: HtmlElement) {
  * Returns true when the node carries an inline `style` attribute that preserves
  * whitespace (white-space: pre / pre-wrap / pre-line / break-spaces). Such nodes,
  * together with their whole subtree, are treated like <pre> and skipped, because
- * the recursion into `node.content` is what collapses descendant whitespace.
+ * the recursion into `node.children` is what collapses descendant whitespace.
  */
-function hasWhitespacePreservingStyle(node: HtmlElement) {
-    const styleAttribute = Object.keys(node.attrs ?? {}).find(name => name.toLowerCase() === 'style');
-    const style = styleAttribute === undefined ? undefined : node.attrs?.[styleAttribute];
+function hasWhitespacePreservingStyle(node: HtmlElementNode) {
+    const styleAttribute = Object.keys(node.attrs).find(name => name.toLowerCase() === 'style');
+    const style = styleAttribute === undefined ? undefined : node.attrs[styleAttribute];
     return typeof style === 'string' && whitespacePreservingStylePattern.test(decodeHTMLAttribute(style));
 }
 

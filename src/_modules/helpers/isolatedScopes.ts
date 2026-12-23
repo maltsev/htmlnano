@@ -14,5 +14,5 @@ export function isIsolatedScope(node: HtmlNode) {
 
 export function isDeclarativeShadowTemplate(node: HtmlNode) {
     return node.type === 'element' && getTagName(node) === 'template'
-        && Object.keys(node.attrs ?? {}).some(name => name.toLowerCase() === 'shadowrootmode');
+        && Object.keys(node.attrs).some(name => name.toLowerCase() === 'shadowrootmode');
 }

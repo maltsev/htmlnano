@@ -388,7 +388,7 @@ describe('minifyJs', () => {
     it('should apply smart quotes even when boolean attributes are present', () => {
         return init(
             `<button hidden onclick='alert("hi")'>x</button>`,
-            `<button hidden="" onclick='alert("hi");'>x</button>`,
+            `<button hidden onclick='alert("hi");'>x</button>`,
             options
         );
     });

@@ -1,7 +1,6 @@
-import type { HtmlnanoModule } from '../types';
+import type { HtmlAttributes, HtmlnanoModule } from '../types';
 
-type AttrValue = void | boolean | string;
-type Attrs = Record<string, AttrValue>;
+type AttrValue = HtmlAttributes[string];
 
 function normalizeAttrValue(value: AttrValue, trimWhitespace = false): string | null {
     if (typeof value !== 'string') return null;
@@ -10,7 +9,7 @@ function normalizeAttrValue(value: AttrValue, trimWhitespace = false): string | 
     return normalized.replace(/[A-Z]/g, char => char.toLowerCase());
 };
 
-function findAttrEntry(attrs: Attrs, name: string): { name: string; value: AttrValue } | null {
+function findAttrEntry(attrs: HtmlAttributes, name: string): { name: string; value: AttrValue } | null {
     const targetName = name.toLowerCase();
 
     for (const [attrName, attrValue] of Object.entries(attrs)) {
@@ -22,12 +21,12 @@ function findAttrEntry(attrs: Attrs, name: string): { name: string; value: AttrV
     return null;
 };
 
-function getNormalizedAttrValue(attrs: Attrs, name: string, trimWhitespace = false): string | null {
+function getNormalizedAttrValue(attrs: HtmlAttributes, name: string, trimWhitespace = false): string | null {
     const entry = findAttrEntry(attrs, name);
     return entry ? normalizeAttrValue(entry.value, trimWhitespace) : null;
 };
 
-function hasAttr(attrs: Attrs, name: string): boolean {
+function hasAttr(attrs: HtmlAttributes, name: string): boolean {
     return findAttrEntry(attrs, name) !== null;
 }
 
@@ -52,7 +51,7 @@ export const redundantScriptTypes = new Set([
 ]);
 
 // https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#missing-value-default
-const missingValueDefaultAttributes: Record<string, Record<string, string | ((attrs: Attrs) => boolean)>> = {
+const missingValueDefaultAttributes: Record<string, Record<string, string | ((attrs: HtmlAttributes) => boolean)>> = {
     html: {
         /**
          * The missing value default of "dir" is the undefined state, whose directionality
@@ -162,8 +161,8 @@ export const removeRedundantAttributesModule: HtmlnanoModule = {
         tree.walk((node) => {
             if (node.type !== 'element') return node;
 
-            if (node.tag === 'select' && node.content) {
-                for (const child of node.content) {
+            if (node.tag === 'select') {
+                for (const child of node.children) {
                     if (child.type === 'element' && child.tag === 'button') {
                         selectButtons.add(child);
                     }
@@ -173,7 +172,7 @@ export const removeRedundantAttributesModule: HtmlnanoModule = {
             // The missing type defaults to Auto, which is a submit button only
             // outside select and when neither command attribute is present.
             // https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-type
-            if (node.tag === 'button' && node.attrs && !selectButtons.has(node)
+            if (node.tag === 'button' && !selectButtons.has(node)
                 && !hasAttr(node.attrs, 'command') && !hasAttr(node.attrs, 'commandfor')) {
                 const typeEntry = findAttrEntry(node.attrs, 'type');
                 if (typeEntry && normalizeAttrValue(typeEntry.value) === 'submit') {

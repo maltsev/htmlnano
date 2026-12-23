@@ -7,7 +7,6 @@ import safePreset from './presets/safe.js';
 import ampSafePreset from './presets/ampSafe.js';
 import maxPreset from './presets/max.js';
 import type { HtmlnanoModule, HtmlnanoModuleAttrsHandler, HtmlnanoModuleContentHandler, HtmlnanoModuleNodeHandler, HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessOptions, HtmlInput, HtmlTree } from './types';
-import { serializedContentNodes } from './_modules/helpers/serializedContent.js';
 import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
 import * as modules from './_modules/index.js';
 
@@ -154,12 +153,11 @@ export function createMinifier(optionsRun: HtmlnanoOptions = {}, presetRun?: Htm
         return promise.then((tree) => {
             tree.walk((node) => {
                 if (node.type === 'element') {
-                    if (node.attrs) {
+                    const entries = Object.entries(node.attrs);
+                    if (entries.length) {
                         // Convert all attrs' key to lower case
-                        let newAttrsObj: Record<string, string | boolean | void> = {};
-                        Object.entries(node.attrs).forEach(([attrName, attrValue]) => {
-                            newAttrsObj[attrName.toLowerCase()] = attrValue;
-                        });
+                        let newAttrsObj = Object.fromEntries(entries
+                            .map(([name, value]) => [name.toLowerCase(), value] as const));
 
                         for (const handler of attrsHandlers) {
                             newAttrsObj = handler(newAttrsObj, node);
@@ -168,10 +166,10 @@ export function createMinifier(optionsRun: HtmlnanoOptions = {}, presetRun?: Htm
                         node.attrs = newAttrsObj;
                     }
 
-                    if (node.content?.length && !serializedContentNodes.has(node)) {
+                    if (node.children.length) {
                         for (const handler of contentsHandlers) {
-                            const result = handler(node.content, node);
-                            node.content = Array.isArray(result) ? result : [result];
+                            const result = handler(node.children, node);
+                            node.children = Array.isArray(result) ? result : [result];
                         }
                     }
                 }

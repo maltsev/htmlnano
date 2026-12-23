@@ -336,7 +336,7 @@ describe('removeUnusedCss (purgeCSS)', function () {
     it('should retain attribute selectors, including boolean and case-insensitive attributes', () => {
         return init(
             '<style>[disabled]{color:red}[data-state="READY" i]{color:blue}[type="TEXT"]{margin:0}[missing]{color:green}</style><input disabled data-state="ready" type="text">',
-            '<style>[disabled]{color:red}[data-state="READY" i]{color:blue}[type="TEXT"]{margin:0}</style><input disabled="" data-state="ready" type="text">',
+            '<style>[disabled]{color:red}[data-state="READY" i]{color:blue}[type="TEXT"]{margin:0}</style><input disabled data-state="ready" type="text">',
             options
         );
     });

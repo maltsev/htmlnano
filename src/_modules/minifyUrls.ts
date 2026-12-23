@@ -1,4 +1,4 @@
-import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
 import type RelateUrl from 'relateurl';
 import { decodeHTMLAttribute } from 'entities';
 import { Buffer } from 'node:buffer';
@@ -74,9 +74,9 @@ const processModuleOptions = (options: MinifyUrlsOptions) => {
     return false;
 };
 
-const isLinkRelCanonical = (node: HtmlElement) => {
+const isLinkRelCanonical = (node: HtmlElementNode) => {
     const { attrs } = node;
-    if (getTagName(node) !== 'link' || !attrs) return false;
+    if (getTagName(node) !== 'link') return false;
 
     for (const [attrName, attrValue] of Object.entries(attrs)) {
         if (attrName.toLowerCase() === 'rel' && typeof attrValue === 'string'
@@ -123,7 +123,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
         let hasBaseHref = false;
         tree.walk((node) => {
             if (node.type !== 'element') return node;
-            if (getTagName(node) === 'base' && node.attrs
+            if (getTagName(node) === 'base'
                 && Object.keys(node.attrs).some(name => name.toLowerCase() === 'href')) {
                 hasBaseHref = true;
             }
@@ -132,7 +132,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
 
         const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
         tree.walk((node) => {
-            if (node.type !== 'element' || !node.attrs) return node;
+            if (node.type !== 'element') return node;
 
             const tag = getTagName(node);
             if (!tag) return node;
@@ -151,7 +151,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                     value = minifyAttributeReferences(value, quoting);
                 }
                 const escaped = unquote ? escapeAttributeQuotes(value, quoting) : value;
-                const probe = { ...element, tag: 'div', attrs: { value: escaped }, content: [] };
+                const probe = { ...element, tag: 'div', attrs: { value: escaped }, children: [] };
                 return Buffer.byteLength(tree.render(probe, quoting));
             }
 
@@ -297,7 +297,7 @@ function relateUrlValue(relateUrl: RelateUrl, value: string, base: URL, getSize?
 }
 
 function minifyJavaScriptUrl(
-    node: HtmlElement,
+    node: HtmlElementNode,
     attrName: string,
     match: JavaScriptUrlMatch,
     terser: typeof import('terser') | null
@@ -327,7 +327,7 @@ function minifyJavaScriptUrl(
             const encoded = code.replace(/%/g, '%25')
                 .replace(/\t/g, '%09').replace(/\n/g, '%0A').replace(/\r/g, '%0D')
                 .replace(/&/g, '%26');
-            node.attrs![attrName] = match.leadingWhitespace + JAVASCRIPT_URL_PROTOCOL + encoded;
+            node.attrs[attrName] = match.leadingWhitespace + JAVASCRIPT_URL_PROTOCOL + encoded;
         })
         .catch(() => undefined);
 }

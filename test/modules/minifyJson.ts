@@ -319,7 +319,7 @@ describe('minifyJson attributes', () => {
             const result = await processHtml(html, options, {});
             expect(readAttributes(result.html)['data-json']).toBe(readAttributes(html)['data-json']);
         }
-        await init('<div data-json></div>', '<div data-json=""></div>', options);
+        await init('<div data-json></div>', '<div data-json></div>', options);
     });
 
     it('should still minify JSON scripts when attribute rules are supplied', () => {

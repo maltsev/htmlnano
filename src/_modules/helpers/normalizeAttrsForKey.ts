@@ -1,7 +1,7 @@
 import type { HtmlAttributes } from '../../types.js';
 
 type NormalizeAttrsForKeyConfig = {
-    baseAttrs?: Record<string, string | boolean>;
+    baseAttrs?: HtmlAttributes;
     booleanAttrs: Set<string>;
     skippedAttrs: Set<string>;
 };
@@ -10,10 +10,10 @@ export function normalizeAttrsForKey(
     attrs: HtmlAttributes,
     config: NormalizeAttrsForKeyConfig
 ) {
-    const normalized: Record<string, string | boolean> = { ...config.baseAttrs };
+    const normalized: HtmlAttributes = { ...config.baseAttrs };
 
-    for (const [key, value] of Object.entries(attrs || {})) {
-        if (config.skippedAttrs.has(key) || value === undefined) {
+    for (const [key, value] of Object.entries(attrs)) {
+        if (config.skippedAttrs.has(key)) {
             continue;
         }
 

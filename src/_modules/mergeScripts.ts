@@ -1,16 +1,16 @@
-import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
+import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import { extractTextContentFromNode, getTagName, hasCdata } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasOpaqueChildren } from '../helpers';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 import { getScriptType } from './helpers/getScriptType.js';
 
 function normalizeAsyncAttr(attrs: HtmlAttributes) {
     if (attrs.async === '') {
-        (attrs as Record<string, string | boolean>).async = true;
+        attrs.async = true;
     }
 
     if (attrs.nomodule === '') {
-        (attrs as Record<string, string | boolean>).nomodule = true;
+        attrs.nomodule = true;
     }
 }
 
@@ -69,7 +69,7 @@ function needsScriptBoundary(scriptContent: string) {
 // Moving code across another script or markup changes execution order or the
 // DOM available when it runs (including a meta CSP's position).
 function mergeScriptsInScope(nodes: HtmlNode[]) {
-    let previousScript: HtmlElement | null = null;
+    let previousScript: HtmlElementNode | null = null;
     let previousIndex = -1;
     let previousKey: string | null = null;
 
@@ -84,20 +84,18 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
 
             // Inert and foreign content does not follow HTML script execution
             // rules. Leave its scripts untouched, including nested descendants.
-            if (node.type === 'element'
-                && !untouchedTags.has(getTagName(node))
-                && node.content) {
-                mergeScriptsInScope(node.content);
+            if (node.type === 'element' && !untouchedTags.has(getTagName(node))) {
+                mergeScriptsInScope(node.children);
             }
 
             return;
         }
 
-        normalizeAsyncAttr(node.attrs || {});
-        const nodeAttrs = normalizeScriptAttrs(node.attrs || {});
+        normalizeAsyncAttr(node.attrs);
+        const nodeAttrs = normalizeScriptAttrs(node.attrs);
         const scriptType = getScriptType(nodeAttrs);
         if ('src' in nodeAttrs || 'integrity' in nodeAttrs
-            || hasCdata(node) || !isMergeableScriptType(scriptType)
+            || hasOpaqueChildren(node) || !isMergeableScriptType(scriptType)
             || needsScriptBoundary(extractTextContentFromNode(node))) {
             previousScript = null;
             previousKey = null;
@@ -113,8 +111,7 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
                 // HTML close comments in the next script. No lexer is needed.
                 scriptContent += '\n;\n';
 
-                node.content ??= [];
-                node.content.unshift({ type: 'text', value: scriptContent });
+                node.children.unshift({ type: 'text', value: scriptContent });
             }
 
             nodes[previousIndex] = { type: 'text', value: '' };

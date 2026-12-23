@@ -1,4 +1,4 @@
-import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { ExtractorResultDetailed, Options as PurgeCSSOptions } from 'purgecss';
@@ -27,8 +27,8 @@ function warnAboutUncss(options: Partial<HtmlnanoOptions>) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss has no types
-function processStyleNodeUnCSS(html: string, styleNode: HtmlElement, uncssOptions: object, uncss: any) {
-    const css = extractCssFromStyleNode(styleNode)!;
+function processStyleNodeUnCSS(html: string, styleNode: HtmlElementNode, uncssOptions: object, uncss: any) {
+    const css = extractCssFromStyleNode(styleNode);
     const { strippedCss, isCdataWrapped } = stripCssCdata(css);
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- uncss no types
@@ -37,14 +37,14 @@ function processStyleNodeUnCSS(html: string, styleNode: HtmlElement, uncssOption
     });
 }
 
-function updateStyleNode(styleNode: HtmlElement, css: string, isCdataWrapped: boolean): void {
+function updateStyleNode(styleNode: HtmlElementNode, css: string, isCdataWrapped: boolean): void {
     // Removing unused rules may have left the style tag empty.
     if (css.trim().length === 0) {
         styleNode.tag = false;
-        styleNode.content = [];
+        styleNode.children = [];
         return;
     }
-    styleNode.content = [{ type: 'text', value: wrapCssCdata(css, isCdataWrapped) }];
+    styleNode.children = [{ type: 'text', value: wrapCssCdata(css, isCdataWrapped) }];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss callback uses untyped args
@@ -87,7 +87,7 @@ function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
 
     tree.walk((node) => {
         if (node.type !== 'element') return node;
-        for (const [name, rawValue] of Object.entries(node.attrs ?? {})) {
+        for (const [name, rawValue] of Object.entries(node.attrs)) {
             const attributeName = tree.options?.xmlMode ? name : name.toLowerCase();
             attributeNames.add(attributeName);
             if (typeof rawValue !== 'string') {
@@ -119,8 +119,8 @@ function purgeFromHtml(tree: HtmlTree): ExtractorResultDetailed {
     };
 }
 
-function processStyleNodePurgeCSS(tree: HtmlTree, styleNode: HtmlElement, purgecssOptions: object, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
-    const css = extractCssFromStyleNode(styleNode)!;
+function processStyleNodePurgeCSS(tree: HtmlTree, styleNode: HtmlElementNode, purgecssOptions: object, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
+    const css = extractCssFromStyleNode(styleNode);
     const { strippedCss, isCdataWrapped } = stripCssCdata(css);
     return runPurgecss(tree, strippedCss, purgecssOptions, purgecss, selectors)
         .then((css) => {
@@ -139,7 +139,7 @@ function runPurgecss(tree: HtmlTree, css: string, userOptions: Partial<PurgeCSSO
         // Keep selectors for attributes present in the HTML, regardless of value.
         dynamicAttributes: [...(userOptions.dynamicAttributes ?? []), ...selectors.attributes.names],
         content: [{
-            raw: tree.render(),
+            raw: tree.render(tree),
             extension: 'html'
         }],
         css: [{
@@ -173,7 +173,7 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
         if (getTagName(node) === 'style' && isCssStyleType(node)) {
             styleCount += 1;
         }
-        if (Object.entries(node.attrs ?? {}).some(([name, value]) => name.toLowerCase() === 'style' && typeof value === 'string' && value.trim())) {
+        if (Object.entries(node.attrs).some(([name, value]) => name.toLowerCase() === 'style' && typeof value === 'string' && value.trim())) {
             hasInlineStyles = true;
         }
         return node;
@@ -228,8 +228,8 @@ export const removeUnusedCssModule: HtmlnanoModule<RemoveUnusedCssOptions> = {
                             .catch(preserveInvalidCss));
                     }
                 }
-                if (node.content) {
-                    visit(node.content);
+                if (node.children.length) {
+                    visit(node.children);
                 }
             }
         }

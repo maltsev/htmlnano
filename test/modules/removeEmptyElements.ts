@@ -101,9 +101,8 @@ describe('removeEmptyElements', () => {
     it('should keep machine-readable timestamps in the default and presentational modes', async () => {
         const url = new URL('../fixtures/benchmark-correctness/empty-element.html', import.meta.url);
         const html = readFileSync(url, 'utf8').trimEnd();
-        const expected = html.replace(' itemscope>', ' itemscope="">');
-        await init(html, expected, { removeEmptyElements: true });
-        await init(html, expected, { removeEmptyElements: { removeWithAttributes: 'presentational' } });
+        await init(html, html, { removeEmptyElements: true });
+        await init(html, html, { removeEmptyElements: { removeWithAttributes: 'presentational' } });
     });
 
     it('should remove empty elements with attributes when enabled', () => {

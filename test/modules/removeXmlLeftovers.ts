@@ -139,7 +139,7 @@ describe('removeXmlLeftovers', () => {
 
     it('should preserve valueless language attributes', () => {
         const html = '<p lang xml:lang></p>';
-        return initIdempotent(html, html, options, { recognizeNoValueAttribute: true });
+        return initIdempotent(html, html, options);
     });
 
     it('should be enabled by the max preset', () => {

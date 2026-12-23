@@ -1,8 +1,6 @@
-import type { HtmlElement, HtmlNode, HtmlTree } from '../../types.js';
+import type { HtmlElementNode, HtmlNode, HtmlTree } from '../../types.js';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 import { getTagName } from '../../helpers.js';
-
-type ForeignCandidate = HtmlElement & { closeAs?: 'slash' };
 
 // The parser ignores self-closing slashes on these integration points
 // and their descendants, unless it enters another SVG or MathML root.
@@ -12,7 +10,7 @@ const htmlIntegrationPoints = new Set([
 
 const marker = '<!--htmlnano:empty-foreign-element-->';
 
-function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candidates: Set<ForeignCandidate>) {
+function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candidates: Set<HtmlElementNode>) {
     for (const node of nodes) {
         if (node.type !== 'element') continue;
 
@@ -20,22 +18,22 @@ function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candida
         const foreignContent = tag === 'svg' || tag === 'math'
             || inForeignContent && !htmlIntegrationPoints.has(tag);
 
-        const { content } = node;
-        if (content?.some(child => child.type !== 'text' || child.value !== '')) {
-            collectCandidates(content, foreignContent, candidates);
-        } else if (tag && foreignContent && !(node as ForeignCandidate).closeAs) {
+        const { children } = node;
+        if (children.some(child => child.type !== 'text' || child.value !== '')) {
+            collectCandidates(children, foreignContent, candidates);
+        } else if (tag && foreignContent && !node.closeAs) {
             candidates.add(node);
         }
     }
 }
 
 /** Place markers on a copy so the original content stays intact. */
-function markCandidates(nodes: HtmlNode[], candidates: Set<ForeignCandidate>): HtmlNode[] {
+function markCandidates(nodes: HtmlNode[], candidates: Set<HtmlElementNode>): HtmlNode[] {
     return nodes.map((node) => {
         if (node.type !== 'element') return node;
-        if (candidates.has(node)) return { ...node, content: [{ type: 'comment', value: marker }] };
-        const { content } = node;
-        return { ...node, content: content && markCandidates(content, candidates) };
+        if (candidates.has(node)) return { ...node, children: [{ type: 'raw', value: marker }] };
+        const { children } = node;
+        return { ...node, children: markCandidates(children, candidates) };
     });
 }
 
@@ -63,7 +61,7 @@ export async function selfCloseForeignElements(tree: HtmlTree) {
     if (!options || options.xmlMode || options.singleTags
         || (options.closingSingleTag !== undefined && options.closingSingleTag !== 'closeAs')) return;
 
-    const candidates = new Set<ForeignCandidate>();
+    const candidates = new Set<HtmlElementNode>();
     collectCandidates(tree, false, candidates);
     if (!candidates.size) return;
 

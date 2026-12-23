@@ -1,6 +1,6 @@
-import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
+import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import { extractTextContentFromNode, getTagName, hasCdata, isEventHandler, optionalImport } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isEventHandler, optionalImport } from '../helpers';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
 import { getScriptType } from './helpers/getScriptType.js';
 
@@ -20,7 +20,7 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
 
         tree.walk((node) => {
             if (node.type !== 'element') return node;
-            const nodeAttrs = normalizeScriptAttrs(node.attrs || {}, tree.options?.decodeEntities === true);
+            const nodeAttrs = normalizeScriptAttrs(node.attrs, tree.options?.decodeEntities === true);
 
             /**
          * Skip SRI
@@ -50,7 +50,7 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions> = {
                 }
             }
 
-            if (node.attrs) {
+            if (Object.keys(node.attrs).length) {
                 promises.push(...processNodeWithOnAttrs(node, terserOptions, terser, tree.options?.decodeEntities === true));
             }
 
@@ -168,7 +168,7 @@ function analyzeTreeQuotes(tree: HtmlTree) {
     let hasMixedQuotes = false;
 
     tree.walk((node) => {
-        if (node.type !== 'element' || !node.attrs) {
+        if (node.type !== 'element') {
             return node;
         }
 
@@ -208,13 +208,13 @@ function collectSvgScripts(nodes: HtmlNode[], inSvg = false, scripts = new WeakS
         const tag = getTagName(node);
         const svgContent = tag === 'svg' || (inSvg && !['foreignobject', 'desc', 'title', 'math'].includes(tag));
         if (svgContent && tag === 'script') scripts.add(node);
-        if (node.content) collectSvgScripts(node.content, svgContent, scripts);
+        if (node.children.length) collectSvgScripts(node.children, svgContent, scripts);
     }
     return scripts;
 }
 
-function processScriptNode(scriptNode: HtmlElement, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {
-    if (hasCdata(scriptNode)) return;
+function processScriptNode(scriptNode: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {
+    if (hasOpaqueChildren(scriptNode)) return;
     let js = extractTextContentFromNode(scriptNode).trim();
     if (!js.length) {
         return;
@@ -259,7 +259,7 @@ function processScriptNode(scriptNode: HtmlElement, terserOptions: MinifyOptions
                 return;
             }
 
-            scriptNode.content = [{ type: 'text', value: content }];
+            scriptNode.children = [{ type: 'text', value: content }];
         })
         .catch((error: unknown) => {
             if (isTerserParseError(error)) return;
@@ -267,13 +267,10 @@ function processScriptNode(scriptNode: HtmlElement, terserOptions: MinifyOptions
         });
 }
 
-function processNodeWithOnAttrs(node: HtmlElement, terserOptions: MinifyOptions, terser: typeof import('terser'), decoded = false) {
+function processNodeWithOnAttrs(node: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser'), decoded = false) {
     const onAttrTerserOptions = resolveOnAttrTerserOptions(terserOptions);
 
     const promises: Promise<void>[] = [];
-    if (!node.attrs) {
-        return promises;
-    }
 
     for (const attrName in node.attrs) {
         if (!isEventHandler(attrName, node.tag || undefined)) {
@@ -292,7 +289,7 @@ function processNodeWithOnAttrs(node: HtmlElement, terserOptions: MinifyOptions,
                 if (code !== undefined) {
                     // Encode ampersands so newly printed character references
                     // cannot become quotes or executable code in the browser.
-                    node.attrs![attrName] = code.replace(/&/g, '&amp;');
+                    node.attrs[attrName] = code.replace(/&/g, '&amp;');
                 }
             })
             .catch((error: unknown) => {

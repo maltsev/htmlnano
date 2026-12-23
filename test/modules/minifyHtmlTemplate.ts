@@ -235,7 +235,7 @@ describe('minifyHtmlTemplate', () => {
     for (const attr of ['INTEGRITY="hash"', 'Integrity', 'SRC="tpl.html"', 'Src=""']) {
         it(`should skip mixed-case script templates with ${attr}`, () => {
             const html = `<SCRIPT TYPE="text/html" ${attr}> <div>  x  </div> </SCRIPT>`;
-            return init(html, html.replace(' Integrity>', ' Integrity="">'), {
+            return init(html, html, {
                 collapseWhitespace: 'conservative',
                 minifyHtmlTemplate: true
             });

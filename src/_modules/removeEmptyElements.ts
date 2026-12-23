@@ -1,4 +1,4 @@
-import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
@@ -127,12 +127,12 @@ function normalizeOptions(moduleOptions: Partial<RemoveEmptyElementsConfig>): No
     };
 }
 
-function hasAttributes(node: HtmlElement) {
-    return !!node.attrs && Object.keys(node.attrs).length > 0;
+function hasAttributes(node: HtmlElementNode) {
+    return Object.keys(node.attrs).length > 0;
 }
 
-function hasOnlyAllowedAttributes(node: HtmlElement, allowedAttributes: string[]) {
-    return Object.keys(node.attrs || {})
+function hasOnlyAllowedAttributes(node: HtmlElementNode, allowedAttributes: string[]) {
+    return Object.keys(node.attrs)
         .every(attribute => allowedAttributes.includes(attribute.toLowerCase()));
 }
 
@@ -140,16 +140,12 @@ function isCustomElement(tag: string) {
     return tag.includes('-');
 }
 
-function isEmptyContent(content: HtmlElement['content'], ignoreComments: boolean) {
-    if (!content) {
-        return true;
-    }
-
+function isEmptyContent(content: HtmlElementNode['children'], ignoreComments: boolean) {
     return content.every(child => child.type === 'text' && child.value === ''
         || ignoreComments && isComment(child) && !isConditionalComment(child.value.toLowerCase()));
 }
 
-function shouldRemoveNode(node: HtmlElement, options: NormalizedOptions) {
+function shouldRemoveNode(node: HtmlElementNode, options: NormalizedOptions) {
     const tag = getTagName(node);
     if (!tag) {
         return false;
@@ -160,7 +156,7 @@ function shouldRemoveNode(node: HtmlElement, options: NormalizedOptions) {
     }
 
     // External scripts execute even with no inline content, in every mode.
-    if (tag === 'script' && Object.keys(node.attrs || {}).some(attribute => attribute.toLowerCase() === 'src')) {
+    if (tag === 'script' && Object.keys(node.attrs).some(attribute => attribute.toLowerCase() === 'src')) {
         return false;
     }
 
@@ -177,7 +173,7 @@ function shouldRemoveNode(node: HtmlElement, options: NormalizedOptions) {
         return false;
     }
 
-    return isEmptyContent(node.content, !textElements.has(tag));
+    return isEmptyContent(node.children, !textElements.has(tag));
 }
 
 function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPlaintext: boolean }) {
@@ -210,8 +206,8 @@ function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPl
             continue;
         }
 
-        if (node.content && !textElements.has(tag)) {
-            node.content = pruneNodes(node.content, options, state);
+        if (!textElements.has(tag)) {
+            node.children = pruneNodes(node.children, options, state);
         }
 
         if (shouldRemoveNode(node, options)) {

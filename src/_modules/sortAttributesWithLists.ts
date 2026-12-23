@@ -102,7 +102,7 @@ function walkListAttributes(
     walkFn: (nodeAttrs: HtmlAttributes, attrName: string, attrValues: string) => void
 ) {
     tree.walk((node) => {
-        if (node.type !== 'element' || !node.attrs) {
+        if (node.type !== 'element') {
             return node;
         }
 
@@ -123,7 +123,7 @@ function walkListAttributes(
                 if (operations.size > 1) return;
             }
 
-            walkFn(node.attrs!, attrName, attrValues);
+            walkFn(node.attrs, attrName, attrValues);
         });
 
         return node;

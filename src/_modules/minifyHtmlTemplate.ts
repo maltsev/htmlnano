@@ -1,12 +1,7 @@
 import { process as processHtml } from '../index.js';
-import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
+import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
-
-type NormalizedRule = {
-    tag: string;
-    attrs?: Record<string, string | boolean>;
-};
 
 const textElements = new Set([
     'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
@@ -61,17 +56,18 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                 const nodeInShadowRoot = inShadowRoot || isDeclarativeShadowTemplate(node);
                 const attrs = normalizeNodeAttrs(node);
                 if (!minify || !matchesTemplateRule(node, attrs, rules)) {
-                    if (!textElements.has(tag) && node.content) {
-                        visit(node.content, minify, nodeInShadowRoot);
+                    if (!textElements.has(tag)) {
+                        visit(node.children, minify, nodeInShadowRoot);
                     }
                     continue;
                 }
 
-                const content = node.content;
+                const content = node.children;
                 const isTextElement = textElements.has(tag);
                 // Scan native template subtrees for plaintext without scheduling
                 // their nested templates for a second, concurrent inner run.
-                if (!isTextElement && content) visit(content, false);
+                if (!isTextElement) visit(content, false);
+                if (isTextElement && content.some(child => child.type === 'raw')) continue;
 
                 if (hasOwn(attrs, 'integrity')) {
                     continue;
@@ -81,7 +77,7 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                     continue;
                 }
 
-                if (!content?.some(child => child.type !== 'text' || child.value.trim().length > 0)) {
+                if (!content.some(child => child.type !== 'text' || child.value.trim().length > 0)) {
                     continue;
                 }
 
@@ -94,8 +90,8 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                         }
                         // Keep parsed HTML as nodes so later content handlers do
                         // not interpret serialized attribute values as text.
-                        node.content = isTextElement
-                            ? [{ type: 'text', value: result.html }]
+                        node.children = isTextElement
+                            ? [{ type: 'raw', value: result.html }]
                             : [...result.tree];
                     });
 
@@ -121,7 +117,7 @@ function hasUnsafeTextContent(tag: string, html: string): boolean {
     return tag === 'script' && /<!--[\s\S]*<script(?=[\t\n\f\r />])/i.test(html);
 }
 
-function resolveTemplateRules(moduleOptions: MinifyHtmlTemplateOptions | undefined): NormalizedRule[] {
+function resolveTemplateRules(moduleOptions: MinifyHtmlTemplateOptions | undefined): HtmlnanoTemplateRule[] {
     if (!moduleOptions || moduleOptions === true) {
         return normalizeRules(defaultRules);
     }
@@ -133,8 +129,8 @@ function resolveTemplateRules(moduleOptions: MinifyHtmlTemplateOptions | undefin
     return normalizeRules(defaultRules);
 }
 
-function normalizeRules(rules: HtmlnanoTemplateRule[]): NormalizedRule[] {
-    const normalized: NormalizedRule[] = [];
+function normalizeRules(rules: HtmlnanoTemplateRule[]): HtmlnanoTemplateRule[] {
+    const normalized: HtmlnanoTemplateRule[] = [];
 
     for (const rule of rules) {
         const resolved = normalizeRule(rule);
@@ -146,20 +142,20 @@ function normalizeRules(rules: HtmlnanoTemplateRule[]): NormalizedRule[] {
     return normalized;
 }
 
-function normalizeRule(rule: HtmlnanoTemplateRule): NormalizedRule | null {
+function normalizeRule(rule: HtmlnanoTemplateRule): HtmlnanoTemplateRule | null {
     if (rule && typeof rule === 'object') {
         if (typeof rule.tag !== 'string' || !rule.tag.trim()) {
             return null;
         }
 
-        const attrs: Record<string, string | boolean> = {};
+        const attrs: HtmlAttributes = {};
 
         if (rule.attrs && typeof rule.attrs === 'object') {
             for (const [name, value] of Object.entries(rule.attrs)) {
                 if (typeof name !== 'string' || !name.trim()) {
                     continue;
                 }
-                attrs[name.toLowerCase()] = value ?? true;
+                attrs[name.toLowerCase()] = value;
             }
         }
 
@@ -172,7 +168,7 @@ function normalizeRule(rule: HtmlnanoTemplateRule): NormalizedRule | null {
     return null;
 }
 
-function matchesTemplateRule(node: HtmlElement, attrs: Record<string, string | boolean | void>, rules: NormalizedRule[]): boolean {
+function matchesTemplateRule(node: HtmlElementNode, attrs: HtmlAttributes, rules: HtmlnanoTemplateRule[]): boolean {
     const tag = getTagName(node);
     if (!tag) {
         return false;
@@ -215,12 +211,8 @@ function matchesTemplateRule(node: HtmlElement, attrs: Record<string, string | b
     return false;
 }
 
-function normalizeNodeAttrs(node: HtmlElement): Record<string, string | boolean | void> {
-    if (!node.attrs) {
-        return {};
-    }
-
-    const normalized: Record<string, string | boolean | void> = {};
+function normalizeNodeAttrs(node: HtmlElementNode): HtmlAttributes {
+    const normalized: HtmlAttributes = {};
     for (const [key, value] of Object.entries(node.attrs)) {
         normalized[key.toLowerCase()] = value;
     }
@@ -228,7 +220,7 @@ function normalizeNodeAttrs(node: HtmlElement): Record<string, string | boolean 
     return normalized;
 }
 
-function normalizeAttrValue(attrName: string, value: string | boolean | void): string | boolean | void {
+function normalizeAttrValue(attrName: string, value: HtmlAttributes[string]): HtmlAttributes[string] {
     if (typeof value !== 'string') {
         return value;
     }

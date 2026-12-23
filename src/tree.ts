@@ -6,7 +6,7 @@ function visit(nodes: HtmlNode[], callback: (node: HtmlNode) => HtmlNode): void 
     for (let i = 0; i < nodes.length; i++) {
         const node = callback(nodes[i]);
         nodes[i] = node;
-        if (node.type === 'element' && node.content) visit(node.content, callback);
+        if (node.type === 'element') visit(node.children, callback);
     }
 }
 

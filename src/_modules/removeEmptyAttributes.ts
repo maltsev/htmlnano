@@ -113,15 +113,11 @@ export const removeEmptyAttributesModule: HtmlnanoModule = {
                         && (safeAttr === null || (tagName && safeAttr.includes(tagName)))
                     )
                 ) {
-                    if (attrValue === null || attrValue === undefined) {
-                        delete newAttrs[attrName];
-                    } else if (
-                        typeof attrValue === 'string'
-                        && (
-                            attrValue === ''
-                            || (eventHandler && attrValue.trim() === '')
-                            || (whitespaceOnlyAttrs.has(normalizedAttrName) && /^[\t\n\f\r ]*$/.test(attrValue))
-                        )
+                    if (
+                        attrValue === true
+                        || attrValue === ''
+                        || (eventHandler && attrValue.trim() === '')
+                        || (whitespaceOnlyAttrs.has(normalizedAttrName) && /^[\t\n\f\r ]*$/.test(attrValue))
                     ) {
                         delete newAttrs[attrName];
                     }

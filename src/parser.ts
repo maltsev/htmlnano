@@ -5,7 +5,6 @@ import type { HtmlElement, HtmlNode, SourcePosition } from './types.js';
 export interface ParserOptions extends HtmlParserOptions {
     directives?: { name: string | RegExp; start: string; end: string }[];
     sourceLocations?: boolean;
-    recognizeNoValueAttribute?: boolean;
 }
 
 // Events arrive in source order. Only scan for line breaks when locations are requested.
@@ -41,23 +40,21 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
     function children(): HtmlNode[] {
         const parent = stack[stack.length - 1];
         if (!parent) return root;
-        return parent.content ??= [];
+        return parent.children;
     }
 
     const reader = new Parser({
         onattribute(name, value, quote) {
             // First occurrence wins, including for attributes without a value.
             if (attributes.has(name)) return;
-            attributes.set(name, options.recognizeNoValueAttribute && quote === undefined
+            attributes.set(name, quote === undefined
                 ? true
                 : value.replace(/&quot;/g, '"'));
         },
         onopentag(tag) {
-            const node: HtmlElement = { type: 'element', tag };
-            if (attributes.size) {
-                node.attrs = Object.fromEntries(attributes);
-                attributes.clear();
-            }
+            const attrs = attributes.size ? Object.fromEntries(attributes) : {};
+            attributes.clear();
+            const node: HtmlElement = { type: 'element', tag, attrs, children: [] };
             if (position) {
                 lastOpenEnd = reader.endIndex;
                 node.location = { start: position(reader.startIndex), end: position(reader.endIndex) };
@@ -94,7 +91,7 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
             }
         },
         oncomment(text) {
-            children().push({ type: 'comment', value: `<!--${text}-->` });
+            children().push({ type: 'comment', value: text });
         },
         onprocessinginstruction(name, data) {
             const key = name.toLowerCase();
@@ -103,7 +100,7 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
                 return;
             }
             const directive = directives?.find(({ name }) => typeof name === 'string' ? name === key : name.test(key));
-            if (directive) children().push({ type: 'text', value: directive.start + data + directive.end });
+            if (directive) children().push({ type: 'raw', value: directive.start + data + directive.end });
         }
     }, {
         lowerCaseTags: false,

@@ -51,7 +51,7 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
                 // Account for HTML escaping and quote selection before
                 // automatically rewriting a value. Explicit rules retain
                 // their existing behavior even when serialization grows.
-                const probe = { ...node, tag: 'div', attrs: { [name]: value }, content: [] };
+                const probe = { ...node, tag: 'div', attrs: { [name]: value }, children: [] };
                 const before = tree.render(probe, tree.options);
                 probe.attrs[name] = encoded;
                 const after = tree.render(probe, tree.options);
@@ -68,11 +68,11 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
             }
 
             // Skip SRI, reasons are documented in "minifyJs" module
-            if (node.attrs && 'integrity' in node.attrs) {
+            if ('integrity' in node.attrs) {
                 return content;
             }
 
-            const nodeType = node.attrs && typeof node.attrs.type === 'string'
+            const nodeType = typeof node.attrs.type === 'string'
                 ? normalizeMimeType(node.attrs.type)
                 : undefined;
 

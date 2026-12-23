@@ -1,6 +1,6 @@
-import type { HtmlCdata, HtmlComment, HtmlDoctype, HtmlText } from './types.js';
+import type { HtmlAttributes, HtmlNode, HtmlElement } from './types.js';
 
-type ClosingStyle = 'default' | 'slash' | 'tag';
+type ClosingStyle = NonNullable<HtmlElement['closeAs']>;
 
 export interface RenderOptions {
     singleTags?: (string | RegExp)[];
@@ -10,17 +10,6 @@ export interface RenderOptions {
     /** 0 selects automatically, 1 uses single quotes, 2 uses double quotes. */
     quoteStyle?: 0 | 1 | 2;
 }
-
-type Attributes = Record<string, string | number | boolean | null | void>;
-
-// Minifier passes can leave fragments, tagless wrappers and deleted nodes.
-type RenderNode = HtmlText | HtmlComment | HtmlDoctype | HtmlCdata | string | number | false | null | undefined | RenderNode[] | {
-    type?: 'element';
-    tag?: string | boolean | void;
-    attrs?: Attributes | void;
-    content?: RenderNode;
-    closeAs?: ClosingStyle;
-};
 
 const voidTags = new Set([
     'area', 'base', 'br', 'col', 'command', 'embed', 'hr', 'img', 'input',
@@ -48,22 +37,21 @@ function useJsonQuotes(value: string): boolean {
     return compact.startsWith('{') && compact.endsWith('}') && compact.lastIndexOf('":') > compact.indexOf('"');
 }
 
-function renderAttributes(attrs: Attributes, options: RenderOptions): string {
+function renderAttributes(attrs: HtmlAttributes, options: RenderOptions): string {
     let html = '';
     for (const [name, value] of Object.entries(attrs)) {
         if (value === true) {
             html += ` ${name}`;
             continue;
         }
-        if (typeof value !== 'string' && typeof value !== 'number') continue;
 
-        const json = typeof value === 'string' && useJsonQuotes(value);
-        if (!json && typeof value === 'string' && options.quoteAllAttributes === false && !/[\t\n\f\r "'`=<>]/.test(value)) {
+        const json = useJsonQuotes(value);
+        if (!json && options.quoteAllAttributes === false && !/[\t\n\f\r "'`=<>]/.test(value)) {
             html += value ? ` ${name}=${value}` : ` ${name}`;
             continue;
         }
 
-        let text = String(value);
+        let text = value;
         if (!json && options.replaceQuote !== false) text = text.replace(/"/g, '&quot;');
         const single = json || options.quoteStyle === 1 || (options.quoteStyle === 0 && text.includes('"'));
         if (single) {
@@ -76,30 +64,36 @@ function renderAttributes(attrs: Attributes, options: RenderOptions): string {
 }
 
 /** Serialize parsed markup as-is, without normalizing or mutating the tree. */
-export function render(node?: RenderNode, options: RenderOptions = {}): string {
-    if (node == null || node === false) return '';
-    if (typeof node === 'string') return node;
-    if (typeof node === 'number') return Number.isNaN(node) ? '' : String(node);
-    if (Array.isArray(node)) {
-        let html = '';
-        for (const child of node) html += render(child, options);
-        return html;
-    }
+export function render(node: HtmlNode | HtmlNode[], options: RenderOptions = {}): string {
+    return Array.isArray(node) ? renderChildren(node, options) : renderNode(node, options);
+}
+
+function renderChildren(nodes: HtmlNode[], options: RenderOptions): string {
+    let html = '';
+    for (const child of nodes) html += renderNode(child, options);
+    return html;
+}
+
+function renderNode(node: HtmlNode, options: RenderOptions): string {
     switch (node.type) {
-        case 'text':
         case 'comment':
+            return '<!--' + node.value + '-->';
+        case 'text':
+        case 'raw':
         case 'doctype':
         case 'cdata':
             return node.value;
         case 'element':
-        case undefined:
             break;
+        default:
+            throw new TypeError('Expected an HTML node');
     }
-    if (node.tag === false) return render(node.content, options);
 
-    const tag = typeof node.tag === 'string' ? node.tag : 'div';
-    const start = '<' + tag + (node.attrs ? renderAttributes(node.attrs, options) : '');
-    const content = render(node.content, options);
+    const { tag, attrs, children } = node;
+    const content = renderChildren(children, options);
+    if (tag === false) return content;
+
+    const start = '<' + tag + renderAttributes(attrs, options);
     const closing = options.closingSingleTag === 'closeAs' ? node.closeAs : options.closingSingleTag;
 
     // Single tags can still carry trailing content. Optional end tags also

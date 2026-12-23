@@ -2,22 +2,34 @@ import { expect } from 'expect';
 import { render } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 
+import type { HtmlElement, HtmlAttributes, HtmlNode } from '../dist/index.mjs';
+
+function element(tag: string, attrs: HtmlAttributes = {}, children: HtmlNode[] = []): HtmlElement {
+    return { type: 'element', tag, attrs, children };
+}
+
 describe('render', () => {
-    it('preserves raw text, nested fragments and scalar content without mutating nodes', () => {
-        const node = Object.freeze({ tag: 'script', content: 'a < b && c' });
-        const tree = ['<!--x-->', [node, { tag: false, content: [0, false as const, NaN, null, undefined, '&amp;'] }], {}];
-        expect(render(tree)).toBe('<!--x--><script>a < b && c</script>0&amp;<div></div>');
-        expect(node.content).toBe('a < b && c');
+    it('renders a flat list of native nodes without mutating them', () => {
+        const node = Object.freeze(element('script', {}, [{ type: 'text', value: 'a < b && c' }]));
+        expect(render([{ type: 'comment', value: 'x' }, node, { type: 'raw', value: '<svg/>' }]))
+            .toBe('<!--x--><script>a < b && c</script><svg/>');
+        expect(node.children).toEqual([{ type: 'text', value: 'a < b && c' }]);
+    });
+
+    it('rejects scalars, untyped objects and nested fragments', () => {
+        for (const invalid of [false, 0, 'markup', {}, { tag: 'p' }, [element('br')]]) {
+            expect(() => render([invalid as HtmlNode])).toThrow(TypeError);
+        }
     });
 
     it('quotes attributes by default and omits only safe quotes when requested', () => {
-        const node = { tag: 'INPUT', attrs: { disabled: true, hidden: false, id: 'a', value: '', title: 'x y', size: 2 } };
+        const node = element('INPUT', { disabled: true, id: 'a', value: '', title: 'x y', size: '2' });
         expect(render(node)).toBe('<INPUT disabled id="a" value="" title="x y" size="2">');
-        expect(render(node, { quoteAllAttributes: false })).toBe('<INPUT disabled id=a value title="x y" size="2">');
+        expect(render(node, { quoteAllAttributes: false })).toBe('<INPUT disabled id=a value title="x y" size=2>');
     });
 
     it('chooses attribute delimiters after double-quote replacement', () => {
-        const node = { tag: 'img', attrs: { alt: 'say "hi"' } };
+        const node = element('img', { alt: 'say "hi"' });
         expect(render(node, { quoteStyle: 0 })).toBe('<img alt="say &quot;hi&quot;">');
         expect(render(node, { quoteStyle: 0, replaceQuote: false })).toBe(`<img alt='say "hi"'>`);
         expect(render(node, { quoteStyle: 1 })).toBe(`<img alt='say &quot;hi&quot;'>`);
@@ -25,20 +37,23 @@ describe('render', () => {
 
     it('protects apostrophes inside single-quoted JSON and keeps plain arrays double-quoted', () => {
         const attrs = { data: `[{"name":"O'Brien"}]`, list: '[1,2]' };
-        expect(render({ tag: 'br', attrs })).toBe(`<br data='[{"name":"O&#39;Brien"}]' list="[1,2]">`);
+        expect(render(element('br', attrs))).toBe(`<br data='[{"name":"O&#39;Brien"}]' list="[1,2]">`);
     });
 
     it('combines custom names and patterns with built-in void tags', () => {
         const pattern = /^x-/g;
-        const nodes = [{ tag: 'br' }, { tag: 'Icon' }, { tag: 'x-a' }, { tag: 'x-b' }];
+        const nodes = ['br', 'Icon', 'x-a', 'x-b'].map(tag => element(tag));
         expect(render(nodes, { singleTags: ['icon', pattern], closingSingleTag: 'slash' }))
             .toBe('<br /><Icon /><x-a /><x-b />');
         expect(pattern.lastIndex).toBe(0);
-        expect(render({ tag: 'br', content: 'tail' }, { closingSingleTag: 'tag' })).toBe('<br></br>tail');
+        expect(render(element('br', {}, [{ type: 'text', value: 'tail' }]), { closingSingleTag: 'tag' })).toBe('<br></br>tail');
     });
 
     it('uses node-specific closing styles only in closeAs mode', () => {
-        const nodes = [{ tag: 'li', closeAs: 'default' as const, content: 'item' }, { tag: 'path', closeAs: 'slash' as const }];
+        const nodes: HtmlElement[] = [
+            { ...element('li', {}, [{ type: 'text', value: 'item' }]), closeAs: 'default' },
+            { ...element('path'), closeAs: 'slash' }
+        ];
         expect(render(nodes)).toBe('<li>item</li><path></path>');
         expect(render(nodes, { closingSingleTag: 'closeAs' })).toBe('<li>item<path />');
     });
@@ -52,7 +67,7 @@ describe('render', () => {
         expect(quoted.tree).toHaveProperty('render', render);
         expect(quoted.html).toBe(source);
         expect(bare.html).toBe('<p id=a>text</p>');
-        quoted.tree[0] = { type: 'element', tag: 'p', content: [{ type: 'text', value: 'changed' }] };
+        quoted.tree[0] = element('p', {}, [{ type: 'text', value: 'changed' }]);
         expect(quoted.html).toBe('<p>changed</p>');
     });
 });

@@ -178,9 +178,9 @@ describe('minifyUrls', () => {
             const resolveSet = (value: string) => parseSrcset(decodeHTMLAttribute(value), { strict: true })
                 .map(item => ({ ...item, url: new URL(item.url, base).href }));
             return {
-                src: new URL(decodeHTMLAttribute(img.attrs!.src as string), base).href,
-                srcset: resolveSet(img.attrs!.srcset as string),
-                imagesrcset: resolveSet(link.attrs!.imagesrcset as string)
+                src: new URL(decodeHTMLAttribute(img.attrs.src as string), base).href,
+                srcset: resolveSet(img.attrs.srcset as string),
+                imagesrcset: resolveSet(link.attrs.imagesrcset as string)
             };
         }
 
@@ -366,7 +366,7 @@ describe('minifyUrls', () => {
             const html = `<a href="javascript:${encodeURIComponent(source)}">link</a>`;
             const result = await htmlnano.process(html, { minifyUrls: 'https://example.com/' }, {});
             const node = htmlnano.parser(result.html)[0] as HtmlElement;
-            const attr = node.attrs!.href as string;
+            const attr = node.attrs.href as string;
             const code = decodeURIComponent(decodeHTMLAttribute(attr).slice('javascript:'.length));
             const originalContext: Record<string, unknown> = {};
             const minifiedContext: Record<string, unknown> = {};

@@ -153,8 +153,8 @@ describe('normalizeDoctype', () => {
             },
             {
                 name: 'nested doctype-like string',
-                input: [{ type: 'element', tag: 'div', content: [{ type: 'doctype', value: '<!DOCTYPE html>' }] }] as HtmlTree,
-                expected: [{ type: 'element', tag: 'div', content: [{ type: 'doctype', value: '<!DOCTYPE html>' }] }]
+                input: [{ type: 'element', tag: 'div', attrs: {}, children: [{ type: 'doctype', value: '<!DOCTYPE html>' }] }] as HtmlTree,
+                expected: [{ type: 'element', tag: 'div', attrs: {}, children: [{ type: 'doctype', value: '<!DOCTYPE html>' }] }]
             },
             {
                 name: 'XML declaration',
@@ -197,7 +197,7 @@ describe('normalizeDoctype', () => {
             it('should not activate markup following an unfinished declaration in a supplied tree', async () => {
                 const tree = [
                     { type: 'doctype', value: '<!DOCTYPE html' },
-                    { type: 'element', tag: 'script', content: [{ type: 'text', value: 'alert(1)' }] }
+                    { type: 'element', tag: 'script', attrs: {}, children: [{ type: 'text', value: 'alert(1)' }] }
                 ] as unknown as HtmlTree;
                 const original = render(tree);
                 const normalized = render(await normalizeDoctypeModule.onTree!(tree, {}, mode));

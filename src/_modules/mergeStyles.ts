@@ -1,6 +1,6 @@
-import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
+import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import { extractTextContentFromNode, getTagName, hasCdata, isAmpBoilerplate } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isAmpBoilerplate } from '../helpers';
 import { isIsolatedScope } from './helpers/isolatedScopes';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 
@@ -8,7 +8,7 @@ const booleanAttrs = new Set(['amp-custom', 'disabled']);
 const skippedAttrs = new Set(['type', 'media']);
 
 function normalizeStyleType(attrs: HtmlAttributes) {
-    if (!attrs || typeof attrs.type !== 'string') {
+    if (typeof attrs.type !== 'string') {
         return 'text/css';
     }
 
@@ -16,7 +16,7 @@ function normalizeStyleType(attrs: HtmlAttributes) {
 }
 
 function normalizeStyleMedia(attrs: HtmlAttributes) {
-    if (!attrs || typeof attrs.media !== 'string') {
+    if (typeof attrs.media !== 'string') {
         return 'all';
     }
 
@@ -50,7 +50,7 @@ function normalizeStyleAttrsForKey(attrs: HtmlAttributes) {
 }
 
 function buildStyleKey(attrs: HtmlAttributes) {
-    const keyObject: Record<string, string | boolean> = {
+    const keyObject: HtmlAttributes = {
         type: normalizeStyleType(attrs),
         media: normalizeStyleMedia(attrs),
         ...normalizeStyleAttrsForKey(attrs)
@@ -137,7 +137,7 @@ function isStylesheetLink(attrs: HtmlAttributes) {
 // time and flush it whenever such a source is encountered.
 type MergeGroup = {
     key: string | null;
-    node: HtmlElement | null;
+    node: HtmlElementNode | null;
 };
 
 function flushGroup(group: MergeGroup) {
@@ -147,12 +147,17 @@ function flushGroup(group: MergeGroup) {
 
 function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
     nodes.forEach((node, index) => {
+        // Serialized markup may contain another stylesheet or script.
+        if (node.type === 'raw') {
+            flushGroup(group);
+            return;
+        }
         if (node.type !== 'element' || !node.tag) {
             return;
         }
 
         const tag = getTagName(node);
-        const nodeAttrs = normalizeStyleAttrs(node.attrs || {});
+        const nodeAttrs = normalizeStyleAttrs(node.attrs);
         // Moving CSS before a CSP changes its authorization. Scripts can
         // inspect or insert styles, and <base> changes relative URL resolution.
         // Foreign content has different parsing/namespace rules; leave it alone.
@@ -174,8 +179,8 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
                 flushGroup(group);
             }
 
-            if (node.content) {
-                mergeStylesInScope(node.content, { key: null, node: null });
+            if (node.children.length) {
+                mergeStylesInScope(node.children, { key: null, node: null });
             }
 
             return;
@@ -188,9 +193,9 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
             return;
         }
 
-        if (tag !== 'style' || !node.content) {
-            if (node.content) {
-                mergeStylesInScope(node.content, group);
+        if (tag !== 'style' || !node.children.length) {
+            if (node.children.length) {
+                mergeStylesInScope(node.children, group);
             }
 
             return;
@@ -215,7 +220,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         }
 
         const styleContent = extractTextContentFromNode(node);
-        if (hasCdata(node) || needsStyleBoundary(styleContent)) {
+        if (hasOpaqueChildren(node) || needsStyleBoundary(styleContent)) {
             flushGroup(group);
             return;
         }
@@ -223,8 +228,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         const styleKey = buildStyleKey(nodeAttrs);
 
         if (group.node && group.key === styleKey) {
-            group.node.content ??= [];
-            group.node.content.push({ type: 'text', value: ' ' + styleContent });
+            group.node.children.push({ type: 'text', value: ' ' + styleContent });
             nodes[index] = { type: 'text', value: '' };
             return;
         }

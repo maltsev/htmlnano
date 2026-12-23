@@ -233,7 +233,7 @@ describe('removeOptionalTags', () => {
         function wrapContentInATaglessNode(tree: HtmlTree) {
             tree.walk((node) => {
                 if (node.type === 'element' && node.tag === 'div') {
-                    node.content = [{ type: 'element', tag: false, content: node.content }];
+                    node.children = [{ type: 'element', tag: false, attrs: {}, children: node.children }];
                 }
 
                 return node;
@@ -459,9 +459,9 @@ describe('removeOptionalTags', () => {
             function wrapComments(tree: HtmlTree) {
                 tree.forEach((node, index) => {
                     if (node.type !== 'element') {
-                        tree[index] = { type: 'element', tag: false, content: [node] };
+                        tree[index] = { type: 'element', tag: false, attrs: {}, children: [node] };
                     } else if (node.tag === 'body') {
-                        node.content = [{ type: 'element', tag: false, content: node.content }];
+                        node.children = [{ type: 'element', tag: false, attrs: {}, children: node.children }];
                     }
                 });
                 return tree;

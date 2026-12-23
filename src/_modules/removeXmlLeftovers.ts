@@ -1,14 +1,13 @@
 import { getTagName } from '../helpers';
-import type { HtmlnanoModule } from '../types';
+import type { HtmlAttributes, HtmlnanoModule } from '../types';
 import { decodeHTMLAttribute } from 'entities';
 
-type AttrValue = void | boolean | string;
-type Attrs = Record<string, AttrValue>;
+type AttrValue = HtmlAttributes[string];
 
 // The only xmlns value that is meaningless (and thus removable) on <html> in an HTML document.
 const XHTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 
-function findAttrEntry(attrs: Attrs, name: string): { name: string; value: AttrValue } | null {
+function findAttrEntry(attrs: HtmlAttributes, name: string): { name: string; value: AttrValue } | null {
     let entry: { name: string; value: AttrValue } | null = null;
 
     for (const [attrName, attrValue] of Object.entries(attrs)) {
@@ -42,7 +41,7 @@ export const removeXmlLeftoversModule: HtmlnanoModule = {
         // A tree pass preserves unrelated attribute names and case variants of
         // duplicates, which the shared onAttrs walk would otherwise fold together.
         tree.walk((node) => {
-            if (node.type !== 'element' || !node.attrs) return node;
+            if (node.type !== 'element') return node;
             const attrsRecord = node.attrs;
 
             // Remove xmlns="http://www.w3.org/1999/xhtml" from <html>.

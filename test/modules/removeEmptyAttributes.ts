@@ -62,7 +62,7 @@ describe('removeEmptyAttributes', () => {
         const html = '<script src="">alert(1)</script><script src>alert(2)</script><audio src=""><source src="audio.ogg"></audio>'
             + '<video src=" "></video><link rel="stylesheet" href="">'
             + '<meta charset="" http-equiv="content-type" content="text/html; charset=windows-1251">';
-        return init(html, html.replace('<script src>', '<script src="">'), options);
+        return init(html, html, options);
     });
 
     it('should preserve whitespace-only URLs that can resolve against a base URL', () => {

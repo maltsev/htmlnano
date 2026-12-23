@@ -196,9 +196,9 @@ export function collectProtectedNodes(content: HtmlNode[]): WeakMap<object, 'con
             // A spelling inside another raw-text element is just literal text.
             if (!protectedContent && tag === 'plaintext') inPlaintext = true;
 
-            if (node.content) {
+            if (node.children.length) {
                 visit(
-                    node.content,
+                    node.children,
                     protectedContent || inPlaintext || rawTextElements.has(tag)
                 );
             }
@@ -448,13 +448,10 @@ export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterRefe
             const runContext = runContexts.get(options);
             if (runContext?.protectedNodes.get(node) === 'all') return attrs;
             const quoting = runContext?.quoting ?? {};
-            const newAttrs: Record<string, string | boolean | void> = {};
             for (const [name, value] of Object.entries(attrs)) {
-                newAttrs[name] = typeof value === 'string'
-                    ? minifyAttributeReferences(value, quoting)
-                    : value;
+                if (typeof value === 'string') attrs[name] = minifyAttributeReferences(value, quoting);
             }
-            return newAttrs;
+            return attrs;
         };
     }
 };
