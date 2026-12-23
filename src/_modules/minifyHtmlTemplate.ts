@@ -87,9 +87,8 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                 }
 
                 const templateOptions = nodeInShadowRoot ? shadowRootOptions : innerOptions;
-                const promise = (isTextElement
-                    ? processHtml(tree.render(content, tree.options), templateOptions, {}, { ...tree.options, skipParse: false })
-                    : processHtml(content, templateOptions, {}, { ...tree.options, skipParse: true }))
+                const input = isTextElement ? tree.render(content, tree.options) : content;
+                const promise = processHtml(input, templateOptions, {}, tree.options)
                     .then((result) => {
                         if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
                             return;

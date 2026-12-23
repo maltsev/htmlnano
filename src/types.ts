@@ -1,6 +1,6 @@
 import type { match } from './tree.js';
 import type { RenderOptions, render } from './render.js';
-import type { ParserOptions, parser } from './parser.js';
+import type { ParserOptions } from './parser.js';
 
 export interface SourcePosition {
     line: number;
@@ -36,10 +36,7 @@ export interface HtmlDoctype {
 export type HtmlNode = HtmlElement | HtmlText | HtmlComment | HtmlDoctype;
 export type HtmlInput = string | HtmlNode[];
 
-export type ProcessOptions = ParserOptions & RenderOptions & {
-    parser?: typeof parser;
-    skipParse?: boolean;
-};
+export type ProcessOptions = ParserOptions & RenderOptions;
 
 export interface ElementMatcher {
     type?: 'element';
@@ -56,7 +53,6 @@ export type NodeMatcher = string | RegExp | ElementMatcher | ValueMatcher;
 export interface HtmlTree extends Array<HtmlNode> {
     options: ProcessOptions;
     messages: unknown[];
-    parser: typeof parser;
     render: typeof render;
     walk(callback: (node: HtmlNode) => HtmlNode): HtmlTree;
     match: typeof match;

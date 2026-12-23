@@ -299,7 +299,7 @@ describe('minifyConditionalComments', () => {
         const result = await htmlnano.process(htmlnano.parser(input), {
             minifyConditionalComments: true,
             minifyCharacterReferences: true
-        }, {}, { skipParse: true });
+        }, {});
 
         expect(result.html).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->Y');
     });

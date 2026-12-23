@@ -2,7 +2,7 @@ import { init } from '../htmlnano.ts';
 import type { HtmlnanoOptions } from '../../src/types.js';
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
-import { presets, process as processHtml } from '../../dist/index.mjs';
+import { parser, presets, process as processHtml } from '../../dist/index.mjs';
 
 const scriptTypes = [
     'text/html',
@@ -54,6 +54,13 @@ describe('minifyHtmlTemplate', () => {
 
         expect(result.html).toBe(html);
         expect(parseFragment(result.html)).toEqual(parseFragment(html));
+    });
+
+    it('applies parser options only to template content that still needs parsing', async () => {
+        const nodes = parser('<template><Foo>x</Foo></template><script type="text/html"><Foo>x</Foo></script>');
+        const result = await processHtml(nodes, { minifyHtmlTemplate: true }, {}, { lowerCaseTags: true });
+
+        expect(result.html).toBe('<template><Foo>x</Foo></template><script type="text/html"><foo>x</foo></script>');
     });
 
     it('should minify script templates using built-in rules', () => {

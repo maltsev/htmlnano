@@ -52,11 +52,7 @@ export function match<T extends HtmlNode>(this: HtmlTree, pattern: NodeMatcher |
 
 export function createTree(source: HtmlInput, options: ProcessOptions): HtmlTree {
     const settings = { ...options };
-    const parse = settings.parser ?? parser;
-    const nodes = typeof source === 'string' && !settings.skipParse
-        ? parse(source, settings)
-        : source;
-    // Copy the root so processing a subtree never attaches methods to its parent's content.
-    const tree: HtmlNode[] = typeof nodes === 'string' ? [{ type: 'text', value: nodes }] : [...nodes];
-    return Object.assign(tree, { options: settings, parser: parse, render, messages: [], walk, match });
+    // Copy caller-owned arrays so tree methods never leak onto a parent node's content.
+    const nodes = typeof source === 'string' ? parser(source, settings) : [...source];
+    return Object.assign(nodes, { options: settings, render, messages: [], walk, match });
 }
