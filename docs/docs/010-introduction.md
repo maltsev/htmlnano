@@ -27,7 +27,7 @@ In most setups, the typical flow is:
 
 1. Start with a preset (`safe`, `ampSafe`, or `max`).
 2. Override only the modules you care about.
-3. Run `htmlnano.process()`.
+3. Run `htmlnano.minify()`.
 
 ## Next steps
 

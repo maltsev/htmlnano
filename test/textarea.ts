@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import { parser, presets } from '../dist/index.mjs';
+import { parse, presets } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 
 describe('textarea parsing', () => {
@@ -26,8 +26,8 @@ describe('textarea parsing', () => {
                     it(`preserves literal content with ${name}: ${JSON.stringify(input)}`, async () => {
                         const options = { skipConfigLoading: true };
                         async function run(html: string): Promise<string> {
-                            const result = await htmlnano.process(parsed ? parser(html) : html, options, preset);
-                            return result.html;
+                            if (parsed) return htmlnano.render(await htmlnano.minifyTree(parse(html), { ...options, preset }));
+                            return htmlnano.minify(html, { ...options, preset });
                         }
 
                         const output = await run(input);
@@ -44,21 +44,22 @@ describe('textarea parsing', () => {
             + '<input disabled="disabled"><!-- remove -->';
         const expected = '<textarea class="a b" disabled><input disabled="disabled"></textarea><input disabled>';
 
-        expect((await htmlnano.process(input)).html).toBe(expected);
-        expect((await htmlnano.process(parser(input))).html).toBe(expected);
+        expect(await htmlnano.minify(input)).toBe(expected);
+        expect(htmlnano.render(await htmlnano.minifyTree(parse(input)), { quoteAllAttributes: false })).toBe(expected);
     });
 
     it('accepts caller-supplied nodes without parsing text as markup', async () => {
         const input = '<input disabled="disabled">';
-        const result = await htmlnano.process([{ type: 'text', value: input }], {
+        const result = await htmlnano.minifyTree([{ type: 'text', value: input }], {
+            preset: {},
             collapseBooleanAttributes: true
-        }, {});
-        expect(result.html).toBe(input);
+        });
+        expect(htmlnano.render(result)).toBe(input);
     });
 
     it('passes XML options to the parser', async () => {
         const input = '<textarea><div class="a  b"></div></textarea>';
-        const result = await htmlnano.process(input, { collapseAttributeWhitespace: true }, {}, { xmlMode: true });
-        expect(result.html).toBe('<textarea><div class="a b"></div></textarea>');
+        const result = await htmlnano.minify(input, { preset: {}, processOptions: { xmlMode: true }, collapseAttributeWhitespace: true });
+        expect(result).toBe('<textarea><div class="a b"></div></textarea>');
     });
 });

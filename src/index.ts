@@ -1,18 +1,18 @@
 import { createContext } from './context.js';
 import { enabledModules, requiredDependencies } from './_modules/index.js';
-import { processInput } from './pipeline.js';
+import { runTree } from './pipeline.js';
 import { render } from './render.js';
-import { parser } from './parser.js';
+import { parse, prepareTree } from './parser.js';
 import { cosmiconfigSync } from 'cosmiconfig';
 import { hasOwn } from './helpers.js';
 import safePreset from './presets/safe.js';
 import ampSafePreset from './presets/ampSafe.js';
 import maxPreset from './presets/max.js';
-import type { HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, ProcessOptions, HtmlInput, HtmlTree } from './types';
+import type { HtmlnanoOptions, HtmlnanoOptionsConfigFile, HtmlnanoPredefinedPresets, HtmlnanoPreset, HtmlTree } from './types.js';
 
 export { defaultRules as defaultTemplateRules } from './_modules/minifyHtmlTemplate.js';
-export type * from './types';
-export { parser, render };
+export type * from './types.js';
+export { parse, render };
 export { decodeAttribute, encodeAttribute } from './entities.js';
 export { walk, walkElements } from './tree.js';
 export type { ParserOptions } from './parser.js';
@@ -24,77 +24,58 @@ export const presets: HtmlnanoPredefinedPresets = {
     max: maxPreset
 };
 
-export function loadConfig(
-    options?: HtmlnanoOptions,
-    preset?: HtmlnanoPreset
-): [Partial<HtmlnanoOptions>, HtmlnanoPreset] {
-    const { skipConfigLoading = false, configPath, ...rest } = { ...options };
-    let restConfig: Partial<HtmlnanoOptions> = rest;
-
+export function loadConfig(options?: HtmlnanoOptions): [HtmlnanoPreset, HtmlnanoPreset] {
+    const { skipConfigLoading, configPath, preset, ...overrides } = { ...options };
     if (!skipConfigLoading) {
         const explorer = cosmiconfigSync('htmlnano');
         const rc = configPath ? explorer.load(configPath) : explorer.search();
         if (rc?.config) {
-            const { preset: presetName, ...config } = { ...rc.config as HtmlnanoOptionsConfigFile };
-            if (presetName && !preset && hasOwn(presets, presetName)) {
-                preset = presets[presetName];
-            }
-            restConfig = { ...config, ...restConfig };
+            const { preset: name, ...config } = { ...rc.config as HtmlnanoOptionsConfigFile };
+            const filePreset = name && hasOwn(presets, name) ? presets[name] : safePreset;
+            return [{ ...config, ...overrides }, preset ?? filePreset];
         }
     }
-
-    return [
-        restConfig,
-        preset || safePreset
-    ];
+    return [overrides, preset ?? safePreset];
 }
 
-function resolveConfig(overrides?: HtmlnanoOptions, preset?: HtmlnanoPreset) {
-    const [configured, defaults] = loadConfig(overrides, preset);
-    const { skipConfigLoading: _skip, configPath: _path, ...options } = { ...defaults, ...configured };
-    return { options, enabled: enabledModules(options) };
+function resolveConfig(config?: HtmlnanoOptions) {
+    const [configured, defaults] = loadConfig(config);
+    const { processOptions, ...options } = { ...defaults, ...configured };
+    return { options, processOptions, enabled: enabledModules(options) };
 }
 
-/** Minify an existing tree in place, including its nested nodes and arrays. */
-export function createMinifier(options?: HtmlnanoOptions, preset?: HtmlnanoPreset) {
-    const run = createProcessor(options, preset);
-    return async function minifier(tree: HtmlTree, settings?: ProcessOptions): Promise<HtmlTree> {
-        return (await run(tree, settings)).tree;
-    };
-}
-
-function createProcessor(optionsRun?: HtmlnanoOptions, presetRun?: HtmlnanoPreset) {
-    const { options, enabled } = resolveConfig(optionsRun, presetRun);
-    return function run(input: HtmlInput, settings: ProcessOptions = {}) {
-        return processInput(input, createContext(options, settings), enabled);
-    };
-}
-
-export function getRequiredOptionalDependencies(optionsRun?: HtmlnanoOptions, presetRun?: HtmlnanoPreset): string[] {
-    const { options, enabled } = resolveConfig(optionsRun, presetRun);
+export function getRequiredOptionalDependencies(config?: HtmlnanoOptions): string[] {
+    const { options, enabled } = resolveConfig(config);
     return requiredDependencies(options, enabled);
 }
 
-/** Parse a string or minify a supplied array and its descendants in place. */
-export async function process(
-    html: HtmlInput,
-    options?: HtmlnanoOptions,
-    preset?: HtmlnanoPreset,
-    processOptions: ProcessOptions = {}
-) {
-    return createProcessor(options, preset)(html, processOptions);
+/** Parse, minify and serialize once with the final render settings. */
+export async function minify(html: string, config?: HtmlnanoOptions): Promise<string> {
+    if (typeof html !== 'string') throw new TypeError('minify expects an HTML string');
+    const { options, processOptions, enabled } = resolveConfig(config);
+    const context = createContext(options, processOptions);
+    const tree = parse(html, context.parserOptions);
+    return render(await runTree(tree, context, enabled), context.renderOptions);
+}
+
+/** Mutate and return the supplied array, even when a custom module replaces the root. */
+export async function minifyTree(tree: HtmlTree, config?: HtmlnanoOptions): Promise<HtmlTree> {
+    if (!Array.isArray(tree)) throw new TypeError('minifyTree expects an array of nodes');
+    const { options, processOptions, enabled } = resolveConfig(config);
+    const context = createContext(options, processOptions);
+    const result = await runTree(prepareTree(tree, context.parserOptions), context, enabled);
+    if (result !== tree) {
+        tree.length = 0;
+        for (const node of result) tree.push(node);
+    }
+    return tree;
 }
 
 // https://github.com/webpack-contrib/html-minimizer-webpack-plugin/blob/faca00f2219514bc671c5942685721f0b5dbaa70/src/utils.js#L74
-export function htmlMinimizerWebpackPluginMinify(
+export async function htmlMinimizerWebpackPluginMinify(
     input: { [file: string]: string },
     minimizerOptions?: HtmlnanoOptions
 ) {
     const [[, code]] = Object.entries(input);
-    return process(code, minimizerOptions)
-        .then((result) => {
-            return {
-                code: result.html
-            };
-        });
+    return { code: await minify(code, minimizerOptions) };
 }

@@ -2,7 +2,7 @@ import { init } from '../htmlnano.ts';
 import type { HtmlnanoOptions } from '../../src/types.js';
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
-import { parser, presets, process as processHtml } from '../../dist/index.mjs';
+import { parse, presets, minify, minifyTree, render } from '../../dist/index.mjs';
 
 const scriptTypes = [
     'text/html',
@@ -27,13 +27,14 @@ describe('minifyHtmlTemplate', () => {
     ]) {
         it(`should preserve script templates when decoding would change script parsing: ${payload}`, async () => {
             const html = `<SCRIPT type="text/html"><div title="${payload}"> x </div></SCRIPT><p>after</p>`;
-            const result = await processHtml(html, {
+            const result = await minify(html, {
+                preset: {},
                 minifyHtmlTemplate: true,
                 minifyCharacterReferences: true
-            }, {});
+            });
 
-            expect(result.html).toBe(html);
-            expect(parseFragment(result.html)).toEqual(parseFragment(html));
+            expect(result).toBe(html);
+            expect(parseFragment(result)).toEqual(parseFragment(html));
         });
     }
 
@@ -47,20 +48,21 @@ describe('minifyHtmlTemplate', () => {
 
     it('should prevent closing-tag injection in custom raw-text templates', async () => {
         const html = '<style><div title="&lt;/style&gt;&lt;img src=x onerror=alert(1)&gt;">x</div></style>';
-        const result = await processHtml(html, {
+        const result = await minify(html, {
+            preset: {},
             minifyHtmlTemplate: [{ tag: 'style' }],
             minifyCharacterReferences: true
-        }, {});
+        });
 
-        expect(result.html).toBe(html);
-        expect(parseFragment(result.html)).toEqual(parseFragment(html));
+        expect(result).toBe(html);
+        expect(parseFragment(result)).toEqual(parseFragment(html));
     });
 
     it('applies the same HTML name options to supplied nodes and parsed template content', async () => {
-        const nodes = parser('<template><Foo>x</Foo></template><script type="text/html"><Foo>x</Foo></script>');
-        const result = await processHtml(nodes, { minifyHtmlTemplate: true }, {}, { lowerCaseTags: true });
+        const nodes = parse('<template><Foo>x</Foo></template><script type="text/html"><Foo>x</Foo></script>');
+        const result = await minifyTree(nodes, { preset: {}, processOptions: { lowerCaseTags: true }, minifyHtmlTemplate: true });
 
-        expect(result.html).toBe('<template><foo>x</foo></template><script type="text/html"><foo>x</foo></script>');
+        expect(render(result)).toBe('<template><foo>x</foo></template><script type="text/html"><foo>x</foo></script>');
     });
 
     it('should minify script templates using built-in rules', () => {
@@ -129,8 +131,8 @@ describe('minifyHtmlTemplate', () => {
 
     for (const presetName of ['safe', 'max'] as const) {
         it(`should preserve optimized SVG inside native templates with the ${presetName} preset`, async () => {
-            const result = await processHtml(svgTemplate, presets[presetName]);
-            expect(result.html).toBe(optimizedSvgTemplate);
+            const result = await minify(svgTemplate, { preset: presets[presetName] });
+            expect(result).toBe(optimizedSvgTemplate);
         });
     }
 
@@ -143,26 +145,28 @@ describe('minifyHtmlTemplate', () => {
 
     for (const outerPass of outerPasses) {
         it(`should handle raw SVG nodes in the outer ${Object.keys(outerPass)[0]} pass`, async () => {
-            const result = await processHtml(svgTemplate, {
+            const result = await minify(svgTemplate, {
+                preset: {},
                 minifyHtmlTemplate: true,
                 minifySvg: true,
                 ...outerPass
-            }, {});
-            expect(result.html).toBe(optimizedSvgTemplate);
+            });
+            expect(result).toBe(optimizedSvgTemplate);
         });
     }
 
     it('should handle raw SVG nodes created before the template pass', async () => {
-        const result = await processHtml(svgTemplate, {
+        const result = await minify(svgTemplate, {
+            preset: {},
             minifySvg: true,
             minifyHtmlTemplate: true
-        }, {});
-        expect(result.html).toBe(optimizedSvgTemplate);
+        });
+        expect(result).toBe(optimizedSvgTemplate);
     });
 
     it('should handle removed styles inside native templates in subsequent outer passes', async () => {
-        const result = await processHtml('<template><style>.unused { color: red }</style><b>x</b></template>', presets.max);
-        expect(result.html).toBe('<template><b>x</b></template>');
+        const result = await minify('<template><style>.unused { color: red }</style><b>x</b></template>', { preset: presets.max });
+        expect(result).toBe('<template><b>x</b></template>');
     });
 
     it('should preserve XML parsing and rendering options inside templates', () => {
@@ -194,13 +198,14 @@ describe('minifyHtmlTemplate', () => {
 
     it('should not decode template attribute delimiters as text in the outer pass', async () => {
         const html = '<template><img title="&#34; onerror=&#34;alert(1)" src="x"></template>';
-        const result = await processHtml(html, {
+        const result = await minify(html, {
+            preset: {},
             minifyHtmlTemplate: true,
             minifyCharacterReferences: true
-        }, {});
+        });
 
-        expect(result.html).toBe(`<template><img title='" onerror="alert(1)' src="x"></template>`);
-        expect(parseFragment(result.html)).toEqual(parseFragment(html));
+        expect(result).toBe(`<template><img title='" onerror="alert(1)' src="x"></template>`);
+        expect(parseFragment(result)).toEqual(parseFragment(html));
     });
 
     it('should preserve raw-text descendants when character references runs first', () => {

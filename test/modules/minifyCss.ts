@@ -101,7 +101,7 @@ describe('minifyCss', function () {
             '/*! keep */ font-weight: normal; padding: 0px 0px 0px 0px'
         ];
         const html = styles.map(style => `<div style='${style}'></div>`).join('');
-        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
+        const sourceTree = htmlnano.parse(html);
         // An explicit per-plugin options object retains separate processing.
         await minifyCssModule({ options: {} }, createContext()).run!(sourceTree);
 
@@ -118,7 +118,7 @@ describe('minifyCss', function () {
 
     it('should process nested inline rules separately', async () => {
         const html = '<div style="color: #ff0000; @media print { color: #0000ff; }"></div><div style="margin: 10px 10px 10px 10px"></div>';
-        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
+        const sourceTree = htmlnano.parse(html);
         await minifyCssModule({ options: {} }, createContext()).run!(sourceTree);
 
         await init(html, htmlnano.render(sourceTree), options);
@@ -150,9 +150,9 @@ describe('minifyCss', function () {
     for (const selector of ['.x / .y', '[style=width:100%]', 'html[lang=&quot;en&quot;]', '<!-- .x', '//.content', '.[grid-area:ffffcdgffifiefdf-fifiefdf]']) {
         it(`should continue minifying other styles alongside the malformed selector ${selector}`, async () => {
             const input = `<style>${selector}{color:red}</style><style>a { color: #ff0000; }</style>`;
-            const result = await htmlnano.process(input, { ...options, skipConfigLoading: true }, {});
+            const result = await htmlnano.minify(input, { preset: {}, ...options, skipConfigLoading: true });
 
-            expect(result.html).toBe(`<style>${selector}{color:red}</style><style>a{color:red}</style>`);
+            expect(result).toBe(`<style>${selector}{color:red}</style><style>a{color:red}</style>`);
         });
     }
 
@@ -193,27 +193,28 @@ describe('minifyCss', function () {
             // Reduced from genocidewatch.com's inline stylesheet.
             const invalidCss = ':root { --post-list medium-homepage-titleFont: normal 18px sans-serif; }';
             const input = `<style media=screen>${invalidCss}</style><style media=print>a { color: #ff0000; }</style><a>Content</a>`;
-            const result = await htmlnano.process(input, { skipConfigLoading: true }, preset);
+            const result = await htmlnano.minify(input, { preset, skipConfigLoading: true });
 
-            expect(result.html).toContain(invalidCss);
-            expect(result.html).toContain('a{color:red}');
-            expect(result.html).toContain('Content');
+            expect(result).toContain(invalidCss);
+            expect(result).toContain('a{color:red}');
+            expect(result).toContain('Content');
         });
     }
 
     it('should recover the failed stylesheet in place with the max preset', async () => {
         const input = readFileSync(join(__dirname, '../fixtures/css-recovery/malformed-declaration.html'), 'utf8');
-        const result = await htmlnano.process(input, {
+        const result = await htmlnano.minify(input, {
+            preset: maxPreset,
             minifyCss: { recoverSyntaxErrors: true },
             skipConfigLoading: true
-        }, maxPreset);
+        });
 
-        expect(result.html).toMatch(/id=before>[\s\S]*id=recover>[\s\S]*id=after>[\s\S]*<template shadowrootmode=open><style id=shadow-style>/);
-        expect(result.html).toContain('--foreground: rgb(0, 128, 0);');
-        expect(result.html).toContain('display: grid;');
-        expect(result.html).not.toContain('--broken name:');
-        expect(result.html).toContain('<style id=after>.probe{padding-left:20px}</style>');
-        expect(result.html).toContain(':host{color:blue}.probe{padding:4px}');
+        expect(result).toMatch(/id=before>[\s\S]*id=recover>[\s\S]*id=after>[\s\S]*<template shadowrootmode=open><style id=shadow-style>/);
+        expect(result).toContain('--foreground: rgb(0, 128, 0);');
+        expect(result).toContain('display: grid;');
+        expect(result).not.toContain('--broken name:');
+        expect(result).toContain('<style id=after>.probe{padding-left:20px}</style>');
+        expect(result).toContain(':host{color:blue}.probe{padding:4px}');
     });
 
     for (const pruneFirst of [true, false]) {
@@ -251,13 +252,13 @@ describe('minifyCss', function () {
         const minifyCss = { recoverSyntaxErrors: true };
         await init(input, input, { minifyCss });
 
-        const { tree: sourceTree } = await htmlnano.process(input, {}, {});
+        const sourceTree = htmlnano.parse(input);
         await minifyCssModule(minifyCss, createContext()).run!(sourceTree);
         expect(htmlnano.render(sourceTree)).toBe(input);
     });
 
     it('should retain the original if raw style closing text would be serialized', async () => {
-        const { tree: sourceTree } = await htmlnano.process('<style></style>', {}, {});
+        const sourceTree = htmlnano.parse('<style></style>');
         const style = sourceTree[0];
         if (style.type !== 'element') throw new TypeError('Expected a style node');
         const css = 'p{--bad name: red;content:"</sTyLe >"}';
@@ -394,7 +395,7 @@ describe('minifyCss', function () {
 
     it('should skip empty inline and style-node content in source module execution', async () => {
         const html = '<style>   </style><div style=""></div><div integrity="example" style="color: #ff0000"></div>';
-        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
+        const sourceTree = htmlnano.parse(html);
 
         await minifyCssModule({}, createContext()).run!(sourceTree);
 
@@ -403,7 +404,7 @@ describe('minifyCss', function () {
 
     it('should process style nodes and style attributes in source module execution', async () => {
         const html = '<style>h1 { color: #ff0000; margin: 10px 10px 10px 10px; }</style><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #ff0000; margin: 10px 10px 10px 10px"></div><div style="color: #0000ff"></div>';
-        const { tree: sourceTree } = await htmlnano.process(html, {}, {});
+        const sourceTree = htmlnano.parse(html);
 
         await minifyCssModule({}, createContext()).run!(sourceTree);
 

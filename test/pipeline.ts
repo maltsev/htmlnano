@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import nodeProcess from 'node:process';
 import { parse, serialize } from 'parse5';
-import { parser, presets, process, render } from '../dist/index.mjs';
+import { parse as parseHtml, presets, minify, minifyTree, render } from '../dist/index.mjs';
 import type { HtmlnanoOptions } from '../dist/index.mjs';
 
 describe('module pipeline', () => {
@@ -16,11 +16,11 @@ describe('module pipeline', () => {
             const preset = presets[name];
             const reversed = Object.fromEntries(Object.entries(preset).reverse());
             const options = { skipConfigLoading: true };
-            const expected = await process(input, options, preset);
-            const actual = await process(input, options, reversed);
-            expect(actual.html).toBe(expected.html);
-            const explicit = await process(input, { ...options, removeOptionalTags: false }, preset);
-            expect(serialize(parse(actual.html))).toBe(serialize(parse(explicit.html)));
+            const expected = await minify(input, { ...options, preset });
+            const actual = await minify(input, { ...options, preset: reversed });
+            expect(actual).toBe(expected);
+            const explicit = await minify(input, { preset, ...options, removeOptionalTags: false });
+            expect(serialize(parse(actual))).toBe(serialize(parse(explicit)));
         });
     }
 
@@ -33,8 +33,8 @@ describe('module pipeline', () => {
             }
         } satisfies HtmlnanoOptions);
         const results = await Promise.all(['p', 'b'].map(tag =>
-            process(`<${tag} title="it&apos;s"></${tag}>`, options, {})));
-        expect(results.map(result => result.html)).toEqual([
+            minify(`<${tag} title="it&apos;s"></${tag}>`, { ...options, preset: {} })));
+        expect(results).toEqual([
             '<p title=\'it&#39;s\'></p>',
             `<b title="it's"></b>`
         ]);
@@ -42,14 +42,15 @@ describe('module pipeline', () => {
 
     it('keeps the inherited SVG namespace when running a parsed template subtree', async () => {
         const input = '<svg><g><linearGradient gradientUnits="userSpaceOnUse"></linearGradient></g></svg>';
-        const result = await process(input, {
+        const result = await minify(input, {
+            preset: {}, processOptions: { lowerCaseTags: true, lowerCaseAttributeNames: true },
             skipConfigLoading: true,
             minifyHtmlTemplate: [{ tag: 'g' }]
-        }, {}, { lowerCaseTags: true, lowerCaseAttributeNames: true });
-        expect(result.html).toBe(input);
+        });
+        expect(result).toBe(input);
     });
 
-    it('renders only string-backed bodies before the public result is read', async () => {
+    it('renders nested strings and the document exactly once', async () => {
         const rendered: string[] = [];
         const matcher = /never/;
         matcher.test = function (tag) {
@@ -58,13 +59,19 @@ describe('module pipeline', () => {
         };
         const input = '<template><i></i></template><script type="text/html"><b></b></script>'
             + '<!--[if IE]><u></u><![endif]-->';
-        const result = await process(input, {
+        const options = {
+            preset: {},
+            processOptions: { singleTags: [matcher] },
             skipConfigLoading: true,
             minifyHtmlTemplate: true,
             minifyConditionalComments: true
-        }, {}, { singleTags: [matcher] });
+        };
+        const tree = parseHtml(input);
+        await minifyTree(tree, options);
         expect(rendered).toEqual(['u', 'b']);
-        expect(result.html).toBe(input);
+        rendered.length = 0;
+        const result = await minify(input, options);
+        expect(result).toBe(input);
         expect(rendered).toEqual(['u', 'b', 'template', 'i', 'script']);
     });
 
@@ -81,7 +88,8 @@ describe('module pipeline', () => {
             const input = '<main><template><template><b>nested</b></template></template>'
                 + '<template><i>sibling</i><!--[if IE]><EM ID="a"></EM><![endif]--></template>'
                 + '<script type="text/html"><P ID="b"></P><!--[if IE]><U>raw</U><![endif]--></script></main>';
-            const result = await process(input, {
+            const result = await minify(input, {
+                preset: {}, processOptions: { lowerCaseTags: true, lowerCaseAttributeNames: true, quoteStyle: 1 },
                 custom(tree, options, context) {
                     const first = tree[0];
                     if (first.type !== 'element') throw new Error('Expected an element');
@@ -100,10 +108,10 @@ describe('module pipeline', () => {
                         options.minifyConditionalComments = false;
                     }
                 }
-            }, {}, { lowerCaseTags: true, lowerCaseAttributeNames: true, quoteStyle: 1 });
+            });
             expect(fs.readFileSync('loads', 'utf8')).toBe('x');
             expect(runs.sort()).toEqual(['em', 'i', 'main', 'p', 'template', 'u']);
-            expect(result.html).toBe('<main><template><template><b>nested</b></template></template>'
+            expect(result).toBe('<main><template><template><b>nested</b></template></template>'
                 + '<template><i>sibling</i><!--[if IE]><em id="a"></em><![endif]--></template>'
                 + `<script type='text/html'><p id="b"></p><!--[if IE]><u>raw</u><![endif]--></script></main>`);
         } finally {
@@ -116,13 +124,14 @@ describe('module pipeline', () => {
         const css = '<style>.dynamic{color:red}</style>';
         const hidden = `<!--[if IE]>${css}<![endif]-->`;
         const shadow = `<template shadowrootmode="open">${css}${hidden}</template>`;
-        const result = await process(shadow + `<template>${css}</template>` + hidden, {
+        const result = await minify(shadow + `<template>${css}</template>` + hidden, {
+            preset: {},
             skipConfigLoading: true,
             minifyHtmlTemplate: true,
             minifyConditionalComments: true,
             removeUnusedCss: { tool: 'purgeCSS' }
-        }, {});
-        expect(result.html).toBe(shadow + '<template></template><!--[if IE]><![endif]-->');
+        });
+        expect(result).toBe(shadow + '<template></template><!--[if IE]><![endif]-->');
     });
 
     it('isolates protected content and recovered styles across documents and nested templates', async () => {
@@ -139,14 +148,14 @@ describe('module pipeline', () => {
         const ordinary = '<b title="&copy;">&copy;</b>';
         const decoded = '<b title="©">©</b>';
         const [first, second] = await Promise.all([
-            process(`<template><template>${malformed}${protectedHtml}</template></template>${ordinary}`, options, {}),
-            process(`<template><template>${repaired}${ordinary}</template></template>${malformed}`, options, {})
+            minifyTree(parseHtml(`<template><template>${malformed}${protectedHtml}</template></template>${ordinary}`), { ...options, preset: {} }),
+            minify(`<template><template>${repaired}${ordinary}</template></template>${malformed}`, { ...options, preset: {} })
         ]);
-        expect(first.html).toBe(`<template><template>${repaired}${protectedHtml}</template></template>${decoded}`);
-        expect(second.html).toBe(`<template><template>${decoded}</template></template>${repaired}`);
+        expect(render(first)).toBe(`<template><template>${repaired}${protectedHtml}</template></template>${decoded}`);
+        expect(second).toBe(`<template><template>${decoded}</template></template>${repaired}`);
         // The same nodes are ordinary, valid CSS on the next invocation.
-        const repeated = await process(first.tree, options, {});
-        expect(repeated.html).toBe(`<template><template>${protectedHtml}</template></template>${decoded}`);
+        const repeated = await minifyTree(first, { ...options, preset: {} });
+        expect(render(repeated)).toBe(`<template><template>${protectedHtml}</template></template>${decoded}`);
     });
 
     it('decodes attributes before classifying script content in either option order', async () => {
@@ -155,8 +164,8 @@ describe('module pipeline', () => {
             { minifyJson: true, minifyCharacterReferences: true },
             { minifyCharacterReferences: true, minifyJson: true }
         ]) {
-            const result = await process(input, { ...options, skipConfigLoading: true }, {});
-            expect(result.html).toBe('<script TYPE="application/json">{"x":1}</script>');
+            const result = await minify(input, { preset: {}, ...options, skipConfigLoading: true });
+            expect(result).toBe('<script TYPE="application/json">{"x":1}</script>');
         }
     });
 
@@ -169,7 +178,7 @@ describe('module pipeline', () => {
                     expect(context.options).toBe(resolved);
                     expect(render(tree)).toBe('<p>one</p><p>two</p>');
                     await Promise.resolve();
-                    return parser(replacement);
+                    return parseHtml(replacement);
                 },
                 (tree) => {
                     expect(render(tree)).toBe(replacement);
@@ -181,8 +190,8 @@ describe('module pipeline', () => {
             removeUnusedCss: { tool: 'purgeCSS' }
         };
         const input = '<style>.unused{color:red}</style><p>one</p><p>two</p>';
-        const result = await process(input, options, {});
-        expect(result.html).toBe('<!doctype html><ul><li>a</ul>');
-        expect(serialize(parse(result.html))).toBe(serialize(parse('<!doctype html>' + replacement.replace(' class=""', ''))));
+        const result = await minify(input, { ...options, preset: {} });
+        expect(result).toBe('<!doctype html><ul><li>a</ul>');
+        expect(serialize(parse(result))).toBe(serialize(parse('<!doctype html>' + replacement.replace(' class=""', ''))));
     });
 });

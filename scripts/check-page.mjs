@@ -12,6 +12,6 @@ export function checkOutput(source, output) {
 
 if (import.meta.main) {
     const source = await new Response(process.stdin).text();
-    const { html } = await htmlnano.process(source, { skipConfigLoading: true });
+    const html = await htmlnano.minify(source, { skipConfigLoading: true });
     console.log(checkOutput(source, html));
 }

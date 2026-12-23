@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import { createMinifier, parser, process as minify, render } from '../dist/index.mjs';
+import { minifyTree, parse, minify, render } from '../dist/index.mjs';
 import type { HtmlElement, HtmlnanoOptions, ProcessOptions } from '../dist/index.mjs';
 import { attributeKey, getTagName, lookupAttributes, setNames } from '../src/names.ts';
 
@@ -8,9 +8,9 @@ describe('element and attribute names', () => {
 
     // XML parsing supplies the original, case-distinct keys to the AST entry point.
     async function checkBoth(input: string, expected: string, options: HtmlnanoOptions, settings: ProcessOptions = {}) {
-        const supplied = structuredClone(parser(input, { xmlMode: true }));
-        expect((await minify(input, options, {}, settings)).html).toBe(expected);
-        expect(render(await createMinifier(options, {})(supplied, settings))).toBe(expected);
+        const supplied = structuredClone(parse(input, { xmlMode: true }));
+        expect(await minify(input, { ...options, preset: {}, processOptions: settings })).toBe(expected);
+        expect(render(await minifyTree(supplied, { ...options, preset: {}, processOptions: settings }))).toBe(expected);
     }
 
     it('refreshes lookup keys when a supplied node changes namespace or attributes', () => {
@@ -36,7 +36,7 @@ describe('element and attribute names', () => {
     });
 
     it('matches HTML end tags, implied closes and voids independently of spelling', () => {
-        expect(render(parser('<DiV><BR>x</div><P>one<p>two'))).toBe('<DiV><BR>x</DiV><P>one</P><p>two</p>');
+        expect(render(parse('<DiV><BR>x</div><P>one<p>two'))).toBe('<DiV><BR>x</DiV><P>one</P><p>two</p>');
     });
 
     it('uses the first HTML spelling and value before tree passes and visitors', async () => {
@@ -50,9 +50,9 @@ describe('element and attribute names', () => {
         const input = '<X-Ä __PROTO__ __proto__="later" constructor="first" CONSTRUCTOR="last" Ä="1" ä="2"></X-Ä>';
         const attrs = { __PROTO__: true, ['__proto__']: 'later', constructor: 'first', CONSTRUCTOR: 'last', Ä: '1', ä: '2' } as const;
         const node: HtmlElement = { type: 'element', tag: 'X-Ä', attrs, children: [] };
-        for (const source of [input, [node]]) {
-            const result = await minify(source, { normalizeAttributeValues: true }, {}, lowercase);
-            expect(result.tree).toStrictEqual([{
+        for (const source of [parse(input, lowercase), [node]]) {
+            const result = await minifyTree(source, { preset: {}, processOptions: lowercase, normalizeAttributeValues: true });
+            expect(result).toStrictEqual([{
                 type: 'element', tag: 'x-Ä', children: [],
                 attrs: { ['__proto__']: true, constructor: 'first', Ä: '1', ä: '2' }
             }]);

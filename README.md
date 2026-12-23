@@ -16,28 +16,18 @@ npm install htmlnano
 ```
 
 ```js
-import { process as processHtml, presets } from 'htmlnano';
+import { minify, presets } from 'htmlnano';
 
-const options = {
-    removeEmptyAttributes: false, // Disable the module "removeEmptyAttributes"
-    collapseWhitespace: 'conservative' // Pass options to the module "collapseWhitespace"
-};
-// Parser and renderer options
-const processOptions = {
-    lowerCaseTags: true, // Lowercase tag names
-    quoteAllAttributes: false // Omit quotes where HTML allows it
-};
-
-processHtml(html, options, presets.safe, processOptions)
-    .then(function (result) {
-        // result.html is minified
-    })
-    .catch(function (err) {
-        console.error(err);
-    });
+const output = await minify(input, {
+    preset: presets.max,
+    collapseWhitespace: 'aggressive',
+    minifyJs: false
+});
 ```
 
-You can also serialize a parsed tree directly with `htmlnano.render(tree, options)`.
+For the default safe preset, call `await minify(input)`. To work with a plain
+tree, use `parse(input)`, then `await minifyTree(tree, options)` and
+`render(tree, renderOptions)`. See [Usage](docs/docs/020-usage.md) for matching render settings.
 The renderer accepts `quoteAllAttributes`, `quoteStyle` (0 for automatic, 1 for single, 2 for double), `replaceQuote`, `singleTags` and `closingSingleTag`.
 It preserves raw text and character references, so use it with parsed markup you trust.
 

@@ -56,7 +56,7 @@ some script looks up by class will no longer be found. If you want those
 decorations back, override the module:
 
 ```js
-htmlnano.process(html, { removeEmptyElements: true }, htmlnano.presets.max);
+htmlnano.minify(html, { preset: htmlnano.presets.max, removeEmptyElements: true });
 ```
 
 `max` also configures [`minifyJs`](./modules#minifyjs) with `format: { comments: false }`, which drops the
@@ -65,72 +65,36 @@ require the notice to be distributed with the code — so only use it when the n
 To keep them:
 
 ```js
-htmlnano.process(html, { minifyJs: { format: { comments: 'some' } } }, htmlnano.presets.max);
+htmlnano.minify(html, { preset: htmlnano.presets.max, minifyJs: { format: { comments: 'some' } } });
 ```
 
-You can use them the following way:
+## Selecting a preset
+
+Use the `preset` option to choose a built-in preset. You can also import
+a preset directly from its package entry point.
 
 ```js
-const htmlnano = require('htmlnano');
-const ampSafePreset = require('htmlnano').presets.ampSafe;
-
-htmlnano.process(html, { collapseWhitespace: 'conservative' }, ampSafePreset)
-    .then((result) => {
-        // result.html is minified
-    })
-    .catch((err) => {
-        console.error(err);
-    });
-```
-
-You can also import presets directly:
-
-```js
-import * as htmlnano from 'htmlnano';
+import { minify } from 'htmlnano';
 import ampSafe from 'htmlnano/presets/ampSafe';
 
-const result = await htmlnano.process(html, {}, ampSafe);
+const output = await minify(html, { preset: ampSafe, collapseWhitespace: 'conservative' });
 ```
 
-If you skip `preset` argument, [`safe`](https://github.com/maltsev/htmlnano/blob/master/src/presets/safe.ts) is used by default.
-
-If you'd like to define your very own config without any presets pass an empty object as a preset:
+To enable only the modules you specify, disable config discovery and pass
+an empty preset.
 
 ```js
-const htmlnano = require('htmlnano');
-const options = {
-    // Your options
-};
-
-htmlnano
-    .process(html, options, {})
-    .then(function (result) {
-        // result.html is minified
-    })
-    .catch(function (err) {
-        console.error(err);
-    });
+const output = await minify(html, { preset: {}, skipConfigLoading: true, removeComments: true });
 ```
 
-You might create your own presets by starting from a built-in one:
+## Custom presets
+
+Start with any module settings or extend a built-in preset. Direct options
+override the selected preset.
 
 ```js
-const htmlnano = require('htmlnano');
-const emailPreset = {
-    ...htmlnano.presets.safe,
-    mergeStyles: true,
-    minifyCss: {
-        disable: ['colormin']
-    }
-};
+import { minify, presets } from 'htmlnano';
 
-htmlnano.process(html, { removeComments: false }, emailPreset)
-    .then((result) => {
-        // result.html is minified
-    })
-    .catch((err) => {
-        console.error(err);
-    });
+const emailPreset = { ...presets.safe, mergeStyles: true };
+const output = await minify(html, { preset: emailPreset, removeComments: false });
 ```
-
-Feel free [to submit a PR](https://github.com/maltsev/htmlnano/issues/new) with your preset if it might be useful for other developers as well.

@@ -10,7 +10,7 @@ It runs htmlnano on the inner HTML using the current minifier, parser, and rende
 You can pass an array of object rules:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyHtmlTemplate: [
         { tag: 'template', attrs: { id: 'my-template' } },
         { tag: 'script', attrs: { type: 'text/x-handlebars-template' } },
@@ -21,9 +21,9 @@ htmlnano.process(html, {
 Passing any array replaces the built-in rules. To keep defaults and add more, spread them in:
 
 ```js
-import { defaultTemplateRules, process as processHtml } from 'htmlnano';
+import { defaultTemplateRules, minify } from 'htmlnano';
 
-processHtml(html, {
+minify(html, {
     minifyHtmlTemplate: [
         ...defaultTemplateRules,
         { tag: 'script', attrs: { id: 'my-template' } }

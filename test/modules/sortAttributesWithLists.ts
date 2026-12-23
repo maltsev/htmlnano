@@ -26,8 +26,8 @@ describe('sortAttributesWithLists', () => {
             const expected = `<div class="{&quot;x&quot;:&quot;foo' onmouseover='alert(1)'&quot;}"></div>`;
             await initIdempotent(input, expected, { sortAttributesWithLists: sortType });
 
-            const result = await htmlnano.process(input, { sortAttributesWithLists: sortType }, {});
-            const element = parseFragment(result.html).childNodes[0];
+            const result = await htmlnano.minify(input, { preset: {}, sortAttributesWithLists: sortType });
+            const element = parseFragment(result).childNodes[0];
             if (!('attrs' in element)) throw new Error('Expected an element');
             expect(element.attrs).toEqual([
                 { name: 'class', value: '{"x":"foo\' onmouseover=\'alert(1)\'"}' }

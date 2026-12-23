@@ -5,11 +5,11 @@ import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano tree', () => {
     it('visits replacement children with their new parent and supports in-place edits', () => {
-        const nodes = htmlnano.parser('<p>old</p>tail');
+        const nodes = htmlnano.parse('<p>old</p>tail');
         const seen: string[] = [];
         htmlnano.walk(nodes, (node, parent) => {
             seen.push([parent?.tag ?? 'root', node.type].join('/'));
-            if (node.type === 'element') return htmlnano.parser('<b>new</b>')[0];
+            if (node.type === 'element') return htmlnano.parse('<b>new</b>')[0];
             node.value = node.value.toUpperCase();
             return;
         });
@@ -18,7 +18,7 @@ describe('htmlnano tree', () => {
     });
 
     it('removes adjacent elements and skips only the requested subtree', () => {
-        const nodes = htmlnano.parser('<div><i></i><i></i><template><i></i></template>text<b></b></div>');
+        const nodes = htmlnano.parse('<div><i></i><i></i><template><i></i></template>text<b></b></div>');
         const seen: string[] = [];
         htmlnano.walkElements(nodes, (node, parent) => {
             seen.push([parent?.tag ?? 'root', node.tag].join('/'));
@@ -32,7 +32,7 @@ describe('htmlnano tree', () => {
     });
 
     it('stops inside an unwrapped list without losing edits or unvisited siblings', () => {
-        const nodes = htmlnano.parser('<i></i><div><span><i></i><b>x</b>y</span>z</div>tail');
+        const nodes = htmlnano.parse('<i></i><div><span><i></i><b>x</b>y</span>z</div>tail');
         const seen: string[] = [];
         htmlnano.walk(nodes, (node, parent) => {
             if (node.type !== 'element') throw new Error('walk continued past stop');
@@ -49,17 +49,20 @@ describe('htmlnano tree', () => {
     it('removes merged nodes while keeping whitespace and the following barrier', async () => {
         const scripts = '<script>a()</script> <script>b()</script><script>c()</script>';
         const styles = '<style>a{}</style><style>b{}</style><style>c{}</style>';
-        const { tree, html } = await htmlnano.process(scripts + styles + scripts, {
+        const tree = htmlnano.parse(scripts + styles + scripts);
+        await htmlnano.minifyTree(tree, {
+            preset: {},
             mergeScripts: true, mergeStyles: true
-        }, {});
+        });
+        const html = htmlnano.render(tree);
         const merged = ' <script>a()\n;\nb()\n;\nc()</script>';
         expect(html).toBe(merged + '<style>a{} b{} c{}</style>' + merged);
         expect(tree.map(node => node.type === 'element' ? node.tag : node.value))
             .toEqual([' ', 'script', 'style', ' ', 'script']);
     });
 
-    it('walks replacements in document order and visits text nodes', async () => {
-        const { tree } = await htmlnano.process('<p>old</p>tail', {}, {});
+    it('walks replacements in document order and visits text nodes', () => {
+        const tree = htmlnano.parse('<p>old</p>tail');
         const seen: string[] = [];
         htmlnano.walk(tree, (node) => {
             if (node.type !== 'element') {
@@ -73,8 +76,8 @@ describe('htmlnano tree', () => {
         expect(htmlnano.render(tree)).toBe('<b>NEW</b>TAIL');
     });
 
-    it('visits unwrapped children and skips deleted subtrees', async () => {
-        const { tree } = await htmlnano.process('<div><span>a<b>drop</b>c</span>d</div>', {}, {});
+    it('visits unwrapped children and skips deleted subtrees', () => {
+        const tree = htmlnano.parse('<div><span>a<b>drop</b>c</span>d</div>');
         const seen: string[] = [];
         htmlnano.walk(tree, (node) => {
             if (node.type === 'text') seen.push(node.value);
@@ -87,16 +90,15 @@ describe('htmlnano tree', () => {
     });
 
     it('processes parsed nodes without reparsing or attaching methods to the input array', async () => {
-        const nodes = htmlnano.parser('<div><!-- drop -->text</div>');
-        const result = await htmlnano.process(nodes, { removeComments: true }, {});
-        expect(result.html).toBe('<div>text</div>');
-        expect(result.tree).toBe(nodes);
-        expect(htmlnano.render(nodes)).toBe(result.html);
+        const nodes = htmlnano.parse('<div><!-- drop -->text</div>');
+        const result = await htmlnano.minifyTree(nodes, { preset: {}, removeComments: true });
+        expect(htmlnano.render(result)).toBe('<div>text</div>');
+        expect(result).toBe(nodes);
         expect(Object.getOwnPropertyNames(nodes)).toEqual(['0', 'length']);
     });
 
-    it('walks text separately from comments and doctypes with similar markup', async () => {
-        const { tree } = await htmlnano.process('<!DOCTYPE html><!--x-->', {}, {});
+    it('walks text separately from comments and doctypes with similar markup', () => {
+        const tree = htmlnano.parse('<!DOCTYPE html><!--x-->');
         tree.push({ type: 'text', value: '<!--x-->' }, { type: 'text', value: '<!DOCTYPE html>' });
         htmlnano.walk(tree, (node) => {
             if (node.type === 'text') return { ...node, value: 'text' };
@@ -108,18 +110,19 @@ describe('htmlnano tree', () => {
 
     it('leaves markup in explicit text nodes alone during comment and doctype passes', async () => {
         const comment = '<!--[if IE]><p>one   two</p><![endif]-->';
-        const result = await htmlnano.process([
+        const result = await htmlnano.minifyTree([
             { type: 'text', value: '<!DOCTYPE html>' },
             { type: 'text', value: '<!--keep-->' },
             { type: 'text', value: comment },
             { type: 'comment', value: 'drop' }
-        ], { normalizeDoctype: true, removeComments: 'all', minifyConditionalComments: true }, {});
-        expect(result.html).toBe('<!DOCTYPE html><!--keep-->' + comment);
+        ], { preset: {}, normalizeDoctype: true, removeComments: 'all', minifyConditionalComments: true });
+        expect(htmlnano.render(result)).toBe('<!DOCTYPE html><!--keep-->' + comment);
     });
 
     it('keeps custom raw markup opaque while transforming adjacent text', async () => {
         const value = '<svg><text>  &copy;  </text></svg>';
-        const result = await htmlnano.process('<p>&copy;   <span></span>   end</p>', {
+        const result = await htmlnano.minify('<p>&copy;   <span></span>   end</p>', {
+            preset: {},
             custom(tree) {
                 htmlnano.walk(tree, node => node.type === 'element' && node.tag === 'span'
                     ? { type: 'raw', value }
@@ -128,21 +131,21 @@ describe('htmlnano tree', () => {
             },
             collapseWhitespace: 'all',
             minifyCharacterReferences: true
-        }, {});
-        expect(result.html).toBe(`<p>© ${value} end</p>`);
+        });
+        expect(result).toBe(`<p>© ${value} end</p>`);
     });
 
     it('keeps styles in source order across opaque markup', async () => {
-        const result = await htmlnano.process([
-            ...htmlnano.parser('<style>a{color:red}</style>'),
+        const result = await htmlnano.minifyTree([
+            ...htmlnano.parse('<style>a{color:red}</style>'),
             { type: 'raw', value: '<style>a{color:blue}</style>' },
-            ...htmlnano.parser('<style>a{color:green}</style>')
-        ], { mergeStyles: true }, {});
-        expect(result.html).toBe('<style>a{color:red}</style><style>a{color:blue}</style><style>a{color:green}</style>');
+            ...htmlnano.parse('<style>a{color:green}</style>')
+        ], { preset: {}, mergeStyles: true });
+        expect(htmlnano.render(result)).toBe('<style>a{color:red}</style><style>a{color:blue}</style><style>a{color:green}</style>');
     });
 
     it('walks an existing child array in place and preserves the tail on stop', () => {
-        const [parent] = htmlnano.parser('<div><span>one<i></i></span><b></b><i></i></div>');
+        const [parent] = htmlnano.parse('<div><span>one<i></i></span><b></b><i></i></div>');
         if (parent.type !== 'element') throw new Error('Expected div');
         walkElements(parent.children, (node) => {
             if (node.tag === 'span') return node.children;
@@ -171,12 +174,12 @@ describe('htmlnano tree', () => {
     });
 
     it('processes a template child array in place without attaching run state', async () => {
-        const nodes = htmlnano.parser('<template><!--drop--><template><p>x</p></template></template>');
+        const nodes = htmlnano.parse('<template><!--drop--><template><p>x</p></template></template>');
         const outer = nodes[0];
         if (outer.type !== 'element') throw new Error('Expected template');
         const content = outer.children;
-        const result = await htmlnano.process(nodes, { minifyHtmlTemplate: htmlnano.defaultTemplateRules, removeComments: true }, {});
-        expect(result.html).toBe('<template><template><p>x</p></template></template>');
+        const result = await htmlnano.minifyTree(nodes, { preset: {}, minifyHtmlTemplate: htmlnano.defaultTemplateRules, removeComments: true });
+        expect(htmlnano.render(result)).toBe('<template><template><p>x</p></template></template>');
         expect(outer.children).toBe(content);
         htmlnano.walkElements(nodes, (node) => {
             expect(Reflect.ownKeys(node.children)).toEqual(Reflect.ownKeys([...node.children]));
@@ -212,10 +215,10 @@ describe('htmlnano tree', () => {
             }
         } satisfies htmlnano.HtmlnanoOptions);
         const [first, second] = await Promise.all(['P', 'B'].map(tag =>
-            htmlnano.process(`<${tag} id="a" title="a b"></${tag}>`, options, {}, settings)));
+            htmlnano.minify(`<${tag} id="a" title="a b"></${tag}>`, { ...options, preset: {}, processOptions: settings })));
         expect(first).not.toHaveProperty('messages');
-        expect(first.html).toBe('<p id=a title=\'a b\'></p>');
-        expect(second.html).toBe('<b id="a" title="a b"></b>');
+        expect(first).toBe('<p id=a title=\'a b\'></p>');
+        expect(second).toBe('<b id="a" title="a b"></b>');
         expect(moduleOptions.force).toBe(false);
     });
 });

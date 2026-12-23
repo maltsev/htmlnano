@@ -7,7 +7,7 @@ Minifies JSON in `<script>` tags with a `type` ending in `/json` or `+json`, ign
 `true` (the `safe` default) minifies scripts only; `false` disables the module. To include attributes:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyJson: {
         attributes: [
             'data-current-styles',

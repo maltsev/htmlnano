@@ -5,7 +5,7 @@ import path from 'path';
 import process from 'process';
 import { globSync } from 'tinyglobby';
 import { hasOwn } from '../helpers.js';
-import { process as processHtml, presets } from '../index.js';
+import { minify as minifyHtml, presets } from '../index.js';
 import type { HtmlnanoPreset, HtmlnanoOptions } from '../types.js';
 
 interface CliOptions {
@@ -83,7 +83,7 @@ function commonBaseDir(files: string[]): string {
 }
 
 async function minify(html: string, options: CliOptions, chosenPreset?: HtmlnanoPreset): Promise<string> {
-    const htmlnanoOptions: HtmlnanoOptions = {};
+    const htmlnanoOptions: HtmlnanoOptions = { preset: chosenPreset };
     if (options.config) {
         // An explicit --config wins: the file the user pointed at is always
         // loaded, even together with --no-config-search. That flag only turns
@@ -92,8 +92,7 @@ async function minify(html: string, options: CliOptions, chosenPreset?: Htmlnano
     } else if (options.configSearch === false) {
         htmlnanoOptions.skipConfigLoading = true;
     }
-    const result = await processHtml(html, htmlnanoOptions, chosenPreset);
-    return result.html;
+    return minifyHtml(html, htmlnanoOptions);
 }
 
 // Emit a single result either to the -o/--output file or to STDOUT.

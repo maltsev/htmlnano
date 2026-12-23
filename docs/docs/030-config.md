@@ -22,16 +22,20 @@ If you want to specify a preset that way, use `preset` key:
 }
 ```
 
-Configuration files have lower precedence than passing options to `htmlnano` directly.
-If you provide both, direct options override config values. A `preset` passed to
-`htmlnano.process` also overrides a `preset` defined in the config file.
+Both `minify` and `minifyTree` select the direct `preset` object first,
+then the config file's named preset, then `presets.safe`. A direct `preset: {}`
+disables preset defaults. File options still apply.
+
+Settings are merged in order from the selected preset to file options to
+direct options. Each top-level key replaces the previous value in full,
+including `processOptions` and individual module options.
 
 ### Custom path
 
 You can also pass a configuration file path in `options`:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     configPath: 'config.json'
 })
 ```
@@ -41,7 +45,7 @@ htmlnano.process(html, {
 If you want to ignore any config files entirely, set `skipConfigLoading`:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     skipConfigLoading: true
 })
 ```
@@ -54,7 +58,7 @@ npx htmlnano test.html --no-config-search
 
 ### Security note: config auto-discovery runs code
 
-Unless `skipConfigLoading` is set, every `htmlnano.createMinifier()` / `htmlnano.process()` call
+Unless `skipConfigLoading` is set, each call to `minify` or `minifyTree`
 searches for a config file, walking up from `process.cwd()` until one is found.
 The search accepts executable config forms as well as static ones: `.htmlnanorc.js`,
 `.htmlnanorc.cjs`, `htmlnano.config.js`, and a `htmlnano` key in `package.json` are
@@ -66,7 +70,7 @@ passed no config at all. If htmlnano may run with the working directory inside a
 untrusted tree (a checked-out repository, an unpacked upload, a per-tenant build
 directory), turn the lookup off:
 
-* library: `htmlnano.process(html, { skipConfigLoading: true })`
+* library: `htmlnano.minify(html, { skipConfigLoading: true })`
 * CLI: `npx htmlnano --no-config-search`
 
 `--no-config-search` disables only the implicit lookup. An explicit
@@ -80,9 +84,9 @@ htmlnano compiles and runs.
 
 ### Optional dependency warnings
 
-Use `htmlnano.getRequiredOptionalDependencies(options, preset)` to list the packages
+Use `htmlnano.getRequiredOptionalDependencies(options)` to list the packages
 needed by enabled modules. It uses the same config file, preset and overrides as
-`htmlnano.process`. Disabled modules contribute no packages. For `removeUnusedCss`,
+`htmlnano.minify`. Disabled modules contribute no packages. For `removeUnusedCss`,
 the list includes only the selected backend (`purgecss` by default or `uncss`).
 
 If a package is missing, htmlnano warns and continues without the affected

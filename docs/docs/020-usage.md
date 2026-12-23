@@ -6,51 +6,58 @@ npm install htmlnano
 
 ## JavaScript API
 
-The package exposes named exports in both ESM and CommonJS. In v4, replace
-a default import with `import * as htmlnano from 'htmlnano'`. To minify an
-existing tree, call `htmlnano.createMinifier(options, preset)(tree)`.
+Both ESM and CommonJS expose named functions. In v4, replace the plugin
+factory and `process` calls with `minify(input, options)`. It resolves to an
+HTML string. The former fourth argument is now `options.processOptions`.
 
 ### ESM
 
 ```js
-import * as htmlnano from 'htmlnano';
+import { minify, presets } from 'htmlnano';
 
-const options = {
-    removeEmptyAttributes: false,
-    collapseWhitespace: 'conservative'
-};
-
-// Parser and renderer options
-const processOptions = {
-    lowerCaseTags: true,
-    quoteAllAttributes: false
-};
-
-// "preset" arg might be skipped (see "Presets" section below for more info)
-// "processOptions" arg might be skipped
-const result = await htmlnano.process(html, options, htmlnano.presets.safe, processOptions);
-// result.html is minified
+const output = await minify(input, {
+    preset: presets.max,
+    collapseWhitespace: 'aggressive',
+    minifyJs: false
+});
 ```
 
-The fourth argument accepts parser and renderer options. You can also pass a parsed array to `htmlnano.process`
-to skip parsing. The result exposes the mutable `tree` and an `html` getter
-that renders the current tree on demand with the run’s final render settings.
+Omit `preset` to use the configured preset or the default `presets.safe`.
+Use `preset: {}` to start with all modules disabled. See [Config](./config)
+for precedence and how to disable file discovery.
 
-A tree is a plain array of nodes. Both `process(nodes, ...)` and the function
-returned by `createMinifier` can modify the supplied array, its nodes, and their
-children in place. Custom modules can also return a replacement array, so use
-the returned tree. To preserve the original, pass `structuredClone(nodes)`.
-Use separate trees for concurrent runs.
+### Working with a tree
 
-The reusable minifier accepts `minify(nodes, processOptions)` and returns a
-promise for the tree. Call `htmlnano.render(tree, renderOptions)` to serialize
-it without changing the nodes. Use `process` when you want the renderer to
-pick up settings adjusted by modules automatically.
+```js
+import { minifyTree, parse, render } from 'htmlnano';
+
+const processOptions = {
+    lowerCaseTags: true,
+    quoteAllAttributes: false,
+    quoteStyle: 1
+};
+const tree = parse(input, processOptions);
+await minifyTree(tree, { processOptions, collapseWhitespace: 'conservative' });
+const output = render(tree, processOptions);
+```
+
+`parse` replaces `parser`. It returns a plain array of nodes. `minifyTree`
+mutates and returns that same array, including when a custom module supplies a
+replacement tree. To keep the original, pass `structuredClone(tree)`. Use
+separate trees for concurrent runs.
+
+Pass matching settings to all three calls so nested HTML and the final output
+use the same XML mode, quote preferences and void element settings. `render`
+doesn't read presets or config files. For example, to match the default
+preset's `removeAttributeQuotes: true`, pass `quoteAllAttributes: false`
+to `render`. An explicit `quoteAllAttributes: true` keeps quotes unless
+`removeAttributeQuotes.force` is enabled. If custom modules change render
+settings during processing, use `minify` to apply those changes automatically.
 
 ### Parser options
 
-Use `htmlnano.parser(html, options)` to get the same array of nodes that
-`htmlnano.process()` passes to the minifier. By default, `lowerCaseTags` and
+Use `parse(html, options)` to get the same array of nodes that
+`minify()` passes to the minifier. By default, `lowerCaseTags` and
 `lowerCaseAttributeNames` are disabled. The parser always preserves character
 references, including `&quot;` in attributes. The legacy `decodeEntities` option
 is deprecated and ignored.
@@ -113,21 +120,11 @@ use these htmlnano options:
 ### CommonJS
 
 ```js
-const htmlnano = require('htmlnano');
+const { minify } = require('htmlnano');
 
-const options = {
-    removeEmptyAttributes: false,
-    collapseWhitespace: 'conservative'
-};
-
-htmlnano
-    .process(html, options)
-    .then((result) => {
-        // result.html is minified
-    })
-    .catch((err) => {
-        console.error(err);
-    });
+minify(input, { removeEmptyAttributes: false })
+    .then(output => console.log(output))
+    .catch(console.error);
 ```
 
 ## CLI

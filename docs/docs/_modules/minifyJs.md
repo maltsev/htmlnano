@@ -18,7 +18,7 @@ See [the documentation of Terser](https://github.com/fabiosantoscode/terser#api-
 Terser options can be passed directly to the `minifyJs` module:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyJs: {
         output: { quote_style: 1 },
     },
@@ -53,7 +53,7 @@ bundle header), or when the inlined scripts are your own.
 To keep legal comments while still using the `max` preset, override the module:
 
 ```js
-htmlnano.process(html, { minifyJs: { format: { comments: 'some' } } }, htmlnano.presets.max);
+htmlnano.minify(html, { preset: htmlnano.presets.max, minifyJs: { format: { comments: 'some' } } });
 ```
 
 #### Notes

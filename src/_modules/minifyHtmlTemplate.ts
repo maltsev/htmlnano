@@ -2,7 +2,7 @@ import { lookupAttributes, asciiLowercase } from '../names.js';
 import { render } from '../render.js';
 import { createChildContext } from '../context.js';
 import type { InternalModule } from './index.js';
-import { parser } from '../parser.js';
+import { parse } from '../parser.js';
 import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers.js';
@@ -48,7 +48,7 @@ export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions>
                 const source = content.length === 1 && content[0].type === 'text'
                     ? content[0].value
                     : render(content, parent.renderOptions);
-                const tree = await runTree(parser(source, child.parserOptions), child);
+                const tree = await runTree(parse(source, child.parserOptions), child);
                 const html = render(tree, child.renderOptions);
                 if (!hasUnsafeTextContent(tag, html)) node.children = [{ type: 'raw', value: html }];
                 return;

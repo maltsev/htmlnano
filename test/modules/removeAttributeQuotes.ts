@@ -163,8 +163,8 @@ describe('removeAttributeQuotes', () => {
 
     it('chooses handler quotes independently of mixed quotes elsewhere', async () => {
         const input = `<button onclick='alert("ok")' title="it's &quot;fine&quot;"></button>`;
-        const result = await htmlnano.process(input, { minifyJs: true, minifyCharacterReferences: true }, {});
-        expect(result.html).toBe(`<button onclick='alert("ok");' title='it&#39;s "fine"'></button>`);
+        const result = await htmlnano.minify(input, { preset: {}, minifyJs: true, minifyCharacterReferences: true });
+        expect(result).toBe(`<button onclick='alert("ok");' title='it&#39;s "fine"'></button>`);
     });
 
     it('should keep JSON-like attribute values quoted', () => {
@@ -266,14 +266,14 @@ describe('removeAttributeQuotes', () => {
     for (const { name, input, processOptions } of injectionCases) {
         it(`prevents attribute injection with ${name}`, async () => {
             const moduleOptions = { removeAttributeQuotes: true };
-            const result = await htmlnano.process(input, moduleOptions, {}, { ...processOptions });
+            const result = await htmlnano.minify(input, { ...moduleOptions, preset: {}, processOptions: { ...processOptions } });
             const sourceNode = parseFragment(input).childNodes[0] as DefaultTreeAdapterTypes.Element;
-            const outputNode = parseFragment(result.html).childNodes[0] as DefaultTreeAdapterTypes.Element;
+            const outputNode = parseFragment(result).childNodes[0] as DefaultTreeAdapterTypes.Element;
 
             // Compare browser-parsed values and the entire attribute set: a
             // leaked delimiter must never create an event-handler attribute.
             expect(outputNode.attrs).toEqual(sourceNode.attrs);
-            await initIdempotent(input, result.html, moduleOptions, processOptions);
+            await initIdempotent(input, result, moduleOptions, processOptions);
         });
     }
 

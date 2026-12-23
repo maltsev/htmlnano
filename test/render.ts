@@ -49,11 +49,12 @@ describe('render', () => {
         const settings = { xmlMode: true, quoteAllAttributes: false };
         const expected = '<x flag="" empty="" id="a" title="a&lt;b&amp;c"></x>';
         expect(render(node, settings)).toBe(expected);
-        const result = await htmlnano.process([node], {
+        const result = await htmlnano.minifyTree([node], {
+            preset: {}, processOptions: settings,
             removeAttributeQuotes: { force: true }, minifyCharacterReferences: true
-        }, {}, settings);
-        expect(result.html).toBe(expected);
-        expect(render(result.tree, { quoteAllAttributes: false })).toBe(expected);
+        });
+        expect(render(result, settings)).toBe(expected);
+        expect(render(result, { quoteAllAttributes: false })).toBe(expected);
     });
 
     it('protects apostrophes inside single-quoted JSON and keeps plain arrays double-quoted', () => {
@@ -81,17 +82,18 @@ describe('render', () => {
         expect(render(nodes, { closingSingleTag: 'tag' })).toBe('</head><li>item<path /><br></br>');
     });
 
-    it('renders plain trees lazily with per-call options', async () => {
+    it('returns strings with per-call options independent of later edits', async () => {
         const source = '<p id="a">text</p>';
         const [quoted, bare] = await Promise.all([
-            htmlnano.process(source, {}, {}),
-            htmlnano.process(source, { removeAttributeQuotes: true }, {})
+            htmlnano.minify(source, { preset: {} }),
+            htmlnano.minify(source, { preset: {}, removeAttributeQuotes: true })
         ]);
-        expect(quoted.tree).not.toHaveProperty('render');
-        expect(render(bare.tree, { quoteAllAttributes: false })).toBe(bare.html);
-        expect(quoted.html).toBe(source);
-        expect(bare.html).toBe('<p id=a>text</p>');
-        quoted.tree[0] = element('p', {}, [{ type: 'text', value: 'changed' }]);
-        expect(quoted.html).toBe('<p>changed</p>');
+        const tree = htmlnano.parse(quoted);
+        expect(render(tree, { quoteAllAttributes: false })).toBe(bare);
+        expect(quoted).toBe(source);
+        expect(bare).toBe('<p id=a>text</p>');
+        tree[0] = element('p', {}, [{ type: 'text', value: 'changed' }]);
+        expect(render(tree)).toBe('<p>changed</p>');
+        expect(quoted).toBe(source);
     });
 });

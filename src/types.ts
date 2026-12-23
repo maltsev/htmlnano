@@ -55,7 +55,6 @@ export interface HtmlCdata {
 }
 
 export type HtmlNode = HtmlElementNode | HtmlRaw | HtmlText | HtmlComment | HtmlDoctype | HtmlCdata;
-export type HtmlInput = string | HtmlNode[];
 
 export type ProcessOptions = ParserOptions & RenderOptions;
 
@@ -148,6 +147,8 @@ export interface HtmlnanoPurgeCssOptions {
 export type SortAttributesOption = 'alphabetical' | 'frequency';
 
 export interface HtmlnanoControls {
+    preset?: HtmlnanoPreset;
+    processOptions?: ProcessOptions;
     skipConfigLoading?: boolean;
     configPath?: string;
     skipInternalWarnings?: boolean;
@@ -212,12 +213,12 @@ export interface HtmlnanoOptions extends HtmlnanoControls {
     sortAttributesWithLists?: boolean | SortAttributesOption;
 }
 
-export interface HtmlnanoPreset extends Omit<HtmlnanoOptions, 'skipConfigLoading' | 'configPath'> { }
+export interface HtmlnanoPreset extends Omit<HtmlnanoOptions, 'skipConfigLoading' | 'configPath' | 'preset'> { }
 
 export type HtmlnanoPredefinedPreset = 'safe' | 'ampSafe' | 'max';
 export type HtmlnanoPredefinedPresets = Record<HtmlnanoPredefinedPreset, HtmlnanoPreset>;
 
-export type HtmlnanoOptionsConfigFile = Omit<HtmlnanoOptions, 'skipConfigLoading' | 'configPath'> & {
+export type HtmlnanoOptionsConfigFile = HtmlnanoPreset & {
     preset?: HtmlnanoPredefinedPreset;
 };
 

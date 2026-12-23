@@ -1,6 +1,6 @@
 import { expect } from 'expect';
 import { parseFragment, serialize } from 'parse5';
-import { decodeAttribute, encodeAttribute, parser, process as minify, render } from '../dist/index.mjs';
+import { decodeAttribute, encodeAttribute, parse, minify, minifyTree, render } from '../dist/index.mjs';
 import type { HtmlnanoOptions } from '../dist/index.mjs';
 
 describe('source-encoded trees', () => {
@@ -14,15 +14,16 @@ describe('source-encoded trees', () => {
         '<script>if (a < b && c) log("&lt; &amp;quot;")</script><style>a{content:"&amp;"}</style>'
     ]) {
         it(`round-trips ${html}`, async () => {
-            const tree = parser(html, settings);
-            expect(tree).toEqual(parser(html));
+            const tree = parse(html, settings);
+            expect(tree).toEqual(parse(html));
             expect(render(tree)).toBe(html);
-            for (const input of [html, tree]) {
-                const result = await minify(input, {}, {}, settings);
-                expect(result.html).toBe(html);
-                const shortened = await minify(result.tree, { minifyCharacterReferences: true, removeAttributeQuotes: true }, {}, settings);
-                expect(serialize(parseFragment(shortened.html))).toBe(serialize(parseFragment(html)));
-            }
+            const config = { preset: {}, processOptions: settings };
+            expect(await minify(html, config)).toBe(html);
+            await minifyTree(tree, config);
+            expect(render(tree)).toBe(html);
+            await minifyTree(tree, { ...config, minifyCharacterReferences: true, removeAttributeQuotes: true });
+            const shortened = render(tree, { quoteAllAttributes: false });
+            expect(serialize(parseFragment(shortened))).toBe(serialize(parseFragment(html)));
         });
     }
 
@@ -39,8 +40,8 @@ describe('source-encoded trees', () => {
         };
         for (const quoteStyle of [undefined, 0, 1, 2] as const) {
             for (const replaceQuote of [true, false]) {
-                const result = await minify(parser('<p title="&amp;quot;"></p>'), options, {}, { ...settings, quoteStyle, replaceQuote });
-                const node = parseFragment(result.html).childNodes[0];
+                const result = await minifyTree(parse('<p title="&amp;quot;"></p>'), { ...options, preset: {}, processOptions: { ...settings, quoteStyle, replaceQuote } });
+                const node = parseFragment(render(result, { quoteStyle, replaceQuote })).childNodes[0];
                 if (!('attrs' in node)) throw new Error('Expected element');
                 expect(node.attrs).toEqual([{ name: 'title', value }]);
             }
@@ -54,8 +55,8 @@ describe('source-encoded trees', () => {
             minifyHtmlTemplate: true, minifyUrls: 'https://example.com/', minifyJs: true,
             minifyCss: true, minifyCharacterReferences: true, removeAttributeQuotes: true
         };
-        const first = await minify(html, options, {}, settings);
-        const output = first.html;
+        const first = await minifyTree(parse(html), { ...options, preset: {}, processOptions: settings });
+        const output = render(first, { quoteAllAttributes: false });
         const template = parseFragment(output).childNodes[0];
         if (!('content' in template)) throw new Error('Expected template');
         const link = template.content.childNodes[0];
@@ -66,7 +67,8 @@ describe('source-encoded trees', () => {
             { name: 'style', value: 'content:"&quot;";color:red' }
         ]);
         expect(serialize(link)).toBe('&lt;b&gt;');
-        expect((await minify(first.tree, options, {}, settings)).html).toBe(output);
-        expect((await minify(output, options, {}, settings)).html).toBe(output);
+        await minifyTree(first, { ...options, preset: {}, processOptions: settings });
+        expect(render(first, { quoteAllAttributes: false })).toBe(output);
+        expect(await minify(output, { ...options, preset: {}, processOptions: settings })).toBe(output);
     });
 });

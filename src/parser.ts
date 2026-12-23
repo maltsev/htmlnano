@@ -65,7 +65,7 @@ function trackPositions(html: string) {
 }
 
 /** Build the minifier's tree directly, preserving source spelling by default. */
-export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
+export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
     const root: HtmlNode[] = [];
     const stack: HtmlElement[] = [];
     const attributes = new Map<string, string | true>();

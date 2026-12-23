@@ -29,7 +29,7 @@ See [the documentation of PurgeCSS](https://purgecss.com) for all supported opti
 PurgeCSS options can be passed directly to the `removeUnusedCss` module:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     removeUnusedCss: {
         tool: 'purgeCSS',
         safelist: ['.do-not-remove']
@@ -87,7 +87,7 @@ See [the documentation of uncss](https://github.com/uncss/uncss) for all support
 uncss options can be passed directly to the `removeUnusedCss` module:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     removeUnusedCss: {
         tool: 'uncss',
         ignore: ['.do-not-remove']

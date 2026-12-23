@@ -38,18 +38,19 @@ quotes, or `2` for double quotes. Set `replaceQuote: true` to encode literal
 double quotes as `&quot;` even inside single-quoted values.
 
 With `removeAttributeQuotes: true`, htmlnano preserves an explicit
-`quoteAllAttributes: true` in the fourth argument to `htmlnano.process()`.
+`quoteAllAttributes: true` in `processOptions`.
 Use `force: true` to remove optional quotes even with that setting.
 
 ```js
 const html = '<div class="foo"></div>';
 const processOptions = { quoteAllAttributes: true };
 
-const quoted = await htmlnano.process(html, {}, undefined, processOptions);
-// quoted.html is '<div class="foo"></div>'
+const quoted = await htmlnano.minify(html, { processOptions });
+// quoted is '<div class="foo"></div>'
 
-const unquoted = await htmlnano.process(html, {
+const unquoted = await htmlnano.minify(html, {
+    processOptions,
     removeAttributeQuotes: { force: true }
-}, undefined, processOptions);
-// unquoted.html is '<div class=foo></div>'
+});
+// unquoted is '<div class=foo></div>'
 ```

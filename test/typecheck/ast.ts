@@ -1,7 +1,7 @@
-import { parser, render, walk, walkElements } from '../../dist/index.mjs';
+import { parse, render, walk, walkElements } from '../../dist/index.mjs';
 import type { HtmlElement, HtmlNode, CustomModule } from '../../dist/index.mjs';
 
-const element: HtmlElement = { type: 'element', tag: 'p', attrs: { hidden: true }, children: parser('x') };
+const element: HtmlElement = { type: 'element', tag: 'p', attrs: { hidden: true }, children: parse('x') };
 const nodes: HtmlNode[] = [element, { type: 'raw', value: '<svg/>' }, { type: 'comment', value: 'x' }];
 render(element);
 render(nodes);

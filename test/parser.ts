@@ -1,11 +1,11 @@
 import { expect } from 'expect';
-import { parser } from '../dist/index.mjs';
+import { parse } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano parser', () => {
     it('preserves fragments, casing, entity spelling and comment boundaries', () => {
-        expect(htmlnano.parser).toBe(parser);
-        expect(parser('<!DOCTYPE html>\n<DIV Title="&quot;&amp;">a<!--x-->b&amp;<br></DIV>tail')).toEqual([
+        expect(htmlnano.parse).toBe(parse);
+        expect(parse('<!DOCTYPE html>\n<DIV Title="&quot;&amp;">a<!--x-->b&amp;<br></DIV>tail')).toEqual([
             { type: 'doctype', value: '<!DOCTYPE html>' }, { type: 'text', value: '\n' },
             { type: 'element', tag: 'DIV', attrs: { Title: '&quot;&amp;' }, children: [{ type: 'text', value: 'a' }, { type: 'comment', value: 'x' }, { type: 'text', value: 'b&amp;' }, { type: 'element', tag: 'br', attrs: {}, children: [] }] },
             { type: 'text', value: 'tail' }
@@ -13,7 +13,7 @@ describe('htmlnano parser', () => {
     });
 
     it('keeps the first attribute and distinguishes absent values from empty strings', () => {
-        const nodes = parser('<INPUT A=x a disabled empty="" constructor __proto__=ok>', {
+        const nodes = parse('<INPUT A=x a disabled empty="" constructor __proto__=ok>', {
             lowerCaseTags: true,
             lowerCaseAttributeNames: true
         });
@@ -22,11 +22,11 @@ describe('htmlnano parser', () => {
             tag: 'input', children: [],
             attrs: { a: 'x', disabled: true, empty: '', constructor: true, ['__proto__']: 'ok' }
         }]);
-        expect(parser('<input disabled>')).toEqual([{ type: 'element', tag: 'input', children: [], attrs: { disabled: true } }]);
+        expect(parse('<input disabled>')).toEqual([{ type: 'element', tag: 'input', children: [], attrs: { disabled: true } }]);
     });
 
     it('allocates independent children and attributes for empty elements', () => {
-        const [first, second] = parser('<div></div><div></div>');
+        const [first, second] = parse('<div></div><div></div>');
         if (first.type !== 'element' || second.type !== 'element') throw new Error('Expected elements');
         first.attrs.hidden = true;
         first.children.push({ type: 'text', value: 'x' });
@@ -36,7 +36,7 @@ describe('htmlnano parser', () => {
     it('preserves doctype spelling and identifiers and stores comment bodies verbatim', () => {
         const declaration = '<!DoCtYpE HTML PUBLIC "-//Example//EN" "example.dtd">';
         const input = declaration + '<!----><!-- x -->';
-        const nodes = parser(input);
+        const nodes = parse(input);
         expect(nodes).toStrictEqual([
             { type: 'doctype', value: declaration },
             { type: 'comment', value: '' },
@@ -46,13 +46,13 @@ describe('htmlnano parser', () => {
     });
 
     it('preserves source text even with the legacy decoding option', () => {
-        expect(parser('<p>a&amp;b<script>a&amp;b</script></p>', { decodeEntities: true })).toEqual([
+        expect(parse('<p>a&amp;b<script>a&amp;b</script></p>', { decodeEntities: true })).toEqual([
             { type: 'element', tag: 'p', attrs: {}, children: [{ type: 'text', value: 'a&amp;b' }, { type: 'element', tag: 'script', attrs: {}, children: [{ type: 'text', value: 'a&amp;b' }] }] }
         ]);
     });
 
     it('supports self-closing tags and CDATA in XML mode', () => {
-        expect(parser('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
+        expect(parse('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
             { type: 'element', tag: 'X', attrs: {}, children: [] }, { type: 'element', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }
         ]);
     });
@@ -60,20 +60,20 @@ describe('htmlnano parser', () => {
     it('round-trips XML CDATA without interpreting its contents as markup or entities', async () => {
         const input = '<Y>before<![CDATA[<X>  &copy;]]><![CDATA[]]>after</Y>';
         const options = { xmlMode: true };
-        expect(htmlnano.render(parser(input, options))).toBe(input);
-        expect((await htmlnano.process(input, {}, {}, options)).html).toBe(input);
-        expect((await htmlnano.process(input, {}, undefined, options)).html).toBe(input);
+        expect(htmlnano.render(parse(input, options))).toBe(input);
+        expect(await htmlnano.minify(input, { preset: {}, processOptions: options })).toBe(input);
+        expect(await htmlnano.minify(input, { processOptions: options })).toBe(input);
     });
 
     it('keeps XML CDATA when minifying and merging scripts and styles', async () => {
         const input = '<root><style>a{color:red}</style><style>b{color:red}<![CDATA[c{color:blue}]]></style>'
             + '<script>a();<![CDATA[b();]]></script><script>c();</script></root>';
-        const result = await htmlnano.process(input, { mergeStyles: true, mergeScripts: true }, undefined, { xmlMode: true });
-        expect(result.html).toBe(input);
+        const result = await htmlnano.minify(input, { processOptions: { xmlMode: true }, mergeStyles: true, mergeScripts: true });
+        expect(result).toBe(input);
     });
 
     it('retains configured directives and ignores unmatched instructions', () => {
-        expect(parser('<?PHP echo 1?><div><!custom x><?skip?></div>', {
+        expect(parse('<?PHP echo 1?><div><!custom x><?skip?></div>', {
             directives: [
                 { name: '?php', start: '<', end: '>' },
                 { name: /^!custom$/, start: '[', end: ']' }
@@ -82,7 +82,7 @@ describe('htmlnano parser', () => {
     });
 
     it('tracks inclusive positions for implied, explicit, void and EOF closes', () => {
-        const nodes = parser('<ul>\n<li>a<li>b</ul><br>\n<p>x', { sourceLocations: true });
+        const nodes = parse('<ul>\n<li>a<li>b</ul><br>\n<p>x', { sourceLocations: true });
         expect(nodes).toEqual([
             {
                 type: 'element',

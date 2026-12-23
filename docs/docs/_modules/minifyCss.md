@@ -38,7 +38,7 @@ and replace preset tuples with `disable` and `options`. cssnano 10 no longer acc
 See [cssnano's optimizations](https://cssnano.co/docs/optimisations/) for individual settings.
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyCss: {
         disable: ['colormin'],
         options: {
@@ -63,7 +63,7 @@ cssnano 10 includes the advanced preset. Import it in a JavaScript configuration
 ```js
 import advanced from 'cssnano/presets/advanced';
 
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyCss: { preset: advanced }
 });
 ```

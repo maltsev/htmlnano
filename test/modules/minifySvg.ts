@@ -14,11 +14,14 @@ describe('minifySvg', () => {
             it('should preserve serialized SVG attribute values through content hooks', async () => {
                 const input = '<!doctype html><title>SVG</title><svg xmlns="http://www.w3.org/2000/svg"><g data-json="{&quot;linked&quot;:&quot;false&quot;}" data-mixed="&quot;single\' &amp; double&quot;"><path d="M0 0h1"/></g></svg>';
                 const errors: string[] = [];
-                const { html, tree } = await htmlnano.process(input, {
+                const tree = htmlnano.parse(input);
+                await htmlnano.minifyTree(tree, {
+                    preset,
                     minifySvg,
                     skipInternalWarnings: true,
                     skipConfigLoading: true
-                }, preset);
+                });
+                const html = htmlnano.render(tree);
                 expect(tree[tree.length - 1]).toEqual({ type: 'raw', value: html.slice(html.indexOf('<svg')) });
                 parse(html, { onParseError: error => errors.push(error.code) });
 
@@ -116,10 +119,11 @@ describe('minifySvg', () => {
     for (const configuration of configurations) {
         for (const fixture of sharedDefinitions) {
             it(`should preserve ${fixture.name} with ${configuration.name}`, async () => {
-                const { html } = await htmlnano.process(fixture.html, {
+                const html = await htmlnano.minify(fixture.html, {
+                    preset: configuration.preset,
                     ...configuration.options,
                     skipConfigLoading: true
-                }, configuration.preset);
+                });
                 const elements = parseElements(html);
                 const definition = elements.find(node => node.attrs.some(attr => attr.name === 'id' && attr.value === fixture.id));
 
@@ -135,7 +139,7 @@ describe('minifySvg', () => {
             return `<svg><defs><linearGradient id="${id}"><stop stop-color="${color}"/></linearGradient></defs><rect width="16" height="16" fill="url(#${id})"/></svg>`;
         }
         const input = `<div id="a"></div>${gradient('first', 'red')}${gradient('second', 'blue')}`;
-        const { html } = await htmlnano.process(input, { skipConfigLoading: true });
+        const html = await htmlnano.minify(input, { skipConfigLoading: true });
         const attributes = parseElements(html).flatMap(node => node.attrs);
 
         expect(attributes.filter(attr => attr.name === 'id').map(attr => attr.value)).toEqual(['a', 'first', 'second']);
@@ -144,7 +148,7 @@ describe('minifySvg', () => {
 
     it('should preserve SVG IDs referenced from HTML, CSS, and JavaScript', async () => {
         const input = '<a href="#icon">Icon</a><style>#icon{fill:red}</style><script>document.getElementById("icon")</script><svg><circle id="icon" r="4"/></svg>';
-        const { html } = await htmlnano.process(input, { minifySvg: {}, skipConfigLoading: true }, {});
+        const html = await htmlnano.minify(input, { preset: {}, minifySvg: {}, skipConfigLoading: true });
         const elements = parseElements(html);
 
         expect(elements.find(node => node.tagName === 'circle')?.attrs).toContainEqual({ name: 'id', value: 'icon' });
@@ -165,7 +169,7 @@ describe('minifySvg', () => {
             })]
         });
         const input = '<svg><circle id="icon" cx="1.23456" r="4" fill="#ff0000"/></svg>';
-        const { html } = await htmlnano.process(input, { minifySvg: svgoOptions, skipConfigLoading: true }, {});
+        const html = await htmlnano.minify(input, { preset: {}, minifySvg: svgoOptions, skipConfigLoading: true });
         const circle = parseElements(html).find(node => node.tagName === 'circle');
 
         expect(circle?.attrs).toEqual(expect.arrayContaining([
@@ -185,7 +189,7 @@ describe('minifySvg', () => {
     ] as NonNullable<SvgoConfig['plugins']>[]) {
         it(`should allow explicitly enabling ID cleanup with ${typeof plugins[0]} plugin options`, async () => {
             const input = '<svg><circle id="icon" r="4"/><use href="#icon"/></svg>';
-            const { html } = await htmlnano.process(input, { minifySvg: { plugins }, skipConfigLoading: true }, {});
+            const html = await htmlnano.minify(input, { preset: {}, minifySvg: { plugins }, skipConfigLoading: true });
             const attributes = parseElements(html).flatMap(node => node.attrs);
 
             expect(attributes).toContainEqual({ name: 'id', value: 'a' });
@@ -194,12 +198,13 @@ describe('minifySvg', () => {
     }
 
     it('should allow explicitly enabling removal of hidden elements', async () => {
-        const { html } = await htmlnano.process(sharedDefinitions[0].html, {
+        const html = await htmlnano.minify(sharedDefinitions[0].html, {
+            preset: {},
             minifySvg: {
                 plugins: [{ name: 'preset-default', params: { overrides: { removeHiddenElems: {} } } }]
             },
             skipConfigLoading: true
-        }, {});
+        });
 
         expect(parseElements(html).some(node => node.tagName === 'symbol')).toBe(false);
     });
@@ -314,10 +319,11 @@ describe('minifySvg', () => {
     });
 
     it('should preserve HTML inside <foreignObject>', async () => {
-        const { html } = await htmlnano.process(svgContainsForeignObject, {
+        const html = await htmlnano.minify(svgContainsForeignObject, {
+            preset: {},
             ...options,
             skipConfigLoading: true
-        }, {});
+        });
 
         expect(serialize(parse(html))).toBe(serialize(parse(svgContainsForeignObject)));
     });
@@ -334,11 +340,12 @@ describe('minifySvg', () => {
             ];
 
             for (const input of inputs) {
-                const { html } = await htmlnano.process(input, {
+                const html = await htmlnano.minify(input, {
+                    preset: {},
                     minifySvg: { plugins },
                     skipInternalWarnings: true,
                     skipConfigLoading: true
-                }, {});
+                });
 
                 expect(serialize(parse(html))).toBe(serialize(parse(input)));
                 expect(parseElements(html).some(node => node.tagName === 'img')).toBe(false);
@@ -356,10 +363,11 @@ describe('minifySvg', () => {
         ];
 
         for (const input of inputs) {
-            const { html } = await htmlnano.process(input, {
+            const html = await htmlnano.minify(input, {
+                preset: {},
                 minifySvg: {},
                 skipConfigLoading: true
-            }, {});
+            });
 
             expect(serialize(parse(html))).toBe(serialize(parse(input)));
         }
@@ -390,11 +398,12 @@ describe('minifySvg', () => {
         const input = '<svg><text data-value="&#13; &#x0D; &#128; &#x80; &#xD800;">&#13; &#x0D; &#128; &#x80; &#xD800;</text></svg>';
 
         for (const plugins of [undefined, [], [{ name: 'nonexistent-plugin' }]] as (SvgoConfig['plugins'])[]) {
-            const { html } = await htmlnano.process(input, {
+            const html = await htmlnano.minify(input, {
+                preset: {},
                 minifySvg: { plugins },
                 skipInternalWarnings: true,
                 skipConfigLoading: true
-            }, {});
+            });
 
             expect(serialize(parse(html))).toBe(serialize(parse(input)));
         }
@@ -417,9 +426,12 @@ describe('minifySvg', () => {
         };
 
         try {
-            const { html, tree } = await htmlnano.process(input, {
+            const tree = htmlnano.parse(input);
+            await htmlnano.minifyTree(tree, {
+                preset: {},
                 minifySvg: { plugins: [{ name: 'nonexistent-plugin' }] }
-            }, {});
+            });
+            const html = htmlnano.render(tree);
             expect(html).toBe(input);
             expect(tree[0]).toEqual({ type: 'raw', value: html });
             expect(parse(html)).toEqual(parse(input));

@@ -2,7 +2,7 @@ import { expect } from 'expect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parser, render } from '../dist/index.mjs';
+import { parse, render } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 import safePreset from '../dist/presets/safe.mjs';
 import ampSafePreset from '../dist/presets/ampSafe.mjs';
@@ -172,8 +172,7 @@ function readFixture(name: string): string {
 }
 
 function minify(html: string, preset: HtmlnanoPreset, options?: HtmlnanoOptions): Promise<string> {
-    return htmlnano.process(html, options ?? {}, preset)
-        .then(result => String(result.html));
+    return htmlnano.minify(html, { ...options, preset });
 }
 
 /**
@@ -310,8 +309,8 @@ describe('[fixture corpus]', () => {
         for (const fixture of names) {
             it(`round-trips ${fixture}`, async () => {
                 const output = await minify(readFixture(fixture), safePreset);
-                const once = render(parser(output));
-                expect(render(parser(once))).toBe(once);
+                const once = render(parse(output));
+                expect(render(parse(once))).toBe(once);
             });
         }
     });

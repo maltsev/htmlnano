@@ -1,7 +1,5 @@
 import { walkElements } from './tree.js';
-import { render } from './render.js';
-import { parser, prepareTree } from './parser.js';
-import type { ModuleInstance, ProcessingContext, HtmlInput, HtmlTree } from './types.js';
+import type { ModuleInstance, ProcessingContext, HtmlTree } from './types.js';
 import { modules } from './_modules/index.js';
 import type { ModuleName, RunTree } from './_modules/index.js';
 
@@ -10,21 +8,10 @@ function createModule<K extends ModuleName>(name: K, context: ProcessingContext,
     return settings ? modules[name].create(settings, context, runTree) : undefined;
 }
 
-export async function processInput(input: HtmlInput, context: ProcessingContext, enabled: ModuleName[]) {
-    const tree = typeof input === 'string' ? parser(input, context.parserOptions) : prepareTree(input, context.parserOptions);
-    const result = await minifyTree(tree, context, enabled);
-    return {
-        tree: result,
-        get html() {
-            return render(result, context.renderOptions);
-        }
-    };
-}
-
-async function minifyTree(tree: HtmlTree, context: ProcessingContext, enabled: ModuleName[]): Promise<HtmlTree> {
+export async function runTree(tree: HtmlTree, context: ProcessingContext, enabled: ModuleName[]): Promise<HtmlTree> {
     // Child contexts can disable passes from the resolved schedule.
     function runChild(nodes: HtmlTree, child: ProcessingContext) {
-        return minifyTree(nodes, child, enabled);
+        return runTree(nodes, child, enabled);
     }
 
     const visitors: NonNullable<ModuleInstance['visit']>[] = [];

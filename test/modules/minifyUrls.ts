@@ -167,14 +167,14 @@ describe('minifyUrls', () => {
         const html = '<img src="https://user:pass@cdn.example:8443/image.png?size=1,2&mode=&format=png"'
             + ' srcset="https://hell.meiert.org/core/html/local.png 1x, https://cdn.example/image.png?size=2,4 2x, data:image/png;base64,AAAA 3x">'
             + '<link rel="preload" as="image" imagesrcset="https://cdn.example/small.png?size=4,8 400w, https://cdn.example/large.png?size=8,16 800w">';
-        const { html: minified } = await htmlnano.process(html, { minifyUrls: base }, maxPreset);
+        const minified = await htmlnano.minify(html, { preset: maxPreset, minifyUrls: base });
         expect(minified).toContain('src="//user:pass@cdn.example:8443/image.png?size=1,2&mode=&format=png"');
         expect(minified).toContain('srcset="local.png 1x,//cdn.example/image.png?size=2,4 2x,data:image/png;base64,AAAA 3x"');
         expect(minified).toContain('imagesrcset="//cdn.example/small.png?size=4,8 400w,//cdn.example/large.png?size=8,16 800w"');
         expect(Buffer.byteLength(minified)).toBeLessThan(Buffer.byteLength(html));
 
         function resolveResources(source: string) {
-            const [img, link] = htmlnano.parser(source) as HtmlElement[];
+            const [img, link] = htmlnano.parse(source) as HtmlElement[];
             const resolveSet = (value: string) => parseSrcset(decodeHTMLAttribute(value), { strict: true })
                 .map(item => ({ ...item, url: new URL(item.url, base).href }));
             return {
@@ -372,8 +372,8 @@ describe('minifyUrls', () => {
             '"&" + "quot;"'
         ]) {
             const html = `<a href="javascript:${encodeURIComponent(source)}">link</a>`;
-            const result = await htmlnano.process(html, { minifyUrls: 'https://example.com/' }, {});
-            const node = htmlnano.parser(result.html)[0] as HtmlElement;
+            const result = await htmlnano.minify(html, { preset: {}, minifyUrls: 'https://example.com/' });
+            const node = htmlnano.parse(result)[0] as HtmlElement;
             const attr = node.attrs.href as string;
             const code = decodeURIComponent(decodeHTMLAttribute(attr).slice('javascript:'.length));
             const originalContext: Record<string, unknown> = {};

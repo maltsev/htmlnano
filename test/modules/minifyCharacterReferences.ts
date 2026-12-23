@@ -7,14 +7,15 @@ import { parseFragment } from 'parse5';
 
 describe('minifyCharacterReferences', () => {
     for (const preset of [{}, safePreset]) {
-        it(`should preserve raw-text descendants during concurrent minifier reuse with ${preset === safePreset ? 'the safe preset' : 'only character reference minification'}`, async () => {
-            const minify = htmlnano.createMinifier({
+        it(`should preserve raw-text descendants during concurrent runs with ${preset === safePreset ? 'the safe preset' : 'only character reference minification'}`, async () => {
+            const options = {
+                preset,
                 skipConfigLoading: true,
                 minifyCharacterReferences: true
-            }, preset);
+            };
             async function run(html: string) {
-                const tree = htmlnano.parser(html);
-                const result = await minify(tree);
+                const tree = htmlnano.parse(html);
+                const result = await htmlnano.minifyTree(tree, options);
                 return htmlnano.render(result);
             }
             const source = '<iframe><b title="&lt;/iframe&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></b></iframe>';
@@ -40,7 +41,7 @@ describe('minifyCharacterReferences', () => {
             for (const reference of ['&amp;', '&#38;', '&#x26;']) {
                 it(`should preserve URL values without numeric-reference errors before ${suffix}`, async () => {
                     const input = `<a href="https://example.com/?hl=en${reference}${suffix}">Content</a>`;
-                    const { html } = await htmlnano.process(input, { skipConfigLoading: true }, preset);
+                    const html = await htmlnano.minify(input, { preset, skipConfigLoading: true });
                     const errors: string[] = [];
                     parseFragment(html, { onParseError: error => errors.push(error.code) });
                     expect(errors).toEqual([]);

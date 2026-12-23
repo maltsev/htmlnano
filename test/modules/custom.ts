@@ -120,7 +120,7 @@ describe('custom', () => {
             throw new Error('custom boom');
         }
 
-        return htmlnano.process('<div></div>', { custom: throwing }, {}).then(
+        return htmlnano.minify('<div></div>', { preset: {}, custom: throwing }).then(
             () => {
                 throw new Error('should have thrown');
             },
@@ -135,7 +135,7 @@ describe('custom', () => {
             return Promise.reject(new Error('async boom'));
         }
 
-        return htmlnano.process('<div></div>', { custom: rejecting }, {}).then(
+        return htmlnano.minify('<div></div>', { preset: {}, custom: rejecting }).then(
             () => {
                 throw new Error('should have rejected');
             },

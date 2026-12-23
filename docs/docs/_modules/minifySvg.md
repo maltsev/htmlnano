@@ -10,7 +10,7 @@ See [the documentation of SVGO](https://github.com/svg/svgo/blob/master/README.m
 SVGO options can be passed directly to the `minifySvg` module:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifySvg: {
         plugins: [
             {

@@ -17,25 +17,25 @@ npm install --save-dev relateurl terser srcset
 The base URL to resolve against. Support `String` & `URL`.
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyUrls: 'https://example.com' // Valid configuration
 });
 ```
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyUrls: new URL('https://example.com') // Valid configuration
 });
 ```
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyUrls: false // The module will be disabled
 });
 ```
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyUrls: true // Invalid configuration, the module will be disabled
 });
 ```
@@ -60,7 +60,7 @@ htmlnano.process(html, {
 Configuration:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyUrls: 'https://example.com'
 });
 ```
@@ -82,7 +82,7 @@ Minified:
 Configuration:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyUrls: 'https://example.com/foo/baz/'
 });
 ```
@@ -104,7 +104,7 @@ Minified:
 Configuration:
 
 ```js
-htmlnano.process(html, {
+htmlnano.minify(html, {
     minifyUrls: 'https://example.com/foo/baz/'
 });
 ```

@@ -240,8 +240,8 @@ describe('removeEmptyElements', () => {
 
     it('should keep whitespace-only content in preformatted text with the max preset', () => {
         const html = '<pre><code>a<span>    </span>b</code><span>\n</span>x</pre>';
-        return htmlnano.process(html, {}, htmlnano.presets.max)
-            .then(result => expect(result.html).toBe(html));
+        return htmlnano.minify(html, { preset: htmlnano.presets.max })
+            .then(result => expect(result).toBe(html));
     });
 
     it('should keep whitespace alongside comments', () => {
@@ -271,7 +271,7 @@ describe('removeEmptyElements', () => {
     // fixed point within two passes; it is simply not idempotent in one pass.
     it('needs a second pass to remove an element emptied by removeEmptyAttributes', () => {
         const options = { removeEmptyAttributes: true, removeEmptyElements: true };
-        const minify = (html: string) => htmlnano.process(html, options).then(r => r.html);
+        const minify = (html: string) => htmlnano.minify(html, options);
         return minify('<div><div class=""></div></div>hello world')
             .then((once) => {
                 // Pass 1: class="" is stripped but the (now empty) divs remain.

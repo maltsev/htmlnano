@@ -1,6 +1,6 @@
 import { expect } from 'expect';
 import fc from 'fast-check';
-import { parser, render } from '../../dist/index.mjs';
+import { parse, render } from '../../dist/index.mjs';
 import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
@@ -186,7 +186,7 @@ function domFuzzCaseArb(): fc.Arbitrary<DomFuzzCase> {
 // whitespace/entities inside protected regions.
 function protectedTextsOf(html: string): string[] {
     const out: string[] = [];
-    const tree = parser(html);
+    const tree = parse(html);
     function walk(nodes: HtmlNode[]): void {
         for (const node of nodes) {
             if (node.type === 'element') {
@@ -203,7 +203,7 @@ function protectedTextsOf(html: string): string[] {
 }
 
 function minify(html: string, preset: HtmlnanoPreset): Promise<string> {
-    return htmlnano.process(html, {}, preset).then(r => r.html);
+    return htmlnano.minify(html, { preset });
 }
 
 const PRESETS: Array<[string, HtmlnanoPreset]> = [
@@ -219,7 +219,7 @@ const DOM_PRESETS: Array<[SafePresetName, HtmlnanoPreset]> = [
 describe('[property] htmlnano fuzz', () => {
     for (const [name, preset] of PRESETS) {
         describe(`preset: ${name}`, () => {
-            it('process() resolves to a string and never throws', function () {
+            it('minify() resolves to a string and never throws', function () {
                 this.timeout(20000);
                 return fc.assert(
                     fc.asyncProperty(documentArb(), async (html) => {
@@ -266,10 +266,10 @@ describe('[property] htmlnano fuzz', () => {
                 return fc.assert(
                     fc.asyncProperty(documentArb(), async (html) => {
                         const output = await minify(html, preset);
-                        const roundTrip = render(parser(output));
+                        const roundTrip = render(parse(output));
                         // A second round-trip must be stable; the first parse may
                         // normalize serialization, so compare round-trip to itself.
-                        const roundTrip2 = render(parser(roundTrip));
+                        const roundTrip2 = render(parse(roundTrip));
                         expect(roundTrip2).toBe(roundTrip);
                     })
                 );

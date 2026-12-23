@@ -1,6 +1,6 @@
 import { createChildContext } from '../context.js';
 import type { InternalModule, RunTree } from './index.js';
-import { parser } from '../parser.js';
+import { parse } from '../parser.js';
 import { render } from '../render.js';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
 import { getTagName, isConditionalComment } from '../helpers.js';
@@ -112,7 +112,7 @@ async function minifyContentInsideConditionalComments(text: string, context: Pro
         minifyConditionalComments: false,
         ...(inShadowRoot && { removeUnusedCss: false })
     });
-    const tree = await runTree(parser(content, child.parserOptions), child);
+    const tree = await runTree(parse(content, child.parserOptions), child);
     let minified = render(tree, child.renderOptions);
     if (hasHtmlOpeningWithoutClosing(content) && /<\/html>/i.test(minified)) {
         minified = minified.replace(/<\/html>/i, '');

@@ -55,9 +55,9 @@ describe('self-closing foreign elements with minifySvg disabled', () => {
         for (const [tag, name, namespace] of [['path', 'svg', html.NS.SVG], ['mspace', 'math', html.NS.MATHML]] as const) {
             const source = `<${tag}></${tag}>`;
             const context = defaultTreeAdapter.createElement(name, namespace, []);
-            const result = await htmlnano.process(source, options, {});
-            expect(result.html).toBe(source);
-            expect(parseFragment(context, result.html)).toEqual(parseFragment(context, source));
+            const result = await htmlnano.minify(source, { ...options, preset: {} });
+            expect(result).toBe(source);
+            expect(parseFragment(context, result)).toEqual(parseFragment(context, source));
         }
     });
 
@@ -73,7 +73,7 @@ describe('self-closing foreign elements with minifySvg disabled', () => {
     it('records offsets across literal marker comments, Unicode and noscript', async () => {
         const input = '<!doctype html><body>🌐<!--htmlnano:empty-foreign-element-->'
             + '<noscript><svg><path></path></svg></noscript><svg><use href="#id"></use></svg>';
-        const { html } = await htmlnano.process(input, { ...options, removeAttributeQuotes: true }, {});
+        const html = await htmlnano.minify(input, { preset: {}, ...options, removeAttributeQuotes: true });
         expect(html).toBe(input.replace('<use href="#id"></use>', '<use href=#id />'));
         for (const scriptingEnabled of [true, false]) {
             expect(parse(html, { scriptingEnabled })).toEqual(parse(input, { scriptingEnabled }));
@@ -81,16 +81,16 @@ describe('self-closing foreign elements with minifySvg disabled', () => {
     });
 
     it('keeps a shared node intact when it also appears in HTML', async () => {
-        const [path] = htmlnano.parser('<path></path>');
-        const { html } = await htmlnano.process([path, {
+        const [path] = htmlnano.parse('<path></path>');
+        const tree = await htmlnano.minifyTree([path, {
             type: 'element', tag: 'svg', attrs: {}, children: [path]
-        }], options, {});
-        expect(html).toBe('<path></path><svg><path></path></svg>');
+        }], { ...options, preset: {} });
+        expect(htmlnano.render(tree)).toBe('<path></path><svg><path></path></svg>');
     });
 
     it('composes with HTML end-tag omission on the document output path', async () => {
         const input = '<!doctype html><html><head></head><body><ul><li>x</li></ul><svg><path></path></svg></body></html>';
-        const { html: output } = await htmlnano.process(input, options, {});
+        const output = await htmlnano.minify(input, { ...options, preset: {} });
         expect(output).toBe('<!doctype html><html><head><body><ul><li>x</ul><svg><path /></svg>');
         expect(parse(output)).toEqual(parse(input));
     });
