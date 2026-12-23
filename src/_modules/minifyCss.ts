@@ -1,5 +1,6 @@
+import { attributeKey } from '../names';
 import { walkElements } from '../tree';
-import { extractCssFromStyleNode, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
+import { extractCssFromStyleNode, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { Root } from 'postcss';
 import type { HtmlnanoModule } from '../types';
 import type { Options as CssnanoOptions } from 'cssnano';
@@ -30,10 +31,12 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions | boolean> = (user
 
         walkElements(tree, (node) => {
             // Skip SRI, reasons are documented in "minifyJs" module
-            if ('integrity' in node.attrs || state.recoveredStyles?.has(node)) {
+            if (hasOwn(node.attrs, attributeKey(node, 'integrity')) || state.recoveredStyles?.has(node)) {
                 return;
             }
 
+            const styleKey = attributeKey(node, 'style');
+            const style = node.attrs[styleKey];
             if (isStyleNode(node) && isCssStyleType(node)) {
                 const css = extractCssFromStyleNode(node);
                 if (css && css.trim() !== '') {
@@ -51,10 +54,10 @@ export const minifyCssModule: HtmlnanoModule<MinifyCssOptions | boolean> = (user
                         node.children = [{ type: 'text', value: output }];
                     }, `${isCdataWrapped}:${strippedCss}`);
                 }
-            } else if (typeof node.attrs.style === 'string' && node.attrs.style.trim() !== '') {
+            } else if (typeof style === 'string' && style.trim() !== '') {
                 // A declaration list needs a temporary rule for cssnano to parse it.
-                addCssJob(inlineJobs, `a{${node.attrs.style}}`, (minifiedCss) => {
-                    node.attrs.style = minifiedCss.substring(2, minifiedCss.length - 1);
+                addCssJob(inlineJobs, `a{${style}}`, (minifiedCss) => {
+                    node.attrs[styleKey] = minifiedCss.substring(2, minifiedCss.length - 1);
                 });
             }
         });

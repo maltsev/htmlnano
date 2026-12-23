@@ -1,3 +1,4 @@
+import { lookupAttributes, asciiLowercase } from '../names.js';
 import { render } from '../render.js';
 import { createContext } from '../context.js';
 import { processInput } from '../pipeline.js';
@@ -56,7 +57,7 @@ export const minifyHtmlTemplateModule: HtmlnanoModule<MinifyHtmlTemplateOptions>
                 }
 
                 const nodeInShadowRoot = inShadowRoot || isDeclarativeShadowTemplate(node);
-                const attrs = normalizeNodeAttrs(node);
+                const attrs = lookupAttributes(node);
                 if (!minify || !matchesTemplateRule(node, attrs, rules)) {
                     if (!textElements.has(tag)) {
                         visit(node.children, minify, nodeInShadowRoot);
@@ -161,19 +162,20 @@ function normalizeRule(rule: HtmlnanoTemplateRule): HtmlnanoTemplateRule | null 
             return null;
         }
 
-        const attrs: HtmlAttributes = {};
+        const attrs = Object.create(null) as HtmlAttributes;
 
         if (rule.attrs && typeof rule.attrs === 'object') {
             for (const [name, value] of Object.entries(rule.attrs)) {
                 if (typeof name !== 'string' || !name.trim()) {
                     continue;
                 }
-                attrs[name.toLowerCase()] = value;
+                const key = asciiLowercase(name);
+                if (!hasOwn(attrs, key)) attrs[key] = value;
             }
         }
 
         return {
-            tag: rule.tag.toLowerCase(),
+            tag: asciiLowercase(rule.tag),
             attrs: Object.keys(attrs).length ? attrs : undefined
         };
     }
@@ -222,15 +224,6 @@ function matchesTemplateRule(node: HtmlElementNode, attrs: HtmlAttributes, rules
     }
 
     return false;
-}
-
-function normalizeNodeAttrs(node: HtmlElementNode): HtmlAttributes {
-    const normalized: HtmlAttributes = {};
-    for (const [key, value] of Object.entries(node.attrs)) {
-        normalized[key.toLowerCase()] = value;
-    }
-
-    return normalized;
 }
 
 function normalizeAttrValue(attrName: string, value: HtmlAttributes[string]): HtmlAttributes[string] {

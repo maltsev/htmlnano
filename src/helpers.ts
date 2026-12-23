@@ -1,5 +1,8 @@
+import { asciiLowercase, getTagName, attributeKey } from './names';
 import { walk } from './tree';
 import type { HtmlComment, HtmlElementNode, HtmlNode, HtmlTree } from './types.js';
+
+export { getTagName };
 
 const ampBoilerplateAttributes = [
     'amp-boilerplate',
@@ -38,15 +41,9 @@ export function transformStringAttributes(
     });
 }
 
-export function getTagName(node: HtmlNode | null | undefined): string {
-    return node?.type === 'element'
-        ? node.tag.toLowerCase()
-        : '';
-}
-
 export function isAmpBoilerplate(node: HtmlElementNode) {
     for (const attr of ampBoilerplateAttributes) {
-        if (hasOwn(node.attrs, attr)) {
+        if (hasOwn(node.attrs, attributeKey(node, attr))) {
             return true;
         }
     }
@@ -68,7 +65,7 @@ export function hasOpaqueChildren(node: HtmlElementNode): boolean {
 }
 
 export function isStyleNode(node: HtmlElementNode) {
-    return node.tag === 'style' && !isAmpBoilerplate(node) && node.children.length > 0 && !hasOpaqueChildren(node);
+    return getTagName(node) === 'style' && !isAmpBoilerplate(node) && node.children.length > 0 && !hasOpaqueChildren(node);
 }
 
 export function extractCssFromStyleNode(node: HtmlElementNode) {
@@ -93,11 +90,12 @@ export function wrapCssCdata(css: string, isCdataWrapped: boolean): string {
 }
 
 export function isCssStyleType(node: HtmlElementNode): boolean {
-    if (!('type' in node.attrs)) {
+    const key = attributeKey(node, 'type');
+    if (!hasOwn(node.attrs, key)) {
         return true;
     }
 
-    const rawType = node.attrs.type;
+    const rawType = node.attrs[key];
     if (rawType === '') {
         return true;
     }
@@ -154,10 +152,13 @@ const windowEventHandlerAttributes = new Set([
 ]);
 
 export function isEventHandler(attributeName: string, tagName?: string): boolean {
-    const name = attributeName.toLowerCase();
+    return isEventHandlerName(asciiLowercase(attributeName), tagName && asciiLowercase(tagName));
+}
+
+export function isEventHandlerName(name: string, tagName?: string): boolean {
     return globalEventHandlerAttributes.has(name)
         || (windowEventHandlerAttributes.has(name)
-            && (tagName === undefined || tagName.toLowerCase() === 'body' || tagName.toLowerCase() === 'frameset'));
+            && (tagName === undefined || tagName === 'body' || tagName === 'frameset'));
 }
 
 export function extractTextContentFromNode(node: HtmlElementNode): string {

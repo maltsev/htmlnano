@@ -1,3 +1,4 @@
+import { attributeName } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions } from '../types.js';
@@ -81,7 +82,7 @@ const isLinkRelCanonical = (node: HtmlElementNode) => {
     if (getTagName(node) !== 'link') return false;
 
     for (const [attrName, attrValue] of Object.entries(attrs)) {
-        if (attrName.toLowerCase() === 'rel' && typeof attrValue === 'string'
+        if (attributeName(node, attrName) === 'rel' && typeof attrValue === 'string'
             && decodeHTMLAttribute(attrValue).toLowerCase().split(/[\t\n\f\r ]+/).includes('canonical')) return true;
     }
 
@@ -124,7 +125,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
         let hasBaseHref = false;
         walkElements(tree, (node) => {
             if (getTagName(node) === 'base'
-                && Object.keys(node.attrs).some(name => name.toLowerCase() === 'href')) {
+                && Object.keys(node.attrs).some(name => attributeName(node, name) === 'href')) {
                 hasBaseHref = true;
             }
         });
@@ -157,7 +158,7 @@ export const minifyUrlsModule: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = (
             }
 
             for (const [attrName, attrValue] of Object.entries(node.attrs)) {
-                const attrNameLower = attrName.toLowerCase();
+                const attrNameLower = attributeName(node, attrName);
 
                 if (isUriTypeAttribute(tag, attrNameLower)) {
                     if (typeof attrValue !== 'string') continue;

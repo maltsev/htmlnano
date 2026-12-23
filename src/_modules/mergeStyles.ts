@@ -1,6 +1,6 @@
+import { lookupAttributes } from '../names.js';
 import { walk } from '../tree.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
-import { decodeHTMLAttribute } from 'entities';
 import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isAmpBoilerplate } from '../helpers';
 import { isIsolatedScope } from './helpers/isolatedScopes';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
@@ -28,19 +28,6 @@ function normalizeStyleMedia(attrs: HtmlAttributes) {
     }
 
     return media ? media.replace(/[\t\n\f\r ]+/g, ' ').replace(/[A-Z]/g, letter => letter.toLowerCase()) : 'all';
-}
-
-function normalizeStyleAttrs(attrs: HtmlAttributes) {
-    const normalized = new Map<string, HtmlAttributes[string]>();
-    for (const [name, value] of Object.entries(attrs)) {
-        const lowerName = name.replace(/[A-Z]/g, letter => letter.toLowerCase());
-        // HTML ignores later attributes with the same ASCII case-insensitive name.
-        if (!normalized.has(lowerName)) {
-            normalized.set(lowerName, typeof value === 'string' ? decodeHTMLAttribute(value) : value);
-        }
-    }
-
-    return Object.fromEntries(normalized);
 }
 
 function normalizeStyleAttrsForKey(attrs: HtmlAttributes) {
@@ -156,7 +143,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         if (node.type !== 'element') return;
 
         const tag = getTagName(node);
-        const nodeAttrs = normalizeStyleAttrs(node.attrs);
+        const nodeAttrs = lookupAttributes(node, true);
         // Moving CSS before a CSP changes its authorization. Scripts can
         // inspect or insert styles, and <base> changes relative URL resolution.
         // Foreign content has different parsing/namespace rules; leave it alone.
@@ -209,7 +196,7 @@ function mergeStylesInScope(nodes: Array<HtmlNode>, group: MergeGroup) {
         }
 
         // AMP boilerplate is still CSS and participates in source order.
-        if (isAmpBoilerplate({ ...node, attrs: nodeAttrs })) {
+        if (isAmpBoilerplate(node)) {
             flushGroup(group);
             return 'skip';
         }

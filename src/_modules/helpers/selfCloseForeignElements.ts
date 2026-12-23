@@ -1,7 +1,7 @@
 import { render } from '../../render.js';
 import type { HtmlElementNode, HtmlNode, HtmlTree, ProcessingContext } from '../../types.js';
 import type { DefaultTreeAdapterTypes } from 'parse5';
-import { getTagName } from '../../helpers.js';
+import { asciiLowercase } from '../../names.js';
 
 // The parser ignores self-closing slashes on these integration points
 // and their descendants, unless it enters another SVG or MathML root.
@@ -13,7 +13,7 @@ function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candida
     for (const node of nodes) {
         if (node.type !== 'element') continue;
 
-        const tag = getTagName(node);
+        const tag = asciiLowercase(node.tag);
         const foreignContent = tag === 'svg' || tag === 'math'
             || inForeignContent && !htmlIntegrationPoints.has(tag);
 

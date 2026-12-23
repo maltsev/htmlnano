@@ -55,6 +55,14 @@ Use `htmlnano.parser(html, options)` to get the same array of nodes that
 preserves entity spelling except for `&quot;` in attribute values,
 which the renderer can quote again.
 
+For both strings and supplied trees, htmlnano keeps the source spelling of
+HTML names by default and ignores ASCII case when matching them. Only the
+first occurrence of an HTML attribute survives, including when it has no value.
+Enable `lowerCaseTags` or `lowerCaseAttributeNames` to change the spelling
+of HTML names. XML mode and SVG and MathML elements preserve case-sensitive
+names such as `viewBox`. HTML children of integration points such as SVG
+`foreignObject` follow the HTML rules again.
+
 The parser, custom modules and renderer share the same nodes. Pass one node or
 a flat array of nodes to `render`. Each element has a string `tag`, an `attrs`
 object and a `children` array, even when empty. Bare attributes such as

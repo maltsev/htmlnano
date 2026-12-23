@@ -1,3 +1,4 @@
+import { asciiLowercase } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
 import { getTagName, optionalImport } from '../helpers';
@@ -36,7 +37,7 @@ export const minifySvgModule: HtmlnanoModule<SvgoConfig | boolean> = (svgoOption
         const svgoOptionsWithDefaults = applySvgoDefaults(resolvedSvgoOptions);
 
         walkElements(tree, (node) => {
-            if (node.tag !== 'svg') return;
+            if (getTagName(node) !== 'svg') return;
 
             // SVGO parses/serializes XML, which can corrupt embedded HTML and
             // turn escaped raw-text content into executable markup.
@@ -89,10 +90,10 @@ function containsHtmlContent(node: HtmlNode): boolean {
     if (node.type === 'raw') return true;
     if (node.type !== 'element') return false;
 
-    const tag = getTagName(node);
+    const tag = asciiLowercase(node.tag);
     if (tag === 'foreignobject' || tag && htmlBreakoutTags.has(tag)) return true;
     if (tag === 'font' && Object.keys(node.attrs).some(name => (
-        ['color', 'face', 'size'].includes(name.toLowerCase())
+        ['color', 'face', 'size'].includes(asciiLowercase(name))
     ))) return true;
 
     const content = node.children;

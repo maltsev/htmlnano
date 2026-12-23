@@ -1,6 +1,6 @@
 import { walkElements } from './tree.js';
 import { render } from './render.js';
-import { parser } from './parser.js';
+import { parser, prepareTree } from './parser.js';
 import { hasOwn } from './helpers.js';
 import type { HtmlnanoModule, ModuleInstance, HtmlnanoOptions, ProcessingContext, HtmlInput, HtmlTree } from './types.js';
 import { selfCloseForeignElements } from './_modules/helpers/selfCloseForeignElements.js';
@@ -32,7 +32,7 @@ function createModule<K extends ModuleName>(name: K, context: ProcessingContext)
 }
 
 export async function processInput(input: HtmlInput, context: ProcessingContext) {
-    const tree = typeof input === 'string' ? parser(input, context.parserOptions) : input;
+    const tree = typeof input === 'string' ? parser(input, context.parserOptions) : prepareTree(input, context.parserOptions);
     const result = await minifyTree(tree, context);
     return {
         tree: result,
@@ -59,11 +59,6 @@ async function minifyTree(tree: HtmlTree, context: ProcessingContext): Promise<H
 
     if (visitors.length) {
         walkElements(tree, (element) => {
-            // Avoid rebuilding the common case of already lowercase attributes.
-            const { attrs } = element;
-            if (Object.keys(attrs).some(name => name !== name.toLowerCase())) {
-                element.attrs = Object.fromEntries(Object.entries(attrs).map(([name, value]) => [name.toLowerCase(), value]));
-            }
             for (const visit of visitors) visit(element);
         });
     }

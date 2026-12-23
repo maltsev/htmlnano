@@ -1,3 +1,4 @@
+import { attributeName } from '../names.js';
 import { getTagName } from '../helpers';
 import { decodeHTMLAttribute } from 'entities';
 import type { HtmlnanoModule } from '../types';
@@ -25,7 +26,7 @@ export const deduplicateAttributeValuesModule: HtmlnanoModule = () => ({
         const tagName = getTagName(node) || undefined;
 
         Object.keys(attrs).forEach((attrName) => {
-            const attrNameLower = attrName.toLowerCase();
+            const attrNameLower = attributeName(node, attrName);
             // Each ping URL triggers a request, including repeated URLs.
             if (attrNameLower === 'ping') {
                 return;

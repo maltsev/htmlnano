@@ -107,12 +107,20 @@ describe('minifyJs', () => {
         );
     });
 
-    for (const attrs of ['type=" "', 'type="module; charset=utf-8"', 'type="&#32;"', 'language="vbscript"', 'TYPE="application/json" type="text/javascript"', 'SRC="file.js"', 'INTEGRITY="example"']) {
+    for (const attrs of ['type=" "', 'type="module; charset=utf-8"', 'type="&#32;"', 'language="vbscript"', 'SRC="file.js"', 'INTEGRITY="example"']) {
         it(`should preserve script content with ${attrs}`, () => {
             const html = `<SCRIPT ${attrs}>not JavaScript at all</SCRIPT>`;
             return init(html, html, options);
         });
     }
+
+    it('uses the first script type before processing scripts', () => {
+        return init(
+            '<SCRIPT TYPE="application/json" type="text/javascript">not JavaScript at all</SCRIPT>',
+            '<SCRIPT TYPE="application/json">not JavaScript at all</SCRIPT>',
+            options
+        );
+    });
 
     for (const attrs of ['TYPE=" TEXT/JAVASCRIPT "', 'type="text&#47;javascript"', 'language="JavaScript"', 'type="" language="vbscript"']) {
         it(`should recognize JavaScript scripts with ${attrs}`, () => {

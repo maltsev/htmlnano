@@ -1,3 +1,4 @@
+import { asciiLowercase, attributeName, getTagName } from '../names.js';
 import { decodeHTMLAttribute } from 'entities';
 import type { HtmlnanoModule } from '../types';
 
@@ -116,10 +117,6 @@ const invalidValueDefault: Record<string, { tag: null | string[]; default: strin
     }
 };
 
-function asciiLowercase(value: string): string {
-    return value.replace(/[A-Z]/g, char => char.toLowerCase());
-}
-
 function normalizeCase(attrName: string, attrValue: string, tagName?: string): string {
     // Character reference names and MIME parameter values can be case-sensitive.
     if (attrValue.includes('&') || (attrName === 'type' && attrValue.includes(';'))) {
@@ -141,18 +138,20 @@ function normalizeCase(attrName: string, attrValue: string, tagName?: string): s
 export const normalizeAttributeValuesModule: HtmlnanoModule = () => ({
     visit(node) {
         const { attrs } = node;
-        Object.entries(attrs).forEach(([attrName, attrValue]) => {
+        const tag = getTagName(node);
+        Object.entries(attrs).forEach(([key, attrValue]) => {
+            const attrName = attributeName(node, key);
             let newAttrValue = attrValue;
             const hasCaseInsensitive = Object.hasOwnProperty.call(caseInsensitiveAttributes, attrName)
                 && (
                     caseInsensitiveAttributes[attrName] === null
-                    || caseInsensitiveAttributes[attrName].includes(node.tag)
+                    || caseInsensitiveAttributes[attrName].includes(tag)
                 );
             const hasInvalidValueDefault = Object.hasOwnProperty.call(invalidValueDefault, attrName);
             const invalidMeta = hasInvalidValueDefault ? invalidValueDefault[attrName] : undefined;
             const appliesInvalidValueDefault = Boolean(
                 invalidMeta
-                && (invalidMeta.tag === null || invalidMeta.tag.includes(node.tag))
+                && (invalidMeta.tag === null || invalidMeta.tag.includes(tag))
             );
 
             if (appliesInvalidValueDefault && invalidMeta) {
@@ -161,10 +160,10 @@ export const normalizeAttributeValuesModule: HtmlnanoModule = () => ({
                 const value = asciiLowercase(typeof attrValue === 'string' ? decodeHTMLAttribute(attrValue) : '');
                 newAttrValue = invalidMeta.valid.includes(value) ? value : invalidMeta.default;
             } else if (typeof attrValue === 'string' && hasCaseInsensitive) {
-                newAttrValue = normalizeCase(attrName, attrValue, node.tag);
+                newAttrValue = normalizeCase(attrName, attrValue, tag);
             }
 
-            attrs[attrName] = newAttrValue;
+            attrs[key] = newAttrValue;
         });
     }
 });

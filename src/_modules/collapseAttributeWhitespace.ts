@@ -1,5 +1,6 @@
+import { attributeName } from '../names.js';
 import { decodeHTMLAttribute } from 'entities';
-import { getTagName, isEventHandler } from '../helpers';
+import { getTagName, isEventHandlerName } from '../helpers';
 import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
 import { collapseStyleWhitespace } from './helpers/collapseStyleWhitespace.js';
 
@@ -20,20 +21,19 @@ const attributesWithLists = new Map<string, Set<string>>([
 ]);
 
 export function isListAttribute(attrName: string, tagName?: string) {
-    const attrKey = attrName.toLowerCase();
-    const tagSet = attributesWithLists.get(attrKey);
+    const tagSet = attributesWithLists.get(attrName);
     if (!tagSet) {
         return false;
     }
     if (tagSet.size === 0) {
         // class is global; the obsolete dropzone attribute can be defined by
         // custom elements instead of having its historical token-list meaning.
-        return attrKey === 'class' || !tagName?.includes('-');
+        return attrName === 'class' || !tagName?.includes('-');
     }
     if (!tagName) {
         return false;
     }
-    return tagSet.has(tagName.toLowerCase());
+    return tagSet.has(tagName);
 }
 
 /** An empty set means the attribute is global. */
@@ -86,8 +86,7 @@ const attributesWithSingleValue = new Map<string, Set<string>>([
 ]);
 
 function isSingleValueAttribute(attrName: string, tagName?: string) {
-    const attrKey = attrName.toLowerCase();
-    const tagSet = attributesWithSingleValue.get(attrKey);
+    const tagSet = attributesWithSingleValue.get(attrName);
     if (!tagSet) {
         return false;
     }
@@ -98,7 +97,7 @@ function isSingleValueAttribute(attrName: string, tagName?: string) {
         return true;
     }
 
-    return tagSet.has(tagName.toLowerCase());
+    return tagSet.has(tagName);
 }
 
 /**
@@ -111,12 +110,12 @@ const attributesWithSrcset = new Map<string, Set<string>>([
 ]);
 
 export function isSrcsetAttribute(attrName: string, tagName?: string) {
-    const tagSet = attributesWithSrcset.get(attrName.toLowerCase());
+    const tagSet = attributesWithSrcset.get(attrName);
     if (!tagSet || !tagName) {
         return false;
     }
 
-    return tagSet.has(tagName.toLowerCase());
+    return tagSet.has(tagName);
 }
 
 interface SrcsetCandidate {
@@ -251,7 +250,7 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
         return attrValue.replace(/[\t\n\f\r ]+/g, ' ').replace(/^ | $/g, '');
     }
 
-    if (isEventHandler(attrName, tagName)) {
+    if (isEventHandlerName(attrName, tagName)) {
         return attrValue.trim();
     }
 
@@ -261,13 +260,12 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
         // action uses the document URL, whereas a space resolves against <base>.
         if (!trimmed) return attrValue;
 
-        const attrNameLower = attrName.toLowerCase();
-        if (attrNameLower === 'step' && decodeHTMLAttribute(trimmed).toLowerCase() === 'any') {
+        if (attrName === 'step' && decodeHTMLAttribute(trimmed).toLowerCase() === 'any') {
             // Unlike numbers, the keyword is matched without trimming.
             return attrValue;
         }
 
-        if (attrNameLower === 'style' && /[\\'"]/.test(decodeHTMLAttribute(attrValue))) {
+        if (attrName === 'style' && /[\\'"]/.test(decodeHTMLAttribute(attrValue))) {
             // Trailing whitespace may belong to an escape or an unclosed string.
             // Keep this check conservative rather than introducing a CSS parser.
             return attrValue.replace(/^[\t\n\f\r ]+/, '');
@@ -291,7 +289,7 @@ export const collapseAttributeWhitespaceModule: HtmlnanoModule<NonNullable<Htmln
             Object.entries(attrs).forEach(([attrName, attrValue]) => {
                 if (typeof attrValue !== 'string') return;
 
-                const attrNameLower = attrName.toLowerCase();
+                const attrNameLower = attributeName(node, attrName);
 
                 if (isSrcsetAttribute(attrNameLower, tagName)) {
                     // The parser normally leaves references encoded. They can hide

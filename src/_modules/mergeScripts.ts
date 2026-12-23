@@ -1,32 +1,8 @@
+import { lookupAttributes, attributeKey } from '../names.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
-import { decodeHTMLAttribute } from 'entities';
 import { extractTextContentFromNode, getTagName, hasOpaqueChildren } from '../helpers';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 import { getScriptType } from './helpers/getScriptType.js';
-
-function normalizeAsyncAttr(attrs: HtmlAttributes) {
-    if (attrs.async === '') {
-        attrs.async = true;
-    }
-
-    if (attrs.nomodule === '') {
-        attrs.nomodule = true;
-    }
-}
-
-function normalizeScriptAttrs(attrs: HtmlAttributes) {
-    const normalized = Object.create(null) as HtmlAttributes;
-
-    for (const [name, value] of Object.entries(attrs)) {
-        const normalizedName = name.replace(/[A-Z]/g, letter => letter.toLowerCase());
-        // HTML keeps the first attribute when names differ only in ASCII case.
-        if (!(normalizedName in normalized)) {
-            normalized[normalizedName] = typeof value === 'string' ? decodeHTMLAttribute(value) : value;
-        }
-    }
-
-    return normalized;
-}
 
 function isMergeableScriptType(type: string) {
     return type === 'text/javascript' || type === 'application/javascript';
@@ -92,8 +68,11 @@ function mergeScriptsInScope(nodes: HtmlNode[]) {
             continue;
         }
 
-        normalizeAsyncAttr(node.attrs);
-        const nodeAttrs = normalizeScriptAttrs(node.attrs);
+        for (const name of ['async', 'nomodule']) {
+            const key = attributeKey(node, name);
+            if (node.attrs[key] === '') node.attrs[key] = true;
+        }
+        const nodeAttrs = lookupAttributes(node, true);
         const scriptType = getScriptType(nodeAttrs);
         if ('src' in nodeAttrs || 'integrity' in nodeAttrs
             || hasOpaqueChildren(node) || !isMergeableScriptType(scriptType)

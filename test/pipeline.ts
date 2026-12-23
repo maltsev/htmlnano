@@ -68,7 +68,7 @@ describe('module pipeline', () => {
             { minifyCharacterReferences: true, minifyJson: true }
         ]) {
             const result = await process(input, { ...options, skipConfigLoading: true }, {});
-            expect(result.html).toBe('<script type="application/json">{"x":1}</script>');
+            expect(result.html).toBe('<script TYPE="application/json">{"x":1}</script>');
         }
     });
 

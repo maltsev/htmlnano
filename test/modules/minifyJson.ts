@@ -58,7 +58,7 @@ describe('minifyJson', () => {
     it('should recognize uppercase script tags and attribute names', () => {
         return init(
             '<SCRIPT TYPE="application/json"> { "test": 5 } </SCRIPT>',
-            '<SCRIPT type="application/json">{"test":5}</SCRIPT>',
+            '<SCRIPT TYPE="application/json">{"test":5}</SCRIPT>',
             options
         );
     });
@@ -308,7 +308,7 @@ describe('minifyJson attributes', () => {
 
     it('should match exact names on every element without case distinctions', async () => {
         const html = `<DIV DATA-JSON='[ 1, 2 ]' data-state='[ 3 ]'></DIV><span data-json='[ 4 ]'></span>`;
-        await init(html, '<DIV data-json="[1,2]" data-state="[ 3 ]"></DIV><span data-json="[4]"></span>', {
+        await init(html, '<DIV DATA-JSON="[1,2]" data-state="[ 3 ]"></DIV><span data-json="[4]"></span>', {
             minifyJson: { attributes: ['DATA-JSON'] }
         });
     });

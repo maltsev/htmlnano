@@ -10,7 +10,7 @@ export function normalizeAttrsForKey(
     attrs: HtmlAttributes,
     config: NormalizeAttrsForKeyConfig
 ) {
-    const normalized: HtmlAttributes = { ...config.baseAttrs };
+    const normalized = Object.assign(Object.create(null) as HtmlAttributes, config.baseAttrs);
 
     for (const [key, value] of Object.entries(attrs)) {
         if (config.skippedAttrs.has(key)) {

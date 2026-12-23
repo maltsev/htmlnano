@@ -1,3 +1,7 @@
+import { decodeHTMLAttribute } from 'entities';
+import { asciiLowercase, namespaceOf, setNames } from './names.js';
+import type { Namespace } from './names.js';
+import { walkElements } from './tree.js';
 import { Parser } from 'htmlparser2';
 import type { ParserOptions as HtmlParserOptions } from 'htmlparser2';
 import type { HtmlElement, HtmlNode, SourcePosition } from './types.js';
@@ -5,6 +9,41 @@ import type { HtmlElement, HtmlNode, SourcePosition } from './types.js';
 export interface ParserOptions extends HtmlParserOptions {
     directives?: { name: string | RegExp; start: string; end: string }[];
     sourceLocations?: boolean;
+}
+
+const svgIntegration = new Set(['foreignobject', 'desc', 'title']);
+const mathText = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
+
+function elementNamespace(node: HtmlElement, parent: HtmlElement | null, options: ParserOptions): Namespace {
+    if (options.xmlMode) return 'xml';
+    const tag = asciiLowercase(node.tag);
+    if (parent) {
+        const namespace = namespaceOf(parent);
+        const parentTag = asciiLowercase(parent.tag);
+        if (namespace === 'svg' && !svgIntegration.has(parentTag)) return 'svg';
+        if (namespace === 'math') {
+            if (parentTag === 'annotation-xml') {
+                if (tag === 'svg') return 'svg';
+                const encoding = Object.entries(parent.attrs).find(([key]) => asciiLowercase(key) === 'encoding')?.[1];
+                if (typeof encoding !== 'string'
+                    || !/^(?:text\/html|application\/xhtml\+xml)$/i.test(options.decodeEntities ? encoding : decodeHTMLAttribute(encoding))) return 'math';
+            } else if (!mathText.has(parentTag) || tag === 'mglyph' || tag === 'malignmark') {
+                return 'math';
+            }
+        }
+    }
+    return tag === 'svg' || tag === 'math' ? tag : 'html';
+}
+
+// Both entry points preserve source spelling by default. HTML comparisons
+// fold ASCII only, and later duplicates must disappear before any edits.
+function prepareElement(node: HtmlElement, parent: HtmlElement | null, options: ParserOptions) {
+    setNames(node, elementNamespace(node, parent, options), options.lowerCaseTags, options.lowerCaseAttributeNames);
+}
+
+export function prepareTree(tree: HtmlNode[], options: ParserOptions): HtmlNode[] {
+    walkElements(tree, (node, parent) => prepareElement(node, parent, options));
+    return tree;
 }
 
 // Events arrive in source order. Only scan for line breaks when locations are requested.
@@ -30,6 +69,7 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
     const attributes = new Map<string, string | true>();
     const position = options.sourceLocations ? trackPositions(html) : undefined;
     let lastOpenEnd = 0;
+    let sourceTag = '';
     let inCdata = false;
     const directives = options.directives?.map(({ name, start, end }) => ({
         name: typeof name === 'string' ? name.toLowerCase() : new RegExp(name.source, 'i'),
@@ -44,6 +84,11 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
     }
 
     const reader = new Parser({
+        onopentagname() {
+            // Let htmlparser2 match end tags, implied closes and voids without
+            // regard to HTML case. Keep the token itself for serialization.
+            if (!options.xmlMode) sourceTag = html.slice(reader.startIndex + 1, reader.endIndex);
+        },
         onattribute(name, value, quote) {
             // First occurrence wins, including for attributes without a value.
             if (attributes.has(name)) return;
@@ -51,10 +96,12 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
                 ? true
                 : value.replace(/&quot;/g, '"'));
         },
-        onopentag(tag) {
+        onopentag(tag, _attrs, implied) {
+            if (!implied && !options.xmlMode) tag = sourceTag;
             const attrs = attributes.size ? Object.fromEntries(attributes) : {};
             attributes.clear();
             const node: HtmlElement = { type: 'element', tag, attrs, children: [] };
+            prepareElement(node, stack[stack.length - 1] ?? null, options);
             if (position) {
                 lastOpenEnd = reader.endIndex;
                 node.location = { start: position(reader.startIndex), end: position(reader.endIndex) };
@@ -103,10 +150,10 @@ export function parser(html: string, options: ParserOptions = {}): HtmlNode[] {
             if (directive) children().push({ type: 'raw', value: directive.start + data + directive.end });
         }
     }, {
-        lowerCaseTags: false,
-        lowerCaseAttributeNames: false,
         decodeEntities: false,
-        ...options
+        ...options,
+        lowerCaseTags: !options.xmlMode,
+        lowerCaseAttributeNames: false
     });
     reader.end(html);
     return root;

@@ -207,7 +207,7 @@ describe('mergeStyles', () => {
     it('should respect the first case-insensitive duplicate nonce', () => {
         const html = '<style nonce="trusted" NONCE="untrusted">a { color: red }</style>'
             + '<style NONCE="untrusted" nonce="trusted">b { color: blue }</style>';
-        return init(html, html, options);
+        return init(html, '<style nonce="trusted">a { color: red }</style><style NONCE="untrusted">b { color: blue }</style>', options);
     });
 
     it('should match attribute names and decoded values using HTML semantics', () => {

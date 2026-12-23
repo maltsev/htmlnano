@@ -56,11 +56,11 @@ describe('minifyHtmlTemplate', () => {
         expect(parseFragment(result.html)).toEqual(parseFragment(html));
     });
 
-    it('applies parser options only to template content that still needs parsing', async () => {
+    it('applies the same HTML name options to supplied nodes and parsed template content', async () => {
         const nodes = parser('<template><Foo>x</Foo></template><script type="text/html"><Foo>x</Foo></script>');
         const result = await processHtml(nodes, { minifyHtmlTemplate: true }, {}, { lowerCaseTags: true });
 
-        expect(result.html).toBe('<template><Foo>x</Foo></template><script type="text/html"><foo>x</foo></script>');
+        expect(result.html).toBe('<template><foo>x</foo></template><script type="text/html"><foo>x</foo></script>');
     });
 
     it('should minify script templates using built-in rules', () => {

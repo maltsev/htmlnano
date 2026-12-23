@@ -1,3 +1,4 @@
+import { attributeKey, attributeName, lookupAttributes } from '../names.js';
 import { getTagName } from '../helpers';
 import { decodeHTMLAttribute } from 'entities';
 import type { HtmlAttributes, HtmlnanoModule } from '../types';
@@ -161,7 +162,7 @@ function trimViewportWhitespace(value: string): string {
 }
 
 function isMetaViewport(attrs: HtmlAttributes, tagName?: string): boolean {
-    if (!tagName || tagName.toLowerCase() !== 'meta') return false;
+    if (tagName !== 'meta') return false;
 
     const name = attrs.name;
     if (typeof name !== 'string') return false;
@@ -170,7 +171,7 @@ function isMetaViewport(attrs: HtmlAttributes, tagName?: string): boolean {
 }
 
 function isMetaRefresh(attrs: HtmlAttributes, tagName?: string): boolean {
-    if (!tagName || tagName.toLowerCase() !== 'meta') return false;
+    if (tagName !== 'meta') return false;
 
     const httpEquiv = attrs['http-equiv'];
     if (typeof httpEquiv !== 'string') return false;
@@ -232,7 +233,7 @@ export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions | bo
 
     return {
         visit(node) {
-            const { attrs } = node;
+            const attrs = lookupAttributes(node);
             const tagName = getTagName(node) || undefined;
 
             if (normalizedOptions.metaContent && isMetaRefresh(attrs, tagName)) {
@@ -240,7 +241,7 @@ export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions | bo
                 if (typeof content === 'string') {
                     const minified = minifyMetaRefreshValue(content);
                     if (minified !== null && minified !== content) {
-                        attrs.content = minified;
+                        node.attrs[attributeKey(node, 'content')] = minified;
                     }
                 }
             } else if (normalizedOptions.metaContent && isMetaViewport(attrs, tagName)) {
@@ -248,13 +249,14 @@ export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions | bo
                 if (typeof content === 'string') {
                     const minified = minifyMetaViewportValue(content);
                     if (minified !== content) {
-                        attrs.content = minified;
+                        node.attrs[attributeKey(node, 'content')] = minified;
                     }
                 }
             }
 
             if (normalizedOptions.redundantWhitespaces) {
-                Object.entries(attrs).forEach(([attrName, attrValue]) => {
+                Object.entries(node.attrs).forEach(([key, attrValue]) => {
+                    const attrName = attributeName(node, key);
                     if (typeof attrValue !== 'string') return;
                     if (collapseStyle && attrName === 'style') return;
 
@@ -265,7 +267,7 @@ export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions | bo
                         tagName
                     );
                     if (minified !== null) {
-                        attrs[attrName] = minified;
+                        node.attrs[key] = minified;
                     }
                 });
             }

@@ -1,3 +1,5 @@
+import { getTagName, attributeKey, lookupAttributes } from '../names.js';
+import { hasOwn } from '../helpers.js';
 import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlnanoModule } from '../types';
 
@@ -10,25 +12,8 @@ function normalizeAttrValue(value: AttrValue, trimWhitespace = false): string | 
     return normalized.replace(/[A-Z]/g, char => char.toLowerCase());
 };
 
-function findAttrEntry(attrs: HtmlAttributes, name: string): { name: string; value: AttrValue } | null {
-    const targetName = name.toLowerCase();
-
-    for (const [attrName, attrValue] of Object.entries(attrs)) {
-        if (attrName.toLowerCase() === targetName) {
-            return { name: attrName, value: attrValue };
-        }
-    }
-
-    return null;
-};
-
 function getNormalizedAttrValue(attrs: HtmlAttributes, name: string, trimWhitespace = false): string | null {
-    const entry = findAttrEntry(attrs, name);
-    return entry ? normalizeAttrValue(entry.value, trimWhitespace) : null;
-};
-
-function hasAttr(attrs: HtmlAttributes, name: string): boolean {
-    return findAttrEntry(attrs, name) !== null;
+    return hasOwn(attrs, name) ? normalizeAttrValue(attrs[name], trimWhitespace) : null;
 }
 
 // https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/MIME_types#JavaScript_types
@@ -78,11 +63,10 @@ const missingValueDefaultAttributes: Record<string, Record<string, string | ((at
         fetchpriority: 'auto',
         type: (attrs) => {
             const typeValue = getNormalizedAttrValue(attrs, 'type', true);
-            const languageEntry = findAttrEntry(attrs, 'language');
-            const languageValue = languageEntry ? normalizeAttrValue(languageEntry.value) : null;
+            const languageValue = getNormalizedAttrValue(attrs, 'language');
             // Without type, a nonempty language selects "text/" + language,
             // without whitespace trimming. Keep type if that would disable JS.
-            const hasJavaScriptFallback = !languageEntry || languageValue === ''
+            const hasJavaScriptFallback = !hasOwn(attrs, 'language') || languageValue === ''
                 || (languageValue !== null && redundantScriptTypes.has(`text/${languageValue}`));
             return typeValue !== null && redundantScriptTypes.has(typeValue) && hasJavaScriptFallback;
         },
@@ -90,7 +74,7 @@ const missingValueDefaultAttributes: Record<string, Record<string, string | ((at
         charset: (attrs) => {
             // The charset attribute only really makes sense on “external” SCRIPT elements:
             // http://perfectionkills.com/optimizing-html/#8_script_charset
-            return !hasAttr(attrs, 'src');
+            return !hasOwn(attrs, 'src');
         }
     },
 
@@ -160,38 +144,23 @@ export const removeRedundantAttributesModule: HtmlnanoModule = () => ({
             // The missing type defaults to Auto, which is a submit button only
             // outside select and when neither command attribute is present.
             // https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-type
-            if (node.tag === 'button' && parent?.tag !== 'select'
-                && !hasAttr(node.attrs, 'command') && !hasAttr(node.attrs, 'commandfor')) {
-                const typeEntry = findAttrEntry(node.attrs, 'type');
-                if (typeEntry && normalizeAttrValue(typeEntry.value) === 'submit') {
-                    delete node.attrs[typeEntry.name];
-                }
+            if (getTagName(node) !== 'button' || getTagName(parent) === 'select') return;
+            const attrs = lookupAttributes(node);
+            if (!hasOwn(attrs, 'command') && !hasOwn(attrs, 'commandfor') && getNormalizedAttrValue(attrs, 'type') === 'submit') {
+                delete node.attrs[attributeKey(node, 'type')];
             }
         });
     },
     visit(node) {
-        const { attrs } = node;
+        const tag = getTagName(node);
 
-        if (tagsHaveMissingValueDefaultAttributes.has(node.tag)) {
-            const tagRedundantAttributes = missingValueDefaultAttributes[node.tag];
+        if (!tagsHaveMissingValueDefaultAttributes.has(tag)) return;
 
-            for (const redundantAttributeName of Object.keys(tagRedundantAttributes)) {
-                const tagRedundantAttributeValue = tagRedundantAttributes[redundantAttributeName];
-                let isRemove = false;
-
-                const attrEntry = findAttrEntry(attrs, redundantAttributeName);
-
-                if (typeof tagRedundantAttributeValue === 'function') {
-                    isRemove = tagRedundantAttributeValue(attrs);
-                } else if (attrEntry) {
-                    const normalizedValue = normalizeAttrValue(attrEntry.value);
-                    isRemove = normalizedValue !== null && normalizedValue === tagRedundantAttributeValue;
-                }
-
-                if (isRemove && attrEntry) {
-                    delete attrs[attrEntry.name];
-                }
-            }
+        const attrs = lookupAttributes(node);
+        for (const [name, rule] of Object.entries(missingValueDefaultAttributes[tag])) {
+            if (!hasOwn(attrs, name)) continue;
+            const redundant = typeof rule === 'function' ? rule(attrs) : normalizeAttrValue(attrs[name]) === rule;
+            if (redundant) delete node.attrs[attributeKey(node, name)];
         }
     }
 });

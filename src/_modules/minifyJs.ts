@@ -1,8 +1,9 @@
+import { attributeKey, lookupAttributes, attributeName, namespaceOf } from '../names.js';
 import type { RenderOptions } from '../render.js';
 import { walkElements } from '../tree.js';
-import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlTree } from '../types.js';
+import type { HtmlElementNode, HtmlnanoModule, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
-import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isEventHandler, optionalImport } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasOwn, hasOpaqueChildren, isEventHandlerName, optionalImport } from '../helpers';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
 import { getScriptType } from './helpers/getScriptType.js';
 
@@ -17,17 +18,10 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings
         if (!terser) return;
 
         const promises: Promise<void>[] = [];
-        const svgParents = new WeakSet<HtmlElementNode>();
-
         let p: Promise<void> | undefined;
 
-        walkElements(tree, (node, parent) => {
+        walkElements(tree, (node) => {
             const tag = getTagName(node);
-            const inSvg = tag === 'svg' || (parent !== null && svgParents.has(parent)
-                && !['foreignobject', 'desc', 'title', 'math'].includes(tag));
-            if (inSvg) svgParents.add(node);
-
-            const nodeAttrs = normalizeScriptAttrs(node.attrs, parserOptions.decodeEntities === true);
 
             /**
          * Skip SRI
@@ -41,11 +35,13 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings
          * So htmlnano will simply skip <script /> that has SRI.
          * If developers do trust htmlnano, they should generate SRI after htmlnano modify the <script />.
          */
-            if ('integrity' in nodeAttrs) {
+            if (hasOwn(node.attrs, attributeKey(node, 'integrity'))) {
                 return;
             }
 
-            if (tag === 'script' && !('src' in nodeAttrs)) {
+            if (tag === 'script' && !hasOwn(node.attrs, attributeKey(node, 'src'))) {
+                const inSvg = namespaceOf(node) === 'svg';
+                const nodeAttrs = lookupAttributes(node, !parserOptions.decodeEntities);
                 const mimeType = getScriptType(nodeAttrs);
                 if (redundantScriptTypes.has(mimeType) || mimeType === 'module') {
                     const scriptTerserOptions = resolveScriptTerserOptions(terserOptions, mimeType);
@@ -65,17 +61,6 @@ export const minifyJsModule: HtmlnanoModule<MinifyOptions | boolean> = (settings
         applySmartQuoteOptions(tree, renderOptions);
     }
 });
-
-function normalizeScriptAttrs(attrs: HtmlAttributes, decoded: boolean) {
-    const normalized = Object.create(null) as HtmlAttributes;
-    for (const [name, value] of Object.entries(attrs)) {
-        const normalizedName = name.toLowerCase();
-        if (!(normalizedName in normalized)) {
-            normalized[normalizedName] = typeof value === 'string' && !decoded ? decodeHTMLAttribute(value) : value;
-        }
-    }
-    return normalized;
-}
 
 function stripCdata(js: string) {
     // Recognize only boundary comments, never markers inside strings or
@@ -177,7 +162,7 @@ function analyzeTreeQuotes(tree: HtmlTree) {
             const hasDoubleQuote = attrValue.includes('"');
             const hasSingleQuote = attrValue.includes('\'');
 
-            if (hasDoubleQuote && isEventHandler(attrName, node.tag)) {
+            if (hasDoubleQuote && isEventHandlerName(attributeName(node, attrName), getTagName(node))) {
                 needsSmartQuotes = true;
             }
 
@@ -258,8 +243,8 @@ function processNodeWithOnAttrs(node: HtmlElementNode, terserOptions: MinifyOpti
 
     const promises: Promise<void>[] = [];
 
-    for (const attrName in node.attrs) {
-        if (!isEventHandler(attrName, node.tag)) {
+    for (const attrName of Object.keys(node.attrs)) {
+        if (!isEventHandlerName(attributeName(node, attrName), getTagName(node))) {
             continue;
         }
 

@@ -1,3 +1,4 @@
+import { attributeName } from '../names.js';
 import type { RenderOptions } from '../render.js';
 import { walkElements } from '../tree.js';
 import { getTagName } from '../helpers';
@@ -98,13 +99,13 @@ function stringifyListAttributeValues(values: string[], renderOptions: RenderOpt
 
 function walkListAttributes(
     tree: HtmlTree,
-    walkFn: (nodeAttrs: HtmlAttributes, attrName: string, attrValues: string) => void
+    walkFn: (nodeAttrs: HtmlAttributes, attrName: string, attrValues: string, normalizedName: string) => void
 ) {
     walkElements(tree, (node) => {
         const tagName = getTagName(node) || undefined;
 
         Object.entries(node.attrs).forEach(([attrName, attrValues]) => {
-            const attrNameLower = attrName.toLowerCase();
+            const attrNameLower = attributeName(node, attrName);
             if (!isListAttribute(attrNameLower, tagName) || typeof attrValues !== 'string') {
                 return;
             }
@@ -118,7 +119,7 @@ function walkListAttributes(
                 if (operations.size > 1) return;
             }
 
-            walkFn(node.attrs, attrName, attrValues);
+            walkFn(node.attrs, attrName, attrValues, attrNameLower);
         });
     });
 }
@@ -138,18 +139,16 @@ function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree, renderOption
 }
 
 function sortAttributesWithListsByFrequency(tree: HtmlTree, renderOptions: RenderOptions) {
-    const tokenChainObj: Record<string, ListAttributeTokenChain> = {};
+    const tokenChainObj = Object.create(null) as Record<string, ListAttributeTokenChain>;
 
     // Traverse through tree to get frequency
-    walkListAttributes(tree, (_nodeAttrs, attrName, attrValues) => {
-        const attrNameLower = attrName.toLowerCase();
+    walkListAttributes(tree, (_nodeAttrs, _attrName, attrValues, attrNameLower) => {
         tokenChainObj[attrNameLower] = tokenChainObj[attrNameLower] || new ListAttributeTokenChain();
         tokenChainObj[attrNameLower].addFromNodeAttrsArray(splitListAttributeValues(attrValues));
     });
 
     // Traverse through tree again, this time sort the attribute values
-    walkListAttributes(tree, (nodeAttrs, attrName, attrValues) => {
-        const attrNameLower = attrName.toLowerCase();
+    walkListAttributes(tree, (nodeAttrs, attrName, attrValues, attrNameLower) => {
         if (!tokenChainObj[attrNameLower]) {
             return;
         }

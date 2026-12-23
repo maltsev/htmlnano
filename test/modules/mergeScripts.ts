@@ -213,13 +213,21 @@ describe('mergeScripts', () => {
     for (const attrs of [
         'SRC="external.js"', 'SrC=""', 'INTEGRITY="hash"',
         'TYPE="module"', 'TYPE="application/json"', 'language="vbscript"',
-        'TYPE="module" type="text/javascript"', 'type="&#32;" language="javascript"'
+        'type="&#32;" language="javascript"'
     ]) {
         it(`should preserve scripts with ${attrs}`, () => {
             const html = `<script ${attrs}>foo()</script><script ${attrs}>bar()</script>`;
             return init(html, html, options);
         });
     }
+
+    it('uses the first script type before processing scripts', () => {
+        return init(
+            '<script TYPE="module" type="text/javascript">foo()</script><script TYPE="module" type="text/javascript">bar()</script>',
+            '<script TYPE="module">foo()</script><script TYPE="module">bar()</script>',
+            options
+        );
+    });
 
     it('should match attribute names regardless of ASCII case', () => {
         return init(
@@ -233,7 +241,7 @@ describe('mergeScripts', () => {
     it('should preserve the first of case-insensitive duplicate nonce attributes', () => {
         const html = '<script NONCE="untrusted" nonce="trusted">foo()</script>'
             + '<script nonce="trusted">bar()</script>';
-        return init(html, html, options);
+        return init(html, '<script NONCE="untrusted">foo()</script><script nonce="trusted">bar()</script>', options);
     });
 
     it('should keep nonce-bearing scripts separate from scripts without a nonce', () => {

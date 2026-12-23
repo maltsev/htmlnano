@@ -7,7 +7,7 @@ describe('sortAttributes', () => {
         it(`${sortType} preserves the first duplicate URL attribute`, () => {
             return initIdempotent(
                 '<a title="link" HREF="/safe" href="javascript:alert(1)"></a><a title="link" href="/safe" HREF="javascript:alert(1)"></a>',
-                '<a HREF="/safe" href="javascript:alert(1)" title="link"></a><a href="/safe" HREF="javascript:alert(1)" title="link"></a>',
+                '<a HREF="/safe" title="link"></a><a href="/safe" title="link"></a>',
                 { sortAttributes: sortType }
             );
         });
@@ -15,9 +15,7 @@ describe('sortAttributes', () => {
         it(`${sortType} does not expose an executable duplicate script type`, () => {
             return initIdempotent(
                 '<script src="app.js" TYPE="application/json" type="text/javascript"></script>',
-                sortType === 'alphabetical'
-                    ? '<script src="app.js" TYPE="application/json" type="text/javascript"></script>'
-                    : '<script TYPE="application/json" type="text/javascript" src="app.js"></script>',
+                '<script src="app.js" TYPE="application/json"></script>',
                 { sortAttributes: sortType }
             );
         });

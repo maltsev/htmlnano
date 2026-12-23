@@ -1,7 +1,8 @@
+import { attributeName, asciiLowercase, lookupAttributes } from '../names.js';
 import { render } from '../render.js';
 import { decodeHTMLAttribute } from 'entities';
 import { Buffer } from 'node:buffer';
-import { getTagName, normalizeMimeType, transformStringAttributes } from '../helpers.js';
+import { getTagName, hasOwn, normalizeMimeType, transformStringAttributes } from '../helpers.js';
 import type { HtmlnanoMinifyJsonOptions, HtmlnanoModule } from '../types.js';
 
 const rNodeAttrsTypeJson = /(?:\/|\+)json$/i;
@@ -26,10 +27,10 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
         const autoDetect = typeof moduleOptions === 'object' && moduleOptions.autoDetect === true;
         if ((!attributes?.length && !autoDetect) || parserOptions.xmlMode) return;
 
-        const attributeNames = new Set((attributes ?? []).map(name => name.toLowerCase()));
+        const attributeNames = new Set((attributes ?? []).map(asciiLowercase));
 
         transformStringAttributes(tree, (value, name, node) => {
-            const lowerName = name.toLowerCase();
+            const lowerName = attributeName(node, name);
             const explicitlySelected = attributeNames.has(lowerName);
             const detected = autoDetect && lowerName.startsWith('data-');
             if (!explicitlySelected && !detected) return undefined;
@@ -69,12 +70,13 @@ export const minifyJsonModule: HtmlnanoModule<boolean | HtmlnanoMinifyJsonOption
         }
 
         // Skip SRI, reasons are documented in "minifyJs" module
-        if ('integrity' in node.attrs) {
+        const attrs = lookupAttributes(node);
+        if (hasOwn(attrs, 'integrity')) {
             return;
         }
 
-        const nodeType = typeof node.attrs.type === 'string'
-            ? normalizeMimeType(node.attrs.type)
+        const nodeType = typeof attrs.type === 'string'
+            ? normalizeMimeType(attrs.type)
             : undefined;
 
         if (nodeType && rNodeAttrsTypeJson.test(nodeType)) {

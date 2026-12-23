@@ -1,3 +1,4 @@
+import { asciiLowercase, namespaceOf } from './names.js';
 import type { HtmlAttributes, HtmlNode, HtmlElement } from './types.js';
 
 export interface RenderOptions {
@@ -14,11 +15,13 @@ const voidTags = new Set([
     'keygen', 'link', 'menuitem', 'meta', 'param', 'source', 'track', 'wbr'
 ]);
 
-function isSingleTag(tag: string, extra: RenderOptions['singleTags']): boolean {
-    const name = tag.toLowerCase();
-    if (voidTags.has(name)) return true;
-    return extra?.some((pattern) => {
-        if (typeof pattern === 'string') return pattern.toLowerCase() === name;
+function isSingleTag(node: HtmlElement, options: RenderOptions): boolean {
+    const tag = node.tag;
+    const html = namespaceOf(node) === 'html';
+    const name = html ? asciiLowercase(tag) : tag;
+    if (voidTags.has(name) && (html || (!node.children.length && options.closingSingleTag === 'slash'))) return true;
+    return options.singleTags?.some((pattern) => {
+        if (typeof pattern === 'string') return (html ? asciiLowercase(pattern) : pattern) === name;
         // A global or sticky expression would otherwise mutate the caller's lastIndex.
         return pattern.global || pattern.sticky ? new RegExp(pattern).test(tag) : pattern.test(tag);
     }) ?? false;
@@ -87,7 +90,7 @@ export function render(
         }
 
         const { tag, attrs, children, serialization } = current;
-        const single = isSingleTag(tag, options.singleTags);
+        const single = isSingleTag(current, options);
         if (!serialization?.omitStartTag) {
             html += '<' + tag + renderAttributes(attrs, options);
             // Separate the slash from any unquoted final attribute.

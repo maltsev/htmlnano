@@ -1,5 +1,6 @@
+import { attributeName, attributeKey } from '../names.js';
 import { decodeHTMLAttribute } from 'entities';
-import { getTagName, hasOwn, isEventHandler } from '../helpers';
+import { getTagName, hasOwn, isEventHandlerName } from '../helpers';
 import type { HtmlnanoModule } from '../types';
 
 // Empty title/lang override inheritance; form/formaction/headers/pattern and
@@ -83,28 +84,29 @@ export const removeEmptyAttributesModule: HtmlnanoModule = () => ({
     visit(node) {
         const { attrs } = node;
         const tagName = getTagName(node);
+        const type = attrs[attributeKey(node, 'type')];
         Object.entries(attrs).forEach(([attrName, attrValue]) => {
-            const normalizedAttrName = attrName.toLowerCase();
+            const normalizedAttrName = attributeName(node, attrName);
             // <bdi> defaults to auto only when dir is absent. A script's
             // empty type overrides legacy language; whitespace-only type
             // disables script/style processing and must always be kept.
             if (
                 (normalizedAttrName === 'dir' && tagName === 'bdi')
-                || (normalizedAttrName === 'type' && tagName === 'script' && hasOwn(attrs, 'language'))
+                || (normalizedAttrName === 'type' && tagName === 'script' && hasOwn(attrs, attributeKey(node, 'language')))
                 || (normalizedAttrName === 'dropzone' && tagName.includes('-'))
             ) return;
 
             if (
                 normalizedAttrName === 'value'
                 && tagName === 'input'
-                && typeof attrs.type === 'string'
-                && inputTypesWithValueDefaults.has(decodeHTMLAttribute(attrs.type).toLowerCase())
+                && typeof type === 'string'
+                && inputTypesWithValueDefaults.has(decodeHTMLAttribute(type).toLowerCase())
             ) return;
 
             const safeAttr = hasOwn(safeToRemoveAttrs, normalizedAttrName)
                 ? safeToRemoveAttrs[normalizedAttrName]
                 : undefined;
-            const eventHandler = isEventHandler(attrName, tagName);
+            const eventHandler = isEventHandlerName(normalizedAttrName, tagName);
             if (
                 eventHandler
                 || (

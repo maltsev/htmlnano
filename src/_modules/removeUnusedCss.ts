@@ -1,3 +1,4 @@
+import { attributeName } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
@@ -67,23 +68,23 @@ function purgeFromHtml(tree: HtmlTree, parserOptions: ParserOptions): ExtractorR
 
     walkElements(tree, (node) => {
         for (const [name, rawValue] of Object.entries(node.attrs)) {
-            const attributeName = parserOptions.xmlMode ? name : name.toLowerCase();
-            attributeNames.add(attributeName);
+            const key = attributeName(node, name);
+            attributeNames.add(key);
             if (typeof rawValue !== 'string') {
                 continue;
             }
             const value = parserOptions.decodeEntities ? rawValue : decodeHTMLAttribute(rawValue);
-            if (attributeName === 'class') {
+            if (key === 'class') {
                 // HTML class tokens use ASCII whitespace, not JavaScript's broader \s.
                 for (const className of value.split(/[\t\n\f\r ]+/).filter(Boolean)) {
                     classes.add(className);
                 }
-            } else if (attributeName === 'id') {
+            } else if (key === 'id') {
                 // An ID is one value, including any whitespace in it.
                 ids.add(value);
             }
         }
-        tags.add(node.tag);
+        tags.add(getTagName(node));
     });
 
     return {
@@ -139,7 +140,7 @@ function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOpt
         if (getTagName(node) === 'style' && isCssStyleType(node)) {
             styleCount += 1;
         }
-        if (Object.entries(node.attrs).some(([name, value]) => name.toLowerCase() === 'style' && typeof value === 'string' && value.trim())) {
+        if (Object.entries(node.attrs).some(([name, value]) => attributeName(node, name) === 'style' && typeof value === 'string' && value.trim())) {
             hasInlineStyles = true;
         }
     });

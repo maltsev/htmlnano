@@ -1,3 +1,4 @@
+import { attributeName, asciiLowercase } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
@@ -114,7 +115,7 @@ function normalizeOptions(moduleOptions: Partial<RemoveEmptyElementsConfig>): No
         }
 
         if (Array.isArray(removeWithAttributes)) {
-            return { removeWithAttributes: removeWithAttributes.map(attribute => attribute.toLowerCase()) };
+            return { removeWithAttributes: removeWithAttributes.map(asciiLowercase) };
         }
 
         return {
@@ -133,7 +134,7 @@ function hasAttributes(node: HtmlElementNode) {
 
 function hasOnlyAllowedAttributes(node: HtmlElementNode, allowedAttributes: string[]) {
     return Object.keys(node.attrs)
-        .every(attribute => allowedAttributes.includes(attribute.toLowerCase()));
+        .every(attribute => allowedAttributes.includes(attributeName(node, attribute)));
 }
 
 function isCustomElement(tag: string) {
@@ -156,7 +157,7 @@ function shouldRemoveNode(node: HtmlElementNode, options: NormalizedOptions) {
     }
 
     // External scripts execute even with no inline content, in every mode.
-    if (tag === 'script' && Object.keys(node.attrs).some(attribute => attribute.toLowerCase() === 'src')) {
+    if (tag === 'script' && Object.keys(node.attrs).some(attribute => attributeName(node, attribute) === 'src')) {
         return false;
     }
 

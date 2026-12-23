@@ -1,3 +1,4 @@
+import { attributeKey } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { getTagName, isComment } from '../helpers';
@@ -334,8 +335,7 @@ function hasInlineContent(node: HtmlElementNode) {
  * the recursion into `node.children` is what collapses descendant whitespace.
  */
 function hasWhitespacePreservingStyle(node: HtmlElementNode) {
-    const styleAttribute = Object.keys(node.attrs).find(name => name.toLowerCase() === 'style');
-    const style = styleAttribute === undefined ? undefined : node.attrs[styleAttribute];
+    const style = node.attrs[attributeKey(node, 'style')];
     return typeof style === 'string' && whitespacePreservingStylePattern.test(decodeHTMLAttribute(style));
 }
 

@@ -1,3 +1,4 @@
+import { attributeName, attributeKey } from '../names.js';
 // Source: https://github.com/kangax/html-minifier/issues/63
 // https://html.spec.whatwg.org/#boolean-attribute
 
@@ -140,11 +141,12 @@ export const collapseBooleanAttributesModule: HtmlnanoModule<CollapseBooleanAttr
         if (tagsHasMissingValueDefaultEmptyStringAttributes.has(tagName)) {
             const tagAttributesCanBeReplacedWithEmptyString = missingValueDefaultEmptyStringAttributes[tagName];
 
-            for (const attributeName of Object.keys(tagAttributesCanBeReplacedWithEmptyString)) {
+            for (const name of Object.keys(tagAttributesCanBeReplacedWithEmptyString)) {
+                const attributeName = attributeKey(node, name);
                 if (
                     hasOwn(attrs, attributeName)
                     && typeof attrs[attributeName] === 'string'
-                    && attrs[attributeName].toLowerCase() === tagAttributesCanBeReplacedWithEmptyString[attributeName]
+                    && attrs[attributeName].toLowerCase() === tagAttributesCanBeReplacedWithEmptyString[name]
                 ) {
                     attrs[attributeName] = true;
                 }
@@ -152,7 +154,7 @@ export const collapseBooleanAttributesModule: HtmlnanoModule<CollapseBooleanAttr
         }
 
         for (const attrName of Object.keys(attrs)) {
-            const attrNameLower = attrName.toLowerCase();
+            const attrNameLower = attributeName(node, attrName);
 
             // Custom elements define their own attribute values. Native
             // element booleans and enums must not erase those strings;

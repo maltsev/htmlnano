@@ -1,3 +1,4 @@
+import { asciiLowercase } from '../names.js';
 import { walkElements } from '../tree.js';
 import type { HtmlAttributes, HtmlnanoModule, HtmlTree, SortAttributesOption } from '../types.js';
 import { resolveSortType } from './helpers/sortAttributesShared.js';
@@ -9,7 +10,7 @@ class AttributeTokenChain {
 
     addFromNodeAttrs(nodeAttrs: HtmlAttributes) {
         Object.keys(nodeAttrs).forEach((attrName) => {
-            const attrNameLower = attrName.toLowerCase();
+            const attrNameLower = asciiLowercase(attrName);
 
             if (this.freqData.has(attrNameLower)) {
                 this.freqData.set(attrNameLower, this.freqData.get(attrNameLower)! + 1);
@@ -41,7 +42,7 @@ class AttributeTokenChain {
         // Object.fromEntries also safely creates own properties such as __proto__.
         return Object.fromEntries(
             Object.entries(nodeAttrs).sort(([attrA], [attrB]) =>
-                sortOrder.get(attrA.toLowerCase())! - sortOrder.get(attrB.toLowerCase())!
+                sortOrder.get(asciiLowercase(attrA))! - sortOrder.get(asciiLowercase(attrB))!
             )
         );
     }
@@ -67,7 +68,7 @@ function sortAttributesInAlphabeticalOrder(tree: HtmlTree) {
         // Case variants must compare equally: HTML keeps the first duplicate.
         node.attrs = Object.fromEntries(
             Object.entries(node.attrs).sort(([attrA], [attrB]) =>
-                attrA.toLowerCase().localeCompare(attrB.toLowerCase())
+                asciiLowercase(attrA).localeCompare(asciiLowercase(attrB))
             )
         );
     });
