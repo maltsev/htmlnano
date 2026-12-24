@@ -1,7 +1,10 @@
 ### minifyHtmlTemplate
 
 Minifies HTML inside template containers (for example `<script type="text/x-handlebars-template">` or `<template>`).
-It runs htmlnano on the inner HTML using the current minifier, parser, and renderer options.
+Text-based templates run through htmlnano with the current options. Native
+`<template>` children already belong to the document tree, so the document's
+modules and custom plugins process them once. For these containers, this
+module applies the configured whitespace rules to the content as a fragment.
 
 #### Options
 
@@ -38,7 +41,7 @@ minify(html, {
 - Attribute name matching is case-insensitive. For `type`, matching ignores MIME parameters and casing.
 - Any tag with an `integrity` attribute is skipped, and `<script src="...">` is not processed.
 - Text-only template content is preserved if minification would introduce a closing container tag. Script templates also preserve content that would introduce a double-escaped script sequence.
-- Apparent templates inside text-only elements (such as `<textarea>`) or after `<plaintext>` are not processed. Nested templates are left to the inner run, where `minifyHtmlTemplate` is disabled.
+- Apparent templates inside text-only elements (such as `<textarea>`) or after `<plaintext>` are not processed. Only the outermost matching template gets template-specific processing.
 - The actual changes depend on the enabled modules (for example `collapseWhitespace`).
 
 #### Example

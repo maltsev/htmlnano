@@ -2,7 +2,7 @@ import { init } from '../htmlnano.ts';
 import type { HtmlnanoOptions } from '../../src/types.js';
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
-import { parse, presets, minify, minifyTree, render } from '../../dist/index.mjs';
+import { parse, presets, minify, minifyTree, render, walkElements } from '../../dist/index.mjs';
 
 const scriptTypes = [
     'text/html',
@@ -126,6 +126,29 @@ describe('minifyHtmlTemplate', () => {
         );
     });
 
+    it('preserves word separators around inline elements in native templates', () => {
+        return init(
+            '<template>Hello  <b>wide</b>  world</template>',
+            '<template>Hello <b>wide</b> world</template>',
+            { collapseWhitespace: 'conservative', minifyHtmlTemplate: true }
+        );
+    });
+
+    it('applies custom transformations once to parsed and text-based template children', async () => {
+        const input = '<template><input></template><script type="text/html"><input></script>';
+        const result = await minify(input, {
+            preset: {},
+            minifyHtmlTemplate: true,
+            custom(tree) {
+                walkElements(tree, (node) => {
+                    if (node.tag === 'input') node.attrs.title = (node.attrs.title ?? '') + '!';
+                });
+            }
+        });
+
+        expect(result).toBe('<template><input title="!"></template><script type="text/html"><input title="!"></script>');
+    });
+
     const svgTemplate = '<template><svg viewBox="0 0 10 10"><path d="M 0 0 h 10 v 10 z" /></svg></template>';
     const optimizedSvgTemplate = '<template><svg viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg></template>';
 
@@ -213,9 +236,7 @@ describe('minifyHtmlTemplate', () => {
         return init(html, html, { minifyCharacterReferences: true, minifyHtmlTemplate: true });
     });
 
-    it('should minify nested <template> inside <template>', () => {
-        // The recursion disables minifyHtmlTemplate, so an inner <template>'s own
-        // content is left untouched while the outer template content is minified.
+    it('should collapse whitespace only in the outer matched template', () => {
         return init(
             '<template> <div> <template> <span>  a  </span> </template> </div> </template>',
             '<template><div> <template> <span>  a  </span> </template> </div></template>',
@@ -303,8 +324,6 @@ describe('minifyHtmlTemplate', () => {
     });
 
     it('should terminate (not recurse infinitely) on deeply nested templates', () => {
-        // Recursion disables minifyHtmlTemplate, so inner templates are not re-processed;
-        // the important part is that processing completes without hanging.
         return init(
             '<template><template><template> <span>  x  </span> </template></template></template>',
             '<template><template><template> <span>  x  </span> </template></template></template>',

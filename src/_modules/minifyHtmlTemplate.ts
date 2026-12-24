@@ -4,7 +4,7 @@ import { render } from '../render.js';
 import { createChildContext } from '../context.js';
 import type { InternalModule } from './index.js';
 import { parse } from '../parser.js';
-import { walkElements } from '../tree.js';
+import { collapseWhitespace } from './collapseWhitespace.js';
 import type { HtmlAttributes, HtmlElementNode, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers.js';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
@@ -31,36 +31,19 @@ export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions>
             return;
         }
 
-        async function minifyTemplate(node: HtmlElementNode, tag: string, isTextElement: boolean, inShadowRoot: boolean) {
+        async function minifyTextTemplate(node: HtmlElementNode, tag: string, inShadowRoot: boolean) {
             const child = createChildContext(parent, {
                 minifyHtmlTemplate: false,
-                // The earlier conditional pass already visited parsed children.
-                ...(!isTextElement && { minifyConditionalComments: false }),
                 // The child tree no longer contains its shadow root marker.
                 ...(inShadowRoot && { removeUnusedCss: false })
             });
             const content = node.children;
-            if (isTextElement) {
-                const source = content.length === 1 && content[0].type === 'text'
-                    ? content[0].value
-                    : render(content, parent.renderOptions);
-                const tree = await runTree(parse(source, child.parserOptions), child);
-                const html = render(tree, child.renderOptions);
-                if (!hasUnsafeTextContent(tag, html)) node.children = [{ type: 'raw', value: html }];
-                return;
-            }
-
-            // Carry only styles repaired in this subtree into its recovery set.
-            const recovered = parent.state.recoveredStyles;
-            if (child.options.removeUnusedCss && recovered) {
-                walkElements(content, (element) => {
-                    if (recovered.has(element)) {
-                        child.state.recoveredStyles ??= new WeakSet();
-                        child.state.recoveredStyles.add(element);
-                    }
-                });
-            }
-            node.children = await runTree(content, child);
+            const source = content.length === 1 && content[0].type === 'text'
+                ? content[0].value
+                : render(content, parent.renderOptions);
+            const tree = await runTree(parse(source, child.parserOptions), child);
+            const html = render(tree, child.renderOptions);
+            if (!hasUnsafeTextContent(tag, html)) node.children = [{ type: 'raw', value: html }];
         }
 
         const promises: Promise<void>[] = [];
@@ -79,8 +62,8 @@ export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions>
                 }
 
                 const nodeInShadowRoot = inShadowRoot || isDeclarativeShadowTemplate(node);
-                const attrs = lookupAttributes(node, true);
-                if (!minify || !matchesTemplateRule(node, attrs, rules)) {
+                const attrs = minify && lookupAttributes(node, true);
+                if (!attrs || !matchesTemplateRule(node, attrs, rules)) {
                     if (!textElements.has(tag)) {
                         visit(node.children, minify, nodeInShadowRoot);
                     }
@@ -89,8 +72,7 @@ export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions>
 
                 const content = node.children;
                 const isTextElement = textElements.has(tag);
-                // Scan native template subtrees for plaintext without scheduling
-                // their nested templates for a second, concurrent inner run.
+                // Scan parsed children for plaintext without scheduling nested templates.
                 if (!isTextElement) visit(content, false);
                 if (isTextElement && content.some(child => child.type === 'raw')) continue;
 
@@ -106,7 +88,13 @@ export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions>
                     continue;
                 }
 
-                promises.push(minifyTemplate(node, tag, isTextElement, nodeInShadowRoot));
+                if (isTextElement) {
+                    promises.push(minifyTextTemplate(node, tag, nodeInShadowRoot));
+                } else if (parent.options.collapseWhitespace) {
+                    // Parsed children already participate in the document pipeline.
+                    // Whitespace alone needs to treat their content as a fragment.
+                    collapseWhitespace(content, parent.options.collapseWhitespace);
+                }
             }
         }
 

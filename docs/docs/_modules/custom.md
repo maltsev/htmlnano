@@ -38,8 +38,9 @@ decisions. To transform input before all built-ins, pass an edited tree to
 `minifyTree`.
 The third argument provides `context.parserOptions` and `context.renderOptions`
 for this invocation. For example, set `context.renderOptions.quoteStyle = 1`
-to request single quotes when `minify` renders the result. Nested template
-runs get their own context.
+to request single quotes when `minify` renders the result. Text-based
+templates get a separate invocation and context. Native `<template>` children
+are part of the document tree and can be visited in the same walk.
 
 Custom functions may be asynchronous. If a custom function returns a `Promise`, htmlnano awaits it before running the next custom function:
 

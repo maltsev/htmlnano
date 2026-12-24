@@ -110,7 +110,7 @@ describe('module pipeline', () => {
                 }
             });
             expect(fs.readFileSync('loads', 'utf8')).toBe('x');
-            expect(runs.sort()).toEqual(['em', 'i', 'main', 'p', 'template', 'u']);
+            expect(runs.sort()).toEqual(['em', 'main', 'p', 'u']);
             expect(result).toBe('<main><template><template><b>nested</b></template></template>'
                 + '<template><i>sibling</i><!--[if IE]><em id="a"></em><![endif]--></template>'
                 + `<script type='text/html'><p id="b"></p><!--[if IE]><u>raw</u><![endif]--></script></main>`);
