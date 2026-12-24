@@ -53,7 +53,7 @@ describe('htmlnano parser', () => {
 
     it('supports self-closing tags and CDATA in XML mode', () => {
         expect(parse('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
-            { type: 'element', tag: 'X', attrs: {}, children: [] }, { type: 'element', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }
+            { type: 'element', namespace: 'xml', tag: 'X', attrs: {}, children: [] }, { type: 'element', namespace: 'xml', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }
         ]);
     });
 

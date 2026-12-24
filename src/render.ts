@@ -19,7 +19,7 @@ const voidTags = new Set([
 
 function isSingleTag(node: HtmlElement, options: RenderOptions): boolean {
     const tag = node.tag;
-    const html = namespaceOf(node) === 'html';
+    const html = !options.xmlMode && namespaceOf(node) === 'html';
     const name = html ? asciiLowercase(tag) : tag;
     if (voidTags.has(name) && (html || (!node.children.length && options.closingSingleTag === 'slash'))) return true;
     return options.singleTags?.some((pattern) => {

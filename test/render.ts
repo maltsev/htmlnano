@@ -44,6 +44,14 @@ describe('render', () => {
         expect(render(node, { replaceQuote: true })).toBe('<img alt="{&quot;a&quot;:1}">');
     });
 
+    it('retains namespaces across cloning and respects XML mode for hand-built nodes', () => {
+        const xml = htmlnano.parse('<root><br/></root>', { xmlMode: true });
+        expect(render(structuredClone(xml))).toBe('<root><br></br></root>');
+        expect(render(element('br'), { xmlMode: true })).toBe('<br></br>');
+        const svg = htmlnano.parse('<svg><input></input></svg>');
+        expect(render(structuredClone(svg))).toBe('<svg><input></input></svg>');
+    });
+
     it('requires quoted XML values even for presence-only attributes and forced removal', async () => {
         const node = element('x', { flag: true, empty: '', id: 'a', title: 'a<b&amp;c' });
         const settings = { xmlMode: true, quoteAllAttributes: false };

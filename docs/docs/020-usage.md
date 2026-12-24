@@ -72,7 +72,9 @@ names such as `viewBox`. HTML children of integration points such as SVG
 
 The parser, custom modules and renderer share the same nodes. Pass one node or
 a flat array of nodes to `render`. Each element has a string `tag`, an `attrs`
-object and a `children` array, even when empty. Bare attributes such as
+object and a `children` array, even when empty. Non-HTML elements also carry
+a `namespace` of `svg`, `math` or `xml`. This survives cloning, and `minifyTree`
+recomputes it from the element’s position and parser options. Bare attributes such as
 `disabled` have the value `true`, while `disabled=""` has the value `''`.
 Use `delete node.attrs.disabled` to remove an attribute.
 

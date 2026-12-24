@@ -9,7 +9,11 @@ export interface SourcePosition {
 /** Attribute strings contain source references without surrounding delimiters. */
 export type HtmlAttributes = Record<string, string | true>;
 
+export type Namespace = 'html' | 'svg' | 'math' | 'xml';
+
 export interface HtmlElement {
+    /** Omitted for HTML. Recomputed when preparing a tree for minification. */
+    namespace?: Namespace;
     type: 'element';
     tag: string;
     serialization?: {

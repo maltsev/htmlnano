@@ -1,10 +1,9 @@
 import { decodeAttribute } from './entities';
-import type { HtmlAttributes, HtmlElement, HtmlNode } from './types.js';
+import type { HtmlAttributes, HtmlElement, HtmlNode, Namespace } from './types.js';
 
-export type Namespace = 'html' | 'svg' | 'math' | 'xml';
+export type { Namespace } from './types.js';
 
-// Keep internal lookup information out of the public, serializable tree.
-const namespaces = new WeakMap<HtmlElement, Namespace>();
+// Only the derived attribute lookup cache depends on object identity.
 const spellings = new WeakMap<HtmlElement, Map<string, string>>();
 
 export function asciiLowercase(value: string): string {
@@ -12,7 +11,7 @@ export function asciiLowercase(value: string): string {
 }
 
 export function namespaceOf(node: HtmlElement): Namespace {
-    return namespaces.get(node) ?? 'html';
+    return node.namespace ?? 'html';
 }
 
 export function getTagName(node: HtmlNode | null | undefined): string {
@@ -44,10 +43,10 @@ export function lookupAttributes(node: HtmlElement, decode = false): Readonly<Ht
 export function setNames(node: HtmlElement, namespace: Namespace, lowerTags = false, lowerAttrs = false): void {
     spellings.delete(node);
     if (namespace !== 'html') {
-        namespaces.set(node, namespace);
+        node.namespace = namespace;
         return;
     }
-    namespaces.delete(node);
+    if (node.namespace) delete node.namespace;
     if (lowerTags) node.tag = asciiLowercase(node.tag);
     const keys = Object.keys(node.attrs);
     if (!keys.some(key => /[A-Z]/.test(key))) return;
