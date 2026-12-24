@@ -132,6 +132,15 @@ describe('minifyCss', function () {
         );
     });
 
+    it('should preserve styles with empty border shorthands without affecting other styles', () => {
+        const invalid = '<style>a { border-width: ; }</style><style>b { BORDER-STYLE:; }</style><i style="border-color:;"></i>';
+        return init(
+            invalid + '<style>b { color: #ff0000; }</style><i style="color: #ff0000"></i>',
+            invalid + '<style>b{color:red}</style><i style="color:red"></i>',
+            options
+        );
+    });
+
     for (const css of [
         ':root { --post-list medium-homepage-titleFont: normal 18px sans-serif; }',
         'a { color: red;',

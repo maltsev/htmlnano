@@ -116,6 +116,14 @@ function addCssJob(jobs: Map<string, CssJob>, css: string, update: CssJob['updat
     }
 }
 
+// cssnano 10.2 expands empty border shorthands before discarding empty declarations.
+function hasEmptyBorderShorthand(root: Root): boolean {
+    return root.walkDecls(/^border-(?:color|style|width)$/i, (decl) => {
+        if (!decl.value.trim()) return false;
+        return undefined;
+    }) === false;
+}
+
 async function processCssJobs(
     jobs: Map<string, CssJob>,
     postcss: typeof import('postcss').default,
@@ -131,6 +139,7 @@ async function processCssJobs(
     for (const job of jobs.values()) {
         try {
             const root = postcss.parse(job.css, postcssOptions);
+            if (/border-/i.test(job.css) && hasEmptyBorderShorthand(root)) continue;
             // CSS ignores top-level HTML comment openers. cssnano escapes the
             // '<' as part of the selector instead, changing which elements match.
             if (!inline && root.nodes.some(node => node.type === 'rule' && node.selector.startsWith('<!--'))) continue;
