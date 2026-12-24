@@ -44,7 +44,11 @@ function prepareElement(node: HtmlElement, parent: HtmlElement | null, options: 
 }
 
 export function prepareTree(tree: HtmlNode[], options: ParserOptions): HtmlNode[] {
-    walkElements(tree, (node, parent) => prepareElement(node, parent, options));
+    walkElements(tree, (node, parent) => {
+        // Tag omissions and self-closing syntax depend on the previous tree shape.
+        if (node.serialization) delete node.serialization;
+        prepareElement(node, parent, options);
+    });
     return tree;
 }
 

@@ -244,6 +244,28 @@ describe('removeOptionalTags', () => {
         expect(htmlnano.render(tree)).toBe(html);
     });
 
+    it('recomputes tag omissions and self-closing syntax after tree edits', async () => {
+        const tree = htmlnano.parse('<div><p>x</p></div><svg><g></g></svg>');
+        const config = { ...options, preset: {} };
+        await htmlnano.minifyTree(tree, config);
+        expect(htmlnano.render(tree)).toBe('<div><p>x</div><svg><g /></svg>');
+        htmlnano.walkElements(tree, (node) => {
+            if (node.tag === 'div') node.children.push(...htmlnano.parse('<span>y</span>'));
+            if (node.tag === 'g') node.children.push({ type: 'text', value: 'z' });
+        });
+        await htmlnano.minifyTree(tree, config);
+        expect(htmlnano.render(tree)).toBe('<div><p>x</p><span>y</span></div><svg><g>z</g></svg>');
+    });
+
+    it('clears prior omissions on supplied and custom replacement trees when disabled', async () => {
+        const input = '<html><head></head><body><p>x</p></body></html>';
+        const tree = await htmlnano.minifyTree(htmlnano.parse(input), { ...options, preset: {} });
+        expect(htmlnano.render(tree)).toBe('<p>x');
+        expect(await htmlnano.minify('', { preset: {}, custom: () => structuredClone(tree) })).toBe(input);
+        await htmlnano.minifyTree(tree, { preset: {} });
+        expect(htmlnano.render(tree)).toBe(input);
+    });
+
     context('omit optional <html>', () => {
         it('default', () => {
             const input = `

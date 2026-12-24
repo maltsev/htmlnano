@@ -24,7 +24,10 @@ optional-tag removal.
   Elements retain their names and children in the tree. The renderer reads
   `serialization.omitStartTag`, `serialization.omitEndTag` and
   `serialization.selfClosing` independently of the void-element setting
-  `closingSingleTag`.
+  `closingSingleTag`. These flags describe the final tree. After editing a
+  tree, run `minifyTree` again to recalculate them. Minification clears
+  existing flags on supplied trees and after custom modules. To provide
+  explicit flags, set them immediately before calling `render`.
 - Whitespace and comments between two elements count as content, so they block
   the omissions that require one element to *immediately* follow another. Run
   this module together with `collapseWhitespace: 'all'` (as the `max` preset
