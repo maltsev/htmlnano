@@ -132,13 +132,15 @@ describe('minifyCss', function () {
         );
     });
 
-    it('should preserve styles with empty border shorthands without affecting other styles', () => {
+    it('should preserve styles with empty border shorthands without affecting other styles', async () => {
         const invalid = '<style>a { border-width: ; }</style><style>b { BORDER-STYLE:; }</style><i style="border-color:;"></i>';
-        return init(
-            invalid + '<style>b { color: #ff0000; }</style><i style="color: #ff0000"></i>',
-            invalid + '<style>b{color:red}</style><i style="color:red"></i>',
-            options
-        );
+        const input = invalid + '<style>b { border-color: #ff0000; }</style><i style="color: #ff0000"></i>';
+        const expected = invalid + '<style>b{border-color:red}</style><i style="color:red"></i>';
+        await init(input, expected, options);
+
+        const sourceTree = htmlnano.parse(input);
+        await minifyCssModule(true, createContext()).run!(sourceTree);
+        expect(htmlnano.render(sourceTree)).toBe(expected);
     });
 
     for (const css of [
