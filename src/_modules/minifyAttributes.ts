@@ -1,9 +1,9 @@
 import type { ModuleSettings } from './index.js';
 import { attributeKey, attributeName, lookupAttributes } from '../names.js';
-import { getTagName } from '../helpers';
+import { getTagName } from '../helpers.js';
 import { decodeHTMLAttribute } from 'entities';
-import type { HtmlAttributes, HtmlnanoModule } from '../types';
-import { collapseAttributeWhitespace } from './collapseAttributeWhitespace';
+import type { HtmlAttributes, HtmlnanoModule } from '../types.js';
+import { collapseAttributeWhitespace } from './collapseAttributeWhitespace.js';
 
 const asciiWhitespace = new Set(['\t', '\n', '\f', '\r', ' ']);
 

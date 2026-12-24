@@ -1,8 +1,8 @@
 import { attributeName } from '../names.js';
-import { getTagName } from '../helpers';
+import { getTagName } from '../helpers.js';
 import { decodeAttribute } from '../entities.js';
-import type { HtmlnanoModule } from '../types';
-import { isListAttribute } from './collapseAttributeWhitespace';
+import type { HtmlnanoModule } from '../types.js';
+import { isListAttribute } from './collapseAttributeWhitespace.js';
 
 const caseInsensitiveListAttributes = new Set([
     'rel',

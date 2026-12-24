@@ -1,7 +1,7 @@
 import { lookupAttributes, attributeKey } from '../names.js';
 import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
-import { extractTextContentFromNode, getTagName, hasOpaqueChildren } from '../helpers';
-import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
+import { extractTextContentFromNode, getTagName, hasOpaqueChildren } from '../helpers.js';
+import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey.js';
 import { getScriptType } from './helpers/getScriptType.js';
 
 function isMergeableScriptType(type: string) {

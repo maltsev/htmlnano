@@ -1,6 +1,6 @@
 import { asciiLowercase, attributeName, getTagName } from '../names.js';
 import { decodeAttribute } from '../entities.js';
-import type { HtmlnanoModule } from '../types';
+import type { HtmlnanoModule } from '../types.js';
 
 const caseInsensitiveAttributes: Record<string, null | string[]> = {
     autocomplete: ['form'],

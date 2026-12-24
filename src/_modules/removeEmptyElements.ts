@@ -2,8 +2,8 @@ import { textElements, voidElements } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeName, asciiLowercase } from '../names.js';
 import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
-import { getTagName, isComment, isConditionalComment } from '../helpers';
-import { escapeTextBoundary } from './helpers/escapeTextBoundary';
+import { getTagName, isComment, isConditionalComment } from '../helpers.js';
+import { escapeTextBoundary } from './helpers/escapeTextBoundary.js';
 
 type RemoveEmptyElementsConfig = ModuleSettings<'removeEmptyElements'>;
 

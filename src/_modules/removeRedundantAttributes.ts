@@ -1,7 +1,7 @@
 import { getTagName, attributeKey, lookupAttributes } from '../names.js';
 import { hasOwn } from '../helpers.js';
 import { walkElements } from '../tree.js';
-import type { HtmlAttributes, HtmlnanoModule } from '../types';
+import type { HtmlAttributes, HtmlnanoModule } from '../types.js';
 
 type AttrValue = HtmlAttributes[string];
 

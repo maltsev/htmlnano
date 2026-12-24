@@ -1,8 +1,8 @@
 import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { decodeAttribute } from '../entities.js';
-import { getTagName, isEventHandlerName } from '../helpers';
-import type { HtmlnanoModule } from '../types';
+import { getTagName, isEventHandlerName } from '../helpers.js';
+import type { HtmlnanoModule } from '../types.js';
 import { collapseStyleWhitespace } from './helpers/collapseStyleWhitespace.js';
 
 const attributesWithLists = new Map<string, Set<string>>([

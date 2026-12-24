@@ -4,7 +4,7 @@ import { attributeKey } from '../names';
 import { walkElements } from '../tree';
 import { extractCssFromStyleNode, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { Root } from 'postcss';
-import type { HtmlnanoModule } from '../types';
+import type { HtmlnanoModule } from '../types.js';
 import type { Options as CssnanoOptions } from 'cssnano';
 import { recoverCss } from './helpers/recoverCss';
 

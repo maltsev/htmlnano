@@ -2,9 +2,9 @@ import { textElements } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree } from '../types.js';
 import { decodeHTML } from 'entities';
-import { getTagName, isComment } from '../helpers';
+import { getTagName, isComment } from '../helpers.js';
 import { selfCloseForeignElements } from './helpers/selfCloseForeignElements.js';
-import { escapeTextBoundary } from './helpers/escapeTextBoundary';
+import { escapeTextBoundary } from './helpers/escapeTextBoundary.js';
 
 type RemoveOptionalTagsConfig = ModuleSettings<'removeOptionalTags'>;
 

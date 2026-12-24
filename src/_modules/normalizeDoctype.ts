@@ -1,5 +1,5 @@
 import type { ModuleSettings } from './index.js';
-import type { HtmlnanoModule, HtmlTree } from '../types';
+import type { HtmlnanoModule, HtmlTree } from '../types.js';
 
 // In HTML, the first `>` ends a doctype even inside a quoted identifier.
 // Match the whole node so trailing content is never discarded.

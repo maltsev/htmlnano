@@ -5,7 +5,7 @@ import { walkElements } from '../tree.js';
 import type { HtmlElement, HtmlnanoModule } from '../types.js';
 import type RelateUrl from 'relateurl';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
-import { getTagName, optionalImport } from '../helpers';
+import { getTagName, optionalImport } from '../helpers.js';
 import { isSrcsetAttribute, parseSrcset } from './collapseAttributeWhitespace.js';
 
 const tagsHasHrefAttributes = new Set([

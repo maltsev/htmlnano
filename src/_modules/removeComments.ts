@@ -1,8 +1,8 @@
 import { textElements } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
-import { getTagName, isComment, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, HtmlNode } from '../types';
-import { escapeTextBoundary } from './helpers/escapeTextBoundary';
+import { getTagName, isComment, isConditionalComment } from '../helpers.js';
+import type { HtmlnanoModule, HtmlNode } from '../types.js';
+import { escapeTextBoundary } from './helpers/escapeTextBoundary.js';
 
 const MATCH_EXCERPT_REGEXP = /^\s*more\b/i;
 const MATCH_NOINDEX_REGEXP = /^\s*\/?\s*noindex\s*$/i;

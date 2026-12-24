@@ -1,9 +1,9 @@
 import { lookupAttributes } from '../names.js';
 import { walk } from '../tree.js';
 import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
-import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isAmpBoilerplate } from '../helpers';
-import { isIsolatedScope } from './helpers/isolatedScopes';
-import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
+import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isAmpBoilerplate } from '../helpers.js';
+import { isIsolatedScope } from './helpers/isolatedScopes.js';
+import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey.js';
 
 const booleanAttrs = new Set(['amp-custom', 'disabled']);
 const skippedAttrs = new Set(['type', 'media']);

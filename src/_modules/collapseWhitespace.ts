@@ -3,7 +3,7 @@ import type { ModuleSettings } from './index.js';
 import { attributeKey } from '../names.js';
 import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
 import { decodeAttribute } from '../entities.js';
-import { getTagName, isComment } from '../helpers';
+import { getTagName, isComment } from '../helpers.js';
 
 const noWhitespaceCollapseElements = new Set([
     'script',

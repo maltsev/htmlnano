@@ -1,7 +1,7 @@
 import { attributeKey } from '../names.js';
 import { walkElements } from '../tree.js';
-import { getTagName } from '../helpers';
-import type { HtmlAttributes, HtmlnanoModule } from '../types';
+import { getTagName } from '../helpers.js';
+import type { HtmlAttributes, HtmlnanoModule } from '../types.js';
 import { decodeAttribute } from '../entities.js';
 
 type AttrValue = HtmlAttributes[string];

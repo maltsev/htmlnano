@@ -1,4 +1,4 @@
-import type { HtmlnanoPreset } from '../types';
+import type { HtmlnanoPreset } from '../types.js';
 
 /**
  * Preserve browser-parsed HTML behavior under standards-compliant HTML parsing.

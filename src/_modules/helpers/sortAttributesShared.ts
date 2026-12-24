@@ -1,4 +1,4 @@
-import type { SortAttributesOption } from '../../types';
+import type { SortAttributesOption } from '../../types.js';
 
 const validOptions = new Set<SortAttributesOption>(['frequency', 'alphabetical']);
 

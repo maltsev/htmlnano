@@ -1,6 +1,6 @@
 import { attributeName } from '../../names.js';
-import { getTagName } from '../../helpers';
-import type { HtmlNode } from '../../types';
+import { getTagName } from '../../helpers.js';
+import type { HtmlNode } from '../../types.js';
 
 // <noscript> content applies only when scripting is disabled, and <template>
 // content is inert until it's cloned into the document. Both therefore form a

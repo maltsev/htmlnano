@@ -1,5 +1,5 @@
 import type { HtmlnanoPreset } from '../types.js';
-import safePreset from './safe';
+import safePreset from './safe.js';
 
 /**
  * Maximal minification (might break some pages)

@@ -3,7 +3,7 @@ import { attributeKey, lookupAttributes, attributeName, namespaceOf } from '../n
 import { walkElements } from '../tree.js';
 import type { HtmlElement, HtmlnanoModule } from '../types.js';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
-import { extractTextContentFromNode, getTagName, hasOwn, hasOpaqueChildren, isEventHandlerName, optionalImport } from '../helpers';
+import { extractTextContentFromNode, getTagName, hasOwn, hasOpaqueChildren, isEventHandlerName, optionalImport } from '../helpers.js';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
 import { getScriptType } from './helpers/getScriptType.js';
 

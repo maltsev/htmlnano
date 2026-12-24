@@ -4,8 +4,8 @@ import { attributeName, attributeKey } from '../names.js';
 // https://html.spec.whatwg.org/#boolean-attribute
 
 import { decodeAttribute } from '../entities.js';
-import { getTagName, hasOwn } from '../helpers';
-import type { HtmlnanoModule } from '../types';
+import { getTagName, hasOwn } from '../helpers.js';
+import type { HtmlnanoModule } from '../types.js';
 
 // https://html.spec.whatwg.org/#attributes-1
 const htmlBooleanAttributes = new Set([

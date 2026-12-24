@@ -1,15 +1,15 @@
 import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { walkElements } from '../tree.js';
-import { getTagName } from '../helpers';
+import { getTagName } from '../helpers.js';
 // class, rel, ping
 import { decodeAttribute } from '../entities.js';
-import type { HtmlAttributes, HtmlnanoModule, HtmlTree } from '../types';
-import { isListAttribute } from './collapseAttributeWhitespace';
+import type { HtmlAttributes, HtmlnanoModule, HtmlTree } from '../types.js';
+import { isListAttribute } from './collapseAttributeWhitespace.js';
 import {
     resolveSortType
 
-} from './helpers/sortAttributesShared';
+} from './helpers/sortAttributesShared.js';
 
 class ListAttributeTokenChain {
     /** <attr, frequency> */

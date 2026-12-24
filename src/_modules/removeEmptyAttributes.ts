@@ -1,7 +1,7 @@
 import { attributeName, attributeKey } from '../names.js';
 import { decodeAttribute } from '../entities.js';
-import { getTagName, hasOwn, isEventHandlerName } from '../helpers';
-import type { HtmlnanoModule } from '../types';
+import { getTagName, hasOwn, isEventHandlerName } from '../helpers.js';
+import type { HtmlnanoModule } from '../types.js';
 
 // Empty title/lang override inheritance; form/formaction/headers/pattern and
 // resource URLs also have different behavior when present but empty. In

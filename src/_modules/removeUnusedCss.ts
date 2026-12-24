@@ -4,10 +4,10 @@ import { render } from '../render.js';
 import { walkElements } from '../tree.js';
 import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeAttribute } from '../entities.js';
-import { extractCssFromStyleNode, getTagName, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
+import { extractCssFromStyleNode, getTagName, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers.js';
 import type { ExtractorResultDetailed, UserDefinedOptions as PurgeCSSOptions } from 'purgecss';
-import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
-import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
+import { isCssSelectorParseError } from './helpers/isCssSelectorParseError.js';
+import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
 import type { ParserOptions } from '../parser.js';
 
 // These options must be set and shouldn't be overriden to ensure uncss doesn't look at linked stylesheets.

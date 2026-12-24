@@ -2,9 +2,9 @@ import type { ModuleSettings } from './index.js';
 import { asciiLowercase } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
-import { getTagName, optionalImport } from '../helpers';
+import { getTagName, optionalImport } from '../helpers.js';
 import { decodeHTMLStrict, decodeXML } from 'entities';
-import type { HtmlnanoModule, HtmlNode } from '../types';
+import type { HtmlnanoModule, HtmlNode } from '../types.js';
 import type { Config as SvgoConfig, PluginConfig } from 'svgo';
 
 // Inline SVG IDs and definitions can be referenced by other SVGs, HTML, CSS, or JS.

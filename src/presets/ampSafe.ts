@@ -1,5 +1,5 @@
-import type { HtmlnanoPreset } from '../types';
-import safePreset from './safe';
+import type { HtmlnanoPreset } from '../types.js';
+import safePreset from './safe.js';
 
 /**
  * A safe preset for AMP pages (https://www.ampproject.org)
