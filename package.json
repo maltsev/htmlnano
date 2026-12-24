@@ -86,7 +86,6 @@
   },
   "keywords": [
     "html",
-    "postproccessor",
     "minifier"
   ],
   "dependencies": {
