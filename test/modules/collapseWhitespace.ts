@@ -523,6 +523,19 @@ describe('collapseWhitespace', () => {
             collapseWhitespace: safePreset.collapseWhitespace
         };
 
+        it('keeps separators between inline siblings at the root of a fragment', () => {
+            return init(
+                '  Hello   <b>wide</b>   <i>open</i>   world  ',
+                'Hello <b>wide</b> <i>open</i> world',
+                options
+            );
+        });
+
+        it('keeps root separators across comments and non-rendering elements', () => {
+            const input = 'Hello <!--c--><script>run()</script><b>world</b>';
+            return init(input, input, options);
+        });
+
         it('should collapse to 1 space', () => {
             return init(
                 html,

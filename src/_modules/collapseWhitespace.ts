@@ -70,26 +70,20 @@ interface ParentInfo {
 }
 
 /** Collapses redundant whitespaces */
-function collapseWhitespace(tree: HtmlTree, collapseType: CollapseType, parent?: ParentInfo) {
+export function collapseWhitespace(tree: HtmlTree, collapseType: CollapseType, parent?: ParentInfo): void {
     collapseType = validOptions.includes(collapseType) ? collapseType : 'conservative';
+    const parentTag = getTagName(parent?.node);
+    // Fragments can contain inline siblings even at the document root.
+    const trimEdges = collapseType === 'all' || !parent || parentTag === 'html' || parentTag === 'head';
     tree.forEach((node, index) => {
         if (node.type === 'text') {
-            if (collapseType === 'all') {
+            if (collapseType === 'aggressive') {
+                node.value = collapseAggressively(node.value, parent,
+                    getAdjacentNode(tree, index, -1), getAdjacentNode(tree, index, 1));
+            } else if (trimEdges) {
                 node.value = collapseAllWhitespaces(node.value, tree, index, parent);
             } else {
-                const parentNodeTag = getTagName(parent?.node) || undefined;
-                const isTopLevel = parentNodeTag == null || parentNodeTag === 'html' || parentNodeTag === 'head';
-                const shouldTrim = (
-                    isTopLevel
-                    /*
-                     * When collapseType is set to 'aggressive', and the tag is not inside 'noTrimWhitespacesInsideElements'.
-                     * the first & last space inside the tag will be trimmed
-                     */
-                    || collapseType === 'aggressive'
-                );
-
-                node.value = collapseRedundantWhitespaces(node.value, collapseType, shouldTrim, parent,
-                    getAdjacentNode(tree, index, -1), getAdjacentNode(tree, index, 1));
+                node.value = node.value.replace(multipleWhitespacePattern, SINGLE_SPACE);
             }
         } else if (node.type === 'element') {
             const tag = getTagName(node);
@@ -116,81 +110,36 @@ function collapseWhitespace(tree: HtmlTree, collapseType: CollapseType, parent?:
     });
 }
 
-function collapseRedundantWhitespaces(
-    text: string, collapseType: CollapseType, shouldTrim = false, parent: ParentInfo | undefined,
-    prevNode: HtmlNode | undefined, nextNode: HtmlNode | undefined
+function collapseAggressively(
+    text: string, parent: ParentInfo | undefined, prevNode: HtmlNode | undefined, nextNode: HtmlNode | undefined
 ) {
-    if (!text || text.length === 0) {
+    text = text.replace(multipleWhitespacePattern, SINGLE_SPACE);
+    if (
+        text === SINGLE_SPACE && isTrimmableAroundNode(prevNode) && isTrimmableAroundNode(nextNode)
+        && !(isComment(prevNode) && isComment(nextNode))
+    ) {
         return NONE;
     }
 
-    text = text.replace(multipleWhitespacePattern, SINGLE_SPACE);
-
-    if (shouldTrim) {
-        // top level, trim all ('all' is handled by collapseAllWhitespaces)
-        if (collapseType === 'conservative') {
-            return text.replace(edgeWhitespacePattern, NONE);
+    if (parent && hasInlineContent(parent.node)) {
+        // The text immediately before this inline element already carries the separator.
+        if (!prevNode && parent.prevNode?.type === 'text' && endsWithWhitespacePattern.test(parent.prevNode.value)) {
+            return text.replace(startsWithWhitespacePattern, NONE);
         }
-
-        if (
-            collapseType === 'aggressive'
-            && text.replace(edgeWhitespacePattern, NONE).length === 0
-            && (isTrimmableAroundNode(prevNode) || prevNode == null)
-            && (isTrimmableAroundNode(nextNode) || nextNode == null)
-            && !(isComment(prevNode) && isComment(nextNode))
-        ) {
-            return NONE;
-        }
-
-        if (!parent || !hasInlineContent(parent.node)) {
-            if (
-                // It is the first child node of the parent
-                !prevNode
-                // It is not the first child node, and prevNode not a text node, and prevNode is safe to trim around
-                || (
-                    prevNode?.type === 'element' && !isInlineNode(prevNode))
-            ) {
-                text = text.replace(startsWithWhitespacePattern, NONE);
-            } else {
-                // previous node is a "no trim whitespaces arround element"
-                if (
-                // but previous node ends with a whitespace
-                    prevNode?.type === 'element'
-                ) {
-                    if (
-                        endsWithRenderedWhitespace(prevNode)
-                        && (
-                            !nextNode // either the current node is the last child of the parent
-                            || (
-                            // or the next node starts with a white space
-                                nextNode?.type === 'element' && nextNode.children[0]?.type === 'text'
-                                && !startsWithWhitespacePattern.test(nextNode.children[0].value)
-                            )
-                        )
-                    ) {
-                        text = text.replace(startsWithWhitespacePattern, NONE);
-                    }
-                }
-            }
-            if (
-                !nextNode
-                || nextNode?.type === 'element' && !isInlineNode(nextNode)
-            ) {
-                text = text.replace(endsWithWhitespacePattern, NONE);
-            }
-        } else {
-            // now it is a textNode inside a "no trim whitespaces inside elements" node
-            if (
-                !prevNode // it the textnode is the first child of the node
-                && startsWithWhitespacePattern.test(text[0]) // it starts with white space
-                && parent?.prevNode?.type === 'text' // the prev of the node is a textNode as well
-                && endsWithWhitespacePattern.test(parent.prevNode.value) // that prev is ends with a white
-            ) {
-                text = text.replace(startsWithWhitespacePattern, NONE);
-            }
-        }
+        return text;
     }
 
+    if (!prevNode || prevNode.type === 'element' && (
+        !isInlineNode(prevNode) || endsWithRenderedWhitespace(prevNode) && (
+            !nextNode || nextNode.type === 'element' && nextNode.children[0]?.type === 'text'
+            && !startsWithWhitespacePattern.test(nextNode.children[0].value)
+        )
+    )) {
+        text = text.replace(startsWithWhitespacePattern, NONE);
+    }
+    if (!nextNode || nextNode.type === 'element' && !isInlineNode(nextNode)) {
+        text = text.replace(endsWithWhitespacePattern, NONE);
+    }
     return text;
 }
 
