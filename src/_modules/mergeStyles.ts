@@ -1,6 +1,6 @@
 import { lookupAttributes } from '../names.js';
 import { walk } from '../tree.js';
-import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
+import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { extractTextContentFromNode, getTagName, hasOpaqueChildren, isAmpBoilerplate } from '../helpers';
 import { isIsolatedScope } from './helpers/isolatedScopes';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
@@ -125,7 +125,7 @@ function isStylesheetLink(attrs: HtmlAttributes) {
 // time and flush it whenever such a source is encountered.
 type MergeGroup = {
     key: string | null;
-    node: HtmlElementNode | null;
+    node: HtmlElement | null;
 };
 
 function flushGroup(group: MergeGroup) {

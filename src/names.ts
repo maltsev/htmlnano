@@ -1,8 +1,6 @@
 import { decodeAttribute } from './entities';
 import type { HtmlAttributes, HtmlElement, HtmlNode, Namespace } from './types.js';
 
-export type { Namespace } from './types.js';
-
 // Only the derived attribute lookup cache depends on object identity.
 const spellings = new WeakMap<HtmlElement, Map<string, string>>();
 

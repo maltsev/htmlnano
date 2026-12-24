@@ -1,5 +1,5 @@
 import { lookupAttributes, attributeKey } from '../names.js';
-import type { HtmlAttributes, HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
+import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { extractTextContentFromNode, getTagName, hasOpaqueChildren } from '../helpers';
 import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
 import { getScriptType } from './helpers/getScriptType.js';
@@ -45,7 +45,7 @@ function needsScriptBoundary(scriptContent: string) {
 // Moving code across another script or markup changes execution order or the
 // DOM available when it runs (including a meta CSP's position).
 function mergeScriptsInScope(nodes: HtmlNode[]) {
-    let previousScript: HtmlElementNode | null = null;
+    let previousScript: HtmlElement | null = null;
     let previousIndex = -1;
     let previousKey: string | null = null;
 

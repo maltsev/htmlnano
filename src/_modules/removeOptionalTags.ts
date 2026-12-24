@@ -1,6 +1,6 @@
 import { textElements } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
-import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree } from '../types.js';
+import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree } from '../types.js';
 import { decodeHTML } from 'entities';
 import { getTagName, isComment } from '../helpers';
 import { selfCloseForeignElements } from './helpers/selfCloseForeignElements.js';
@@ -156,7 +156,7 @@ function isRenderedNode(node: HtmlNode) {
     return true;
 }
 
-function getFirstRenderedChild(node: HtmlElementNode): HtmlNode | null {
+function getFirstRenderedChild(node: HtmlElement): HtmlNode | null {
     for (const childNode of node.children) {
         if (isRenderedNode(childNode)) return childNode;
     }
@@ -191,7 +191,7 @@ function getNextRenderedNode(nodes: HtmlNode[], currentNodeIndex: number): HtmlN
  * allows keeps the omission meaningful in exactly the cases the specification
  * talks about.
  */
-function canOmitLastChildEndTag(tagName: string, parent: HtmlElementNode | null) {
+function canOmitLastChildEndTag(tagName: string, parent: HtmlElement | null) {
     if (!parent) return false;
 
     const allowedParentTags = lastChildEndTagParentTags[tagName];
@@ -207,7 +207,7 @@ function canOmitLastChildEndTag(tagName: string, parent: HtmlElementNode | null)
  * unless that parent is one of the elements listed in the specification or an
  * autonomous custom element.
  */
-function isParentAllowingLastChildPEndTagOmission(parent: HtmlElementNode | null) {
+function isParentAllowingLastChildPEndTagOmission(parent: HtmlElement | null) {
     if (!parent) return false;
 
     const parentTagName = getTagName(parent);
@@ -236,7 +236,7 @@ function isParentAllowingLastChildPEndTagOmission(parent: HtmlElementNode | null
 function canOmitEndTag(
     tagName: string,
     nextNode: HtmlNode | null,
-    parent: HtmlElementNode | null,
+    parent: HtmlElement | null,
     context: OmissionContext,
     isStartTagOmittable: boolean
 ) {
@@ -351,7 +351,7 @@ function canOmitEndTag(
  * there would be nowhere left to put them.
  */
 function canOmitStartTag(
-    node: HtmlElementNode,
+    node: HtmlElement,
     tagName: string,
     prevNode: HtmlNode | null,
     isPrevEndTagOmitted: boolean
@@ -411,7 +411,7 @@ function canOmitStartTag(
     }
 }
 
-function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElementNode | null, context: OmissionContext) {
+function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, context: OmissionContext) {
     nodes.forEach((node, index) => {
         if (context.inPlaintext) return;
         if (node.type !== 'element') return;

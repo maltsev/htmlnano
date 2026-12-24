@@ -1,7 +1,7 @@
 import type { ModuleSettings } from './index.js';
 import { attributeKey, lookupAttributes, attributeName, namespaceOf } from '../names.js';
 import { walkElements } from '../tree.js';
-import type { HtmlElementNode, HtmlnanoModule } from '../types.js';
+import type { HtmlElement, HtmlnanoModule } from '../types.js';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
 import { extractTextContentFromNode, getTagName, hasOwn, hasOpaqueChildren, isEventHandlerName, optionalImport } from '../helpers';
 import { redundantScriptTypes } from './removeRedundantAttributes.js';
@@ -138,7 +138,7 @@ function resolveOnAttrTerserOptions(terserOptions: MinifyOptions) {
     return resolved;
 }
 
-function processScriptNode(scriptNode: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {
+function processScriptNode(scriptNode: HtmlElement, terserOptions: MinifyOptions, terser: typeof import('terser'), inSvg: boolean) {
     if (hasOpaqueChildren(scriptNode)) return;
     let js = extractTextContentFromNode(scriptNode).trim();
     if (!js.length) {
@@ -192,7 +192,7 @@ function processScriptNode(scriptNode: HtmlElementNode, terserOptions: MinifyOpt
         });
 }
 
-function processNodeWithOnAttrs(node: HtmlElementNode, terserOptions: MinifyOptions, terser: typeof import('terser')) {
+function processNodeWithOnAttrs(node: HtmlElement, terserOptions: MinifyOptions, terser: typeof import('terser')) {
     const onAttrTerserOptions = resolveOnAttrTerserOptions(terserOptions);
 
     const promises: Promise<void>[] = [];

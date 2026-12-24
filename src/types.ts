@@ -26,8 +26,6 @@ export interface HtmlElement {
     children: HtmlNode[];
 }
 
-export type HtmlElementNode = HtmlElement;
-
 /** Serialized markup, opaque to text transforms. */
 export interface HtmlRaw {
     type: 'raw';
@@ -58,13 +56,13 @@ export interface HtmlCdata {
     value: string;
 }
 
-export type HtmlNode = HtmlElementNode | HtmlRaw | HtmlText | HtmlComment | HtmlDoctype | HtmlCdata;
+export type HtmlNode = HtmlElement | HtmlRaw | HtmlText | HtmlComment | HtmlDoctype | HtmlCdata;
 
 export type ProcessOptions = ParserOptions & RenderOptions;
 
 export type WalkCallback<T extends HtmlNode = HtmlNode> = (
     node: T,
-    parent: HtmlElementNode | null
+    parent: HtmlElement | null
 ) => void | HtmlNode | HtmlNode[] | null | 'skip' | 'stop';
 
 export type HtmlTree = HtmlNode[];
@@ -74,7 +72,7 @@ export interface ProcessingContext {
     readonly parserOptions: ParserOptions;
     readonly renderOptions: RenderOptions;
     readonly state: {
-        recoveredStyles?: WeakSet<HtmlElementNode>;
+        recoveredStyles?: WeakSet<HtmlElement>;
     };
 }
 

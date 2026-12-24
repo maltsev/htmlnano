@@ -2,7 +2,7 @@ import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { render } from '../render.js';
 import { walkElements } from '../tree.js';
-import type { HtmlElementNode, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
+import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
 import { decodeAttribute } from '../entities.js';
 import { extractCssFromStyleNode, getTagName, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
 import type { ExtractorResultDetailed, UserDefinedOptions as PurgeCSSOptions } from 'purgecss';
@@ -179,7 +179,7 @@ export const removeUnusedCssModule: HtmlnanoModule<ModuleSettings<'removeUnusedC
         const uncssSettings = uncss ? stripToolOption(settings) : {};
         const recoveredNodes = state.recoveredStyles;
 
-        function processStyle(node: HtmlElementNode) {
+        function processStyle(node: HtmlElement) {
             const { strippedCss, isCdataWrapped } = stripCssCdata(extractCssFromStyleNode(node));
             html ??= render(tree, renderOptions);
             let result: Promise<string>;

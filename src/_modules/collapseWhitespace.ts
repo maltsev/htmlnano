@@ -1,7 +1,7 @@
 import { literalContent } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeKey } from '../names.js';
-import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
+import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
 import { decodeAttribute } from '../entities.js';
 import { getTagName, isComment } from '../helpers';
 
@@ -58,7 +58,7 @@ const validOptions = ['all', 'aggressive', 'conservative'];
 
 type CollapseType = ModuleSettings<'collapseWhitespace'>;
 interface ParentInfo {
-    node: HtmlElementNode;
+    node: HtmlElement;
     prevNode: HtmlNode | undefined;
     nextNode: HtmlNode | undefined;
     /**
@@ -206,7 +206,7 @@ function isRenderedSpaceBefore(tree: ArrayLike<HtmlNode>, index: number, parent:
  * `false`, since a trailing space of theirs is their own text rather than a
  * separator.
  */
-function endsWithRenderedWhitespace(node: HtmlElementNode): boolean {
+function endsWithRenderedWhitespace(node: HtmlElement): boolean {
     if (noWhitespaceCollapseElements.has(getTagName(node))) {
         return false;
     }
@@ -269,12 +269,12 @@ function getAdjacentNode(tree: ArrayLike<HtmlNode>, index: number, direction: -1
     return undefined;
 }
 
-function isInlineNode(node: HtmlElementNode) {
+function isInlineNode(node: HtmlElement) {
     const tag = getTagName(node);
     return noTrimWhitespacesArroundElements.has(tag) || tag.includes('-');
 }
 
-function hasInlineContent(node: HtmlElementNode) {
+function hasInlineContent(node: HtmlElement) {
     const tag = getTagName(node);
     return noTrimWhitespacesInsideElements.has(tag) || tag.includes('-');
 }
@@ -285,7 +285,7 @@ function hasInlineContent(node: HtmlElementNode) {
  * together with their whole subtree, are treated like <pre> and skipped, because
  * the recursion into `node.children` is what collapses descendant whitespace.
  */
-function hasWhitespacePreservingStyle(node: HtmlElementNode) {
+function hasWhitespacePreservingStyle(node: HtmlElement) {
     const style = node.attrs[attributeKey(node, 'style')];
     return typeof style === 'string' && whitespacePreservingStylePattern.test(decodeAttribute(style));
 }

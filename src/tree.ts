@@ -1,7 +1,7 @@
-import type { HtmlElementNode, HtmlNode, WalkCallback } from './types.js';
+import type { HtmlElement, HtmlNode, WalkCallback } from './types.js';
 
 // Propagate a stop through all active sibling lists, keeping their unvisited tails.
-function visit(nodes: HtmlNode[], callback: WalkCallback, parent: HtmlElementNode | null): boolean {
+function visit(nodes: HtmlNode[], callback: WalkCallback, parent: HtmlElement | null): boolean {
     let replacements: HtmlNode[] | undefined;
     let stopped = false;
     for (let i = 0; i < nodes.length; i++) {
@@ -47,6 +47,6 @@ export function walk(nodes: HtmlNode[], callback: WalkCallback): void {
 }
 
 /** Like walk, but invoke the callback only for elements. */
-export function walkElements(nodes: HtmlNode[], callback: WalkCallback<HtmlElementNode>): void {
+export function walkElements(nodes: HtmlNode[], callback: WalkCallback<HtmlElement>): void {
     walk(nodes, (node, parent) => node.type === 'element' ? callback(node, parent) : undefined);
 }

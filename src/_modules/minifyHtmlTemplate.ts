@@ -5,7 +5,7 @@ import { createChildContext } from '../context.js';
 import type { InternalModule } from './index.js';
 import { parse } from '../parser.js';
 import { collapseWhitespace } from './collapseWhitespace.js';
-import type { HtmlAttributes, HtmlElementNode, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
+import type { HtmlAttributes, HtmlElement, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
 import { getTagName, hasOwn, normalizeMimeType } from '../helpers.js';
 import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
 
@@ -31,7 +31,7 @@ export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions>
             return;
         }
 
-        async function minifyTextTemplate(node: HtmlElementNode, tag: string, inShadowRoot: boolean) {
+        async function minifyTextTemplate(node: HtmlElement, tag: string, inShadowRoot: boolean) {
             const child = createChildContext(parent, {
                 minifyHtmlTemplate: false,
                 // The child tree no longer contains its shadow root marker.
@@ -168,7 +168,7 @@ function normalizeRule(rule: HtmlnanoTemplateRule): HtmlnanoTemplateRule | null 
     return null;
 }
 
-function matchesTemplateRule(node: HtmlElementNode, attrs: HtmlAttributes, rules: HtmlnanoTemplateRule[]): boolean {
+function matchesTemplateRule(node: HtmlElement, attrs: HtmlAttributes, rules: HtmlnanoTemplateRule[]): boolean {
     const tag = getTagName(node);
     if (!tag) {
         return false;

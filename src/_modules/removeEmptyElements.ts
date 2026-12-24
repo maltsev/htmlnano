@@ -1,7 +1,7 @@
 import { textElements, voidElements } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeName, asciiLowercase } from '../names.js';
-import type { HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
+import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
 import { escapeTextBoundary } from './helpers/escapeTextBoundary';
 
@@ -100,11 +100,11 @@ function normalizeOptions(moduleOptions: RemoveEmptyElementsConfig): NormalizedO
     };
 }
 
-function hasAttributes(node: HtmlElementNode) {
+function hasAttributes(node: HtmlElement) {
     return Object.keys(node.attrs).length > 0;
 }
 
-function hasOnlyAllowedAttributes(node: HtmlElementNode, allowedAttributes: string[]) {
+function hasOnlyAllowedAttributes(node: HtmlElement, allowedAttributes: string[]) {
     return Object.keys(node.attrs)
         .every(attribute => allowedAttributes.includes(attributeName(node, attribute)));
 }
@@ -113,12 +113,12 @@ function isCustomElement(tag: string) {
     return tag.includes('-');
 }
 
-function isEmptyContent(content: HtmlElementNode['children'], ignoreComments: boolean) {
+function isEmptyContent(content: HtmlElement['children'], ignoreComments: boolean) {
     return content.every(child => child.type === 'text' && child.value === ''
         || ignoreComments && isComment(child) && !isConditionalComment(child.value.toLowerCase()));
 }
 
-function shouldRemoveNode(node: HtmlElementNode, options: NormalizedOptions) {
+function shouldRemoveNode(node: HtmlElement, options: NormalizedOptions) {
     const tag = getTagName(node);
     if (!tag) {
         return false;

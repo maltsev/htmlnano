@@ -2,7 +2,7 @@ import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { createAttributeSizer } from './minifyCharacterReferences.js';
 import { walkElements } from '../tree.js';
-import type { HtmlElementNode, HtmlnanoModule } from '../types.js';
+import type { HtmlElement, HtmlnanoModule } from '../types.js';
 import type RelateUrl from 'relateurl';
 import { decodeAttribute, encodeAttribute } from '../entities.js';
 import { getTagName, optionalImport } from '../helpers';
@@ -75,7 +75,7 @@ const processModuleOptions = (options: MinifyUrlsOptions) => {
     return false;
 };
 
-const isLinkRelCanonical = (node: HtmlElementNode) => {
+const isLinkRelCanonical = (node: HtmlElement) => {
     const { attrs } = node;
     if (getTagName(node) !== 'link') return false;
 
@@ -267,7 +267,7 @@ function relateUrlValue(relateUrl: RelateUrl, value: string, base: URL, getSize?
 }
 
 function minifyJavaScriptUrl(
-    node: HtmlElementNode,
+    node: HtmlElement,
     attrName: string,
     match: JavaScriptUrlMatch,
     terser: typeof import('terser') | null

@@ -1,11 +1,10 @@
 import { literalContent, voidElements } from './htmlElements.js';
 import { decodeAttribute } from './entities.js';
 import { asciiLowercase, namespaceOf, setNames } from './names.js';
-import type { Namespace } from './names.js';
 import { walkElements } from './tree.js';
 import { Parser } from 'htmlparser2';
 import type { Handler, ParserOptions as HtmlParserOptions } from 'htmlparser2';
-import type { HtmlElement, HtmlNode, SourcePosition } from './types.js';
+import type { HtmlElement, HtmlNode, Namespace, SourcePosition } from './types.js';
 
 export interface ParserOptions extends HtmlParserOptions {
     /** @deprecated Ignored. The tree always stores source-encoded values. */

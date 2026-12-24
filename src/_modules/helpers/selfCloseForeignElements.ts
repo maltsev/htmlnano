@@ -1,9 +1,9 @@
 import { render } from '../../render.js';
-import type { HtmlElementNode, HtmlNode, HtmlTree, ProcessingContext } from '../../types.js';
+import type { HtmlElement, HtmlNode, HtmlTree, ProcessingContext } from '../../types.js';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 import { namespaceOf } from '../../names.js';
 
-function collectCandidates(nodes: HtmlNode[], candidates: Map<HtmlElementNode, number | undefined>) {
+function collectCandidates(nodes: HtmlNode[], candidates: Map<HtmlElement, number | undefined>) {
     for (const node of nodes) {
         if (node.type !== 'element') continue;
 
@@ -39,7 +39,7 @@ function emptyForeignOffsets(markup: string, scriptingEnabled: boolean, { html, 
 export async function selfCloseForeignElements(tree: HtmlTree, { parserOptions, renderOptions }: ProcessingContext) {
     if (parserOptions.xmlMode || renderOptions.singleTags) return;
 
-    const candidates = new Map<HtmlElementNode, number | undefined>();
+    const candidates = new Map<HtmlElement, number | undefined>();
     collectCandidates(tree, candidates);
     if (!candidates.size) return;
 

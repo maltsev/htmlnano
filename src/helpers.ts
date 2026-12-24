@@ -1,6 +1,6 @@
 import { asciiLowercase, getTagName, attributeKey } from './names';
 import { walk } from './tree';
-import type { HtmlComment, HtmlElementNode, HtmlNode, HtmlTree } from './types.js';
+import type { HtmlComment, HtmlElement, HtmlNode, HtmlTree } from './types.js';
 
 export { getTagName };
 
@@ -27,7 +27,7 @@ export function hasOwn(object: object, key: PropertyKey): boolean {
 /** Returning undefined leaves the original attribute untouched. */
 export function transformStringAttributes(
     tree: HtmlTree,
-    transform: (value: string, name: string, node: HtmlElementNode) => string | undefined
+    transform: (value: string, name: string, node: HtmlElement) => string | undefined
 ): void {
     walk(tree, (node) => {
         if (node.type !== 'element') return node;
@@ -41,7 +41,7 @@ export function transformStringAttributes(
     });
 }
 
-export function isAmpBoilerplate(node: HtmlElementNode) {
+export function isAmpBoilerplate(node: HtmlElement) {
     for (const attr of ampBoilerplateAttributes) {
         if (hasOwn(node.attrs, attributeKey(node, attr))) {
             return true;
@@ -60,15 +60,15 @@ export function isConditionalComment(content: string) {
 }
 
 // Text-only transforms would discard CDATA or serialized markup when replacing the element's content.
-export function hasOpaqueChildren(node: HtmlElementNode): boolean {
+export function hasOpaqueChildren(node: HtmlElement): boolean {
     return node.children.some(child => child.type === 'cdata' || child.type === 'raw');
 }
 
-export function isStyleNode(node: HtmlElementNode) {
+export function isStyleNode(node: HtmlElement) {
     return getTagName(node) === 'style' && !isAmpBoilerplate(node) && node.children.length > 0 && !hasOpaqueChildren(node);
 }
 
-export function extractCssFromStyleNode(node: HtmlElementNode) {
+export function extractCssFromStyleNode(node: HtmlElement) {
     return joinTextChildren(node, ' ');
 }
 
@@ -89,7 +89,7 @@ export function wrapCssCdata(css: string, isCdataWrapped: boolean): string {
     return `${cssCdataStart}${css}${cssCdataEnd}`;
 }
 
-export function isCssStyleType(node: HtmlElementNode): boolean {
+export function isCssStyleType(node: HtmlElement): boolean {
     const key = attributeKey(node, 'type');
     if (!hasOwn(node.attrs, key)) {
         return true;
@@ -161,11 +161,11 @@ export function isEventHandlerName(name: string, tagName?: string): boolean {
             && (tagName === undefined || tagName === 'body' || tagName === 'frameset'));
 }
 
-export function extractTextContentFromNode(node: HtmlElementNode): string {
+export function extractTextContentFromNode(node: HtmlElement): string {
     return joinTextChildren(node, '');
 }
 
-function joinTextChildren(node: HtmlElementNode, separator: string): string {
+function joinTextChildren(node: HtmlElement, separator: string): string {
     let content: string | undefined;
     for (const child of node.children) {
         if (child.type === 'text') {
