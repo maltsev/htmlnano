@@ -65,6 +65,15 @@ describe('minifyCharacterReferences', () => {
         minifyCharacterReferences: maxPreset.minifyCharacterReferences
     };
 
+    it('decodes references in fragment text alongside elements', () => {
+        return init('&copy;<b>&copy;</b>&#8212;&lt;', '©<b>©</b>—&lt;', options);
+    });
+
+    it('preserves root text after a nested plaintext element', () => {
+        const tail = '<div><plaintext>&copy;</plaintext></div>&copy;';
+        return init('&copy;' + tail, '©' + tail, options);
+    });
+
     it('should decode named references in text', () => {
         return init(
             '<p>&mdash;&hellip;&copy;&nbsp;end</p>',

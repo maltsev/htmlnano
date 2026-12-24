@@ -381,6 +381,12 @@ export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterRefe
     return {
         run(tree) {
             protectedNodes = collectProtectedNodes(tree);
+            // Root text has no element visitor. A protected root element
+            // contains <plaintext>, which consumes all following siblings.
+            for (const node of tree) {
+                if (node.type === 'element' && protectedNodes.has(node)) break;
+                if (node.type === 'text') node.value = decodeReferences(node.value, context);
+            }
         },
         visit(node) {
             const protection = protectedNodes.get(node);
