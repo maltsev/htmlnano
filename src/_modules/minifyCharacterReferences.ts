@@ -1,4 +1,4 @@
-import { literalContent } from '../textElements.js';
+import { literalContent } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import { decodeAttribute } from '../entities.js';
 import type { RenderOptions } from '../render.js';

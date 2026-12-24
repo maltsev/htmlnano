@@ -70,6 +70,16 @@ describe('render', () => {
         expect(render(element('br', attrs))).toBe(`<br data='[{"name":"O&#39;Brien"}]' list="[1,2]">`);
     });
 
+    it('agrees with the parser on legacy HTML void elements', () => {
+        for (const tag of ['menuitem', 'command', 'isindex']) {
+            const input = `<${tag}>x</${tag}>y`;
+            expect(render(htmlnano.parse(input))).toBe(input);
+        }
+        for (const tag of ['basefont', 'bgsound', 'frame', 'keygen']) {
+            expect(render(htmlnano.parse(`<${tag}>x`))).toBe(`<${tag}>x`);
+        }
+    });
+
     it('combines custom names and patterns with built-in void tags', () => {
         const pattern = /^x-/g;
         const nodes = ['br', 'Icon', 'x-a', 'x-b'].map(tag => element(tag));

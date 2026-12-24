@@ -1,3 +1,4 @@
+import { voidElements } from './htmlElements.js';
 import { asciiLowercase, namespaceOf } from './names.js';
 import type { HtmlAttributes, HtmlNode, HtmlElement } from './types.js';
 
@@ -12,16 +13,11 @@ export interface RenderOptions {
     quoteStyle?: 0 | 1 | 2;
 }
 
-const voidTags = new Set([
-    'area', 'base', 'br', 'col', 'command', 'embed', 'hr', 'img', 'input',
-    'keygen', 'link', 'menuitem', 'meta', 'param', 'source', 'track', 'wbr'
-]);
-
 function isSingleTag(node: HtmlElement, options: RenderOptions): boolean {
     const tag = node.tag;
     const html = !options.xmlMode && namespaceOf(node) === 'html';
     const name = html ? asciiLowercase(tag) : tag;
-    if (voidTags.has(name) && (html || (!node.children.length && options.closingSingleTag === 'slash'))) return true;
+    if (voidElements.has(name) && (html || (!node.children.length && options.closingSingleTag === 'slash'))) return true;
     return options.singleTags?.some((pattern) => {
         if (typeof pattern === 'string') return (html ? asciiLowercase(pattern) : pattern) === name;
         // A global or sticky expression would otherwise mutate the caller's lastIndex.

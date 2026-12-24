@@ -1,4 +1,4 @@
-import { literalContent } from '../textElements.js';
+import { literalContent } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeKey } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';

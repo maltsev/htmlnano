@@ -1,4 +1,4 @@
-import { textElements } from '../textElements.js';
+import { textElements } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree } from '../types.js';
 import { decodeHTML } from 'entities';

@@ -1,4 +1,4 @@
-import { textElements } from '../textElements.js';
+import { textElements, voidElements } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeName, asciiLowercase } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
@@ -16,23 +16,6 @@ type RemoveEmptyElementsConfig = ModuleSettings<'removeEmptyElements'>;
 interface NormalizedOptions {
     removeWithAttributes: boolean | string[];
 }
-
-const voidElements = new Set([
-    'area',
-    'base',
-    'br',
-    'col',
-    'embed',
-    'hr',
-    'img',
-    'input',
-    'link',
-    'meta',
-    'param',
-    'source',
-    'track',
-    'wbr'
-]);
 
 // Empty SVG and MathML nodes can draw shapes or hold an operand position.
 // Their content does not follow HTML's rules for removable empty elements.

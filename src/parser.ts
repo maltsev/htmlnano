@@ -1,10 +1,10 @@
-import { literalContent } from './textElements.js';
+import { literalContent, voidElements } from './htmlElements.js';
 import { decodeAttribute } from './entities.js';
 import { asciiLowercase, namespaceOf, setNames } from './names.js';
 import type { Namespace } from './names.js';
 import { walkElements } from './tree.js';
 import { Parser } from 'htmlparser2';
-import type { ParserOptions as HtmlParserOptions } from 'htmlparser2';
+import type { Handler, ParserOptions as HtmlParserOptions } from 'htmlparser2';
 import type { HtmlElement, HtmlNode, SourcePosition } from './types.js';
 
 export interface ParserOptions extends HtmlParserOptions {
@@ -72,7 +72,20 @@ function trackPositions(html: string) {
 // htmlparser2 checks the context of the children for a slash. An SVG
 // <title/> itself is foreign even though it accepts HTML children.
 class NamespaceParser extends Parser {
-    acceptsSlash!: () => boolean;
+    constructor(handler: Partial<Handler>, private readonly settings: ParserOptions, private readonly acceptsSlash: () => boolean) {
+        super(handler, {
+            ...settings,
+            recognizeCDATA: true,
+            recognizeSelfClosing: true,
+            decodeEntities: false,
+            lowerCaseTags: !settings.xmlMode,
+            lowerCaseAttributeNames: false
+        });
+    }
+
+    protected override isVoidElement(name: string) {
+        return !this.settings.xmlMode && voidElements.has(name);
+    }
 
     override onselfclosingtag(endIndex: number) {
         if (this.acceptsSlash()) super.onselfclosingtag(endIndex);
@@ -180,16 +193,8 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
             const directive = directives?.find(({ name }) => typeof name === 'string' ? name === key : name.test(key));
             if (directive) children().push({ type: 'raw', value: directive.start + data + directive.end });
         }
-    }, {
-        ...options,
-        recognizeCDATA: true,
-        recognizeSelfClosing: true,
-        decodeEntities: false,
-        lowerCaseTags: !options.xmlMode,
-        lowerCaseAttributeNames: false
-    });
-    reader.acceptsSlash = () => options.recognizeSelfClosing
-        || elementNamespace(sourceTag, stack[stack.length - 1], options) !== 'html';
+    }, options, () => options.recognizeSelfClosing
+        || elementNamespace(sourceTag, stack[stack.length - 1], options) !== 'html');
     reader.end(html);
     return root;
 }

@@ -458,7 +458,7 @@ describe('removeOptionalTags', () => {
 
         it('keeps body content that would otherwise be parsed in the head', async () => {
             const contents = [
-                '<base href="x">', '<basefont></basefont>', '<bgsound></bgsound>',
+                '<base href="x">', '<basefont>', '<bgsound>',
                 '<title>body title</title>', '<noframes><p>fallback</p></noframes>',
                 '<noscript><p>fallback</p></noscript>'
             ];

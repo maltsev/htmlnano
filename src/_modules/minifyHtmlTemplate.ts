@@ -1,4 +1,4 @@
-import { textElements } from '../textElements.js';
+import { textElements } from '../htmlElements.js';
 import { lookupAttributes, asciiLowercase } from '../names.js';
 import { render } from '../render.js';
 import { createChildContext } from '../context.js';
