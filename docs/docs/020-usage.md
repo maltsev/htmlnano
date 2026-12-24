@@ -6,6 +6,8 @@ npm install htmlnano
 
 ## JavaScript API
 
+Upgrading an existing project? See [Migrating from v3 to v4](./migration).
+
 Both ESM and CommonJS expose named functions. In v4, replace the plugin
 factory and `process` calls with `minify(input, options)`. It resolves to an
 HTML string. The former fourth argument is now `options.processOptions`.
