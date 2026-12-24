@@ -60,7 +60,8 @@ function trackPositions(html: string) {
     let lineStart = 0;
     return function position(index: number): SourcePosition {
         while (offset < index) {
-            if (html[offset++] === '\n') {
+            const char = html[offset++];
+            if (char === '\n' || (char === '\r' && html[offset] !== '\n')) {
                 line++;
                 lineStart = offset;
             }

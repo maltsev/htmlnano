@@ -117,6 +117,13 @@ describe('htmlnano parser', () => {
         })).toEqual([{ type: 'raw', value: '<?PHP echo 1?>' }, { type: 'element', tag: 'div', attrs: {}, children: [{ type: 'raw', value: '[!custom x]' }] }]);
     });
 
+    it('counts CR, LF and CRLF as one line break each', () => {
+        const nodes = parse('a\rb\nc\r\n<br>', { sourceLocations: true });
+        expect(nodes[1]).toMatchObject({
+            location: { start: { line: 4, column: 1 }, end: { line: 4, column: 4 } }
+        });
+    });
+
     it('tracks inclusive positions for implied, explicit, void and EOF closes', () => {
         const nodes = parse('<ul>\n<li>a<li>b</ul><br>\n<p>x', { sourceLocations: true });
         expect(nodes).toEqual([
