@@ -4,16 +4,12 @@ on: [push, pull_request]
 
 jobs:
   test:
-    name: Run tests (Node.js ${{ matrix.node-version }}, PurgeCSS ${{ matrix.purgecss-version }})
+    name: Run tests (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
         # See supported Node.js release schedule at https://github.com/nodejs/Release#release-schedule
         node-version: ['22', '24', current]
-        purgecss-version: ['9']
-        include:
-          - node-version: '24'
-            purgecss-version: '8'
 
     steps:
       - uses: actions/checkout@v7
@@ -24,8 +20,6 @@ jobs:
           node-version: ${{ matrix.node-version }}
 
       - run: npm install
-
-      - run: npm install --no-save --package-lock=false purgecss@${{ matrix.purgecss-version }}
 
       - run: npm test
 

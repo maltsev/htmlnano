@@ -31,9 +31,11 @@ type ExactPurgeCssKeys
         | 'stdin'
         | 'stdout'
         | 'variables'
+        | 'defaultExtractor'
+        | 'safelist'
+        | 'dynamicAttributes'
         | 'blocklist'
         | 'skippedContentGlobs';
-type CompatiblePurgeCssKeys = 'defaultExtractor' | 'safelist' | 'sourceMap' | 'dynamicAttributes';
 
 export type CssnanoOptionsAcceptedByAlias = AssertTrue<IsAssignable<CssNanoOptions, HtmlnanoMinifyCssOptions>>;
 export type TerserOptionsAcceptedByAlias = AssertTrue<IsAssignable<MinifyOptions, HtmlnanoMinifyJsOptions>>;
@@ -50,21 +52,14 @@ export type HtmlnanoAcceptsSvgoOptions = AssertTrue<IsAssignable<{
 }, HtmlnanoOptions>>;
 
 export type PurgeCssToolIsLiteral = AssertTrue<IsEqual<HtmlnanoPurgeCssOptions['tool'], 'purgeCSS'>>;
-export type PurgeCssLocalKeysAreCovered = AssertTrue<IsEqual<keyof LocalPurgeCssOptions, ExactPurgeCssKeys | CompatiblePurgeCssKeys>>;
+export type PurgeCssLocalKeysAreCovered = AssertTrue<IsEqual<keyof LocalPurgeCssOptions, ExactPurgeCssKeys | 'sourceMap'>>;
 export type PurgeCssLocalKeysExistUpstream = AssertTrue<IsAssignable<keyof LocalPurgeCssOptions, keyof UpstreamPurgeCssOptions>>;
 
 export type PurgeCssExactFieldCompatibility = AssertAllTrue<{
     [Key in ExactPurgeCssKeys]: IsMutuallyAssignable<LocalPurgeCssOptions[Key], UpstreamPurgeCssOptions[Key]>;
 }>;
 
-export type PurgeCssCompatibleFieldCompatibility = AssertAllTrue<{
-    defaultExtractor: AssertTrue<IsMutuallyAssignable<LocalPurgeCssOptions['defaultExtractor'], UpstreamPurgeCssOptions['defaultExtractor']>>;
-    // PurgeCSS 9 adds string patterns in deep/greedy safelists and RegExp dynamic attributes.
-    // Keep accepting the narrower PurgeCSS 8 options as well.
-    safelist: AssertTrue<IsAssignable<UpstreamPurgeCssOptions['safelist'], LocalPurgeCssOptions['safelist']>>;
-    dynamicAttributes: AssertTrue<IsAssignable<UpstreamPurgeCssOptions['dynamicAttributes'], LocalPurgeCssOptions['dynamicAttributes']>>;
-    sourceMap: AssertTrue<IsAssignable<LocalPurgeCssOptions['sourceMap'], UpstreamPurgeCssOptions['sourceMap']>>;
-}>;
+export type PurgeCssSourceMapCompatibility = AssertTrue<IsAssignable<LocalPurgeCssOptions['sourceMap'], UpstreamPurgeCssOptions['sourceMap']>>;
 
 export type HtmlnanoAcceptsPurgeCssOptions = AssertTrue<IsAssignable<{
     removeUnusedCss: HtmlnanoPurgeCssOptions;

@@ -12,14 +12,14 @@ Never use `tool: 'uncss'` on HTML you don't fully trust — see [With uncss](#wi
 
 Use PurgeCSS instead of uncss by adding `tool: 'purgeCSS'` to the options.
 
-You have to install `purgecss` in order to use this feature:
+This feature requires PurgeCSS 9.
 
 ```bash
-npm install --save-dev purgecss
+npm install --save-dev purgecss@9
 # if you prefer yarn
-# yarn add --dev purgecss
+# yarn add --dev purgecss@9
 # if you prefer pnpm
-# pnpm install --save-dev purgecss
+# pnpm install --save-dev purgecss@9
 ```
 
 ##### Options

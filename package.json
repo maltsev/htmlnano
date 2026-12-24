@@ -136,7 +136,7 @@
   "peerDependencies": {
     "cssnano": "^10.0.0",
     "postcss": "^8.5.35",
-    "purgecss": "^8.0.0 || ^9.0.0",
+    "purgecss": "^9.0.0",
     "relateurl": "^0.2.7",
     "srcset": "^5.0.1",
     "svgo": "^4.0.0",

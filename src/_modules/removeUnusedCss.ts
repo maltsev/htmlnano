@@ -111,11 +111,7 @@ function runPurgecss(html: string, css: string, userOptions: Partial<PurgeCSSOpt
             raw: html,
             extension: 'html'
         }],
-        css: [{
-            raw: css,
-            // @ts-expect-error -- old purgecss options
-            extension: 'css'
-        }],
+        css: [{ raw: css }],
         extractors: [{
             extractor: () => selectors,
             extensions: ['html']
