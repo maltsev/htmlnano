@@ -1,3 +1,4 @@
+import { literalContent } from './textElements.js';
 import { decodeAttribute } from './entities.js';
 import { asciiLowercase, namespaceOf, setNames } from './names.js';
 import type { Namespace } from './names.js';
@@ -88,6 +89,7 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
     let lastOpenEnd = 0;
     let sourceTag = '';
     let inCdata = false;
+    let literal: { node: HtmlElement; start: number } | undefined;
     const directives = options.directives?.map(({ name, start, end }) => ({
         name: typeof name === 'string' ? name.toLowerCase() : new RegExp(name.source, 'i'),
         start,
@@ -121,11 +123,20 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
                 lastOpenEnd = reader.endIndex;
                 node.location = { start: position(reader.startIndex), end: position(reader.endIndex) };
             }
+            if (!literal && !node.namespace && literalContent.has(asciiLowercase(tag))) {
+                literal = { node, start: reader.endIndex + 1 };
+            }
             children().push(node);
             stack.push(node);
         },
         onclosetag(_tag, implied) {
             const node = stack.pop();
+            if (literal && node === literal.node) {
+                // Discard any apparent markup before modules can rewrite it.
+                const value = html.slice(literal.start, reader.startIndex);
+                node.children = value ? [{ type: 'text', value }] : [];
+                literal = undefined;
+            }
             if (!position || !node?.location) return;
             // Void and self-closing tags close at their own opening token.
             // Other implied closes end just before the next token or at EOF.

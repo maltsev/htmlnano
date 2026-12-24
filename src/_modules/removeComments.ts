@@ -1,4 +1,4 @@
-import { textElements } from './helpers/textElements.js';
+import { textElements } from '../textElements.js';
 import type { ModuleSettings } from './index.js';
 import { getTagName, isComment, isConditionalComment } from '../helpers';
 import type { HtmlnanoModule, HtmlNode } from '../types';

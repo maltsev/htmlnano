@@ -1,3 +1,4 @@
+import { textElements } from '../textElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeName, asciiLowercase } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode } from '../types.js';
@@ -31,13 +32,6 @@ const voidElements = new Set([
     'source',
     'track',
     'wbr'
-]);
-
-// The parsed tree may contain child elements where browsers see only text.
-// Noscript must preserve its literal content when scripting is enabled, too.
-const textElements = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript'
 ]);
 
 // Empty SVG and MathML nodes can draw shapes or hold an operand position.

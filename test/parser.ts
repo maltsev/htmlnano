@@ -76,6 +76,17 @@ describe('htmlnano parser', () => {
             { preset: {}, removeComments: true })).toBe('<svg><foreignObject><p></p></foreignObject></svg>');
     });
 
+    it('keeps literal fallback text out of element and whitespace transforms', async () => {
+        for (const tag of ['IFRAME', 'xmp', 'noembed', 'noframes']) {
+            const value = '<input disabled="disabled">  <!-- literal --><b>hello';
+            const input = `<${tag}>${value}</${tag}>`;
+            expect(parse(input)[0]).toMatchObject({ children: [{ type: 'text', value }] });
+            expect(await htmlnano.minify(input + '<input disabled="disabled">')).toBe(input + '<input disabled>');
+        }
+        const xml = '<iframe><b/></iframe>';
+        expect(htmlnano.render(parse(xml, { xmlMode: true }))).toBe('<iframe><b></b></iframe>');
+    });
+
     it('supports self-closing tags and CDATA in XML mode', () => {
         expect(parse('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
             { type: 'element', namespace: 'xml', tag: 'X', attrs: {}, children: [] }, { type: 'element', namespace: 'xml', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }

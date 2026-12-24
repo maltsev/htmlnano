@@ -1,4 +1,4 @@
-import { textElements } from './helpers/textElements.js';
+import { textElements } from '../textElements.js';
 import { createChildContext } from '../context.js';
 import type { InternalModule, RunTree } from './index.js';
 import { parse } from '../parser.js';

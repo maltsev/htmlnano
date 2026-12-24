@@ -1,3 +1,4 @@
+import { literalContent } from '../textElements.js';
 import type { ModuleSettings } from './index.js';
 import { decodeAttribute } from '../entities.js';
 import type { RenderOptions } from '../render.js';
@@ -17,10 +18,7 @@ type MinifyCharacterReferencesOptions = ModuleSettings<'minifyCharacterReference
 const rawTextElements = new Set([
     'script',
     'style',
-    'xmp',
-    'iframe',
-    'noembed',
-    'noframes',
+    ...literalContent,
     'noscript',
     'plaintext',
     'textarea'

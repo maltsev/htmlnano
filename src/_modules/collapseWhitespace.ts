@@ -1,3 +1,4 @@
+import { literalContent } from '../textElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeKey } from '../names.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlTree } from '../types.js';
@@ -10,7 +11,7 @@ const noWhitespaceCollapseElements = new Set([
     'pre',
     'listing',
     'plaintext',
-    'xmp',
+    ...literalContent,
     'textarea',
     'template'
 ]);

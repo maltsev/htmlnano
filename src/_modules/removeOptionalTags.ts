@@ -1,3 +1,4 @@
+import { textElements } from '../textElements.js';
 import type { ModuleSettings } from './index.js';
 import type { HtmlElementNode, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree } from '../types.js';
 import { decodeHTML } from 'entities';
@@ -126,12 +127,6 @@ const htmlSpecialTags = new Set([
  * content is parsed with XML-ish rules, so every end tag has to stay.
  */
 const foreignContentTags = new Set(['svg', 'math']);
-// The parsed tree may contain elements where browsers see only literal text.
-// Noscript content must also stay unchanged when scripting is enabled.
-const textContentTags = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript'
-]);
 
 interface OmissionContext {
     /** Whether the document is parsed in no-quirks mode. */
@@ -427,7 +422,7 @@ function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElementNode | nul
             context.inPlaintext = true;
             return;
         }
-        if (foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
+        if (foreignContentTags.has(tagName) || textElements.has(tagName)) return;
 
         const prevNode = getPrevRenderedNode(nodes, index);
         const nextNode = getNextRenderedNode(nodes, index);
@@ -479,7 +474,7 @@ function escapeJoinedText(nodes: HtmlNode[], context: TextBoundaryContext) {
         const tagName = getTagName(node);
         if (!node.serialization?.omitStartTag) context.previousText = null;
         if (tagName === 'plaintext') context.inPlaintext = true;
-        if (context.inPlaintext || foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
+        if (context.inPlaintext || foreignContentTags.has(tagName) || textElements.has(tagName)) return;
 
         if (node.children.length) escapeJoinedText(node.children, context);
         if (!node.serialization?.omitEndTag) context.previousText = null;
