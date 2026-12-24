@@ -141,7 +141,13 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
         ontext(text) {
             const nodes = children();
             if (inCdata) {
-                nodes.push({ type: 'cdata', value: `<![CDATA[${text}]]>` });
+                // CDATA is a bogus comment in HTML, but carries text in SVG and MathML.
+                const parent = stack[stack.length - 1];
+                if (options.xmlMode || options.recognizeCDATA || (parent && namespaceOf(parent) !== 'html')) {
+                    nodes.push({ type: 'cdata', value: `<![CDATA[${text}]]>` });
+                } else {
+                    nodes.push({ type: 'comment', value: `[CDATA[${text}]]` });
+                }
                 return;
             }
             const last = nodes[nodes.length - 1];
@@ -165,6 +171,7 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
         }
     }, {
         ...options,
+        recognizeCDATA: true,
         recognizeSelfClosing: true,
         decodeEntities: false,
         lowerCaseTags: !options.xmlMode,

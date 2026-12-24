@@ -63,6 +63,19 @@ describe('htmlnano parser', () => {
             .toBe('<svg><foreignObject><div>x</div></foreignObject></svg>');
     });
 
+    it('preserves CDATA in foreign content while keeping HTML comment semantics', async () => {
+        const section = '<![CDATA[A & B]]>';
+        const svg = `<svg><text>${section}</text></svg>`;
+        const math = `<math><mi>${section}</mi></math>`;
+        expect(htmlnano.render(parse(svg + math))).toBe(svg + math);
+        expect(await htmlnano.minify(svg + math, { minifySvg: false })).toBe(svg + math);
+        expect(await htmlnano.minify(svg)).toContain('A &');
+        expect(parse(section)).toEqual([{ type: 'comment', value: '[CDATA[A & B]]' }]);
+        expect(htmlnano.render(parse(section, { recognizeCDATA: true }))).toBe(section);
+        expect(await htmlnano.minify(`<svg><foreignObject><p>${section}</p></foreignObject></svg>`,
+            { preset: {}, removeComments: true })).toBe('<svg><foreignObject><p></p></foreignObject></svg>');
+    });
+
     it('supports self-closing tags and CDATA in XML mode', () => {
         expect(parse('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
             { type: 'element', namespace: 'xml', tag: 'X', attrs: {}, children: [] }, { type: 'element', namespace: 'xml', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }
