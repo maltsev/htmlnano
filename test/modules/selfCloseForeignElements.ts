@@ -33,7 +33,7 @@ describe('self-closing foreign elements with minifySvg disabled', () => {
             + '<math><mtext><span></span><mglyph></mglyph><svg><path></path></svg></mtext>'
             + '<annotation-xml encoding="TEXT&#47;HTML"><my-box></my-box></annotation-xml>'
             + '<annotation-xml><svg><path></path></svg></annotation-xml><mspace></mspace></math>';
-        await checkFragment(input, input.replace(/<path><\/path>/g, '<path />').replace('<mspace></mspace>', '<mspace />'));
+        await checkFragment(input, input.replace(/<path><\/path>/g, '<path />').replace('<mglyph></mglyph>', '<mglyph />').replace('<mspace></mspace>', '<mspace />'));
     });
 
     it('stops at breakout tags and checks foreign content inside templates', async () => {

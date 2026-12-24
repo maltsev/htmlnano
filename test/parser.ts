@@ -51,6 +51,18 @@ describe('htmlnano parser', () => {
         ]);
     });
 
+    it('closes foreign integration points without changing HTML slash handling', async () => {
+        for (const tag of ['title', 'desc', 'foreignObject']) {
+            const input = `<svg><${tag}/><rect width="10" height="10"/></svg>`;
+            expect(htmlnano.render(parse(input))).toBe(`<svg><${tag}></${tag}><rect width="10" height="10"></rect></svg>`);
+            expect(await htmlnano.minify(input, { minifySvg: false })).toContain(`<${tag} /><rect`);
+        }
+        expect(htmlnano.render(parse('<math><mi/><mo/></math>'))).toBe('<math><mi></mi><mo></mo></math>');
+        expect(htmlnano.render(parse('<svg/><div/>x'))).toBe('<svg></svg><div>x</div>');
+        expect(htmlnano.render(parse('<svg><foreignObject><div/>x</foreignObject></svg>')))
+            .toBe('<svg><foreignObject><div>x</div></foreignObject></svg>');
+    });
+
     it('supports self-closing tags and CDATA in XML mode', () => {
         expect(parse('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
             { type: 'element', namespace: 'xml', tag: 'X', attrs: {}, children: [] }, { type: 'element', namespace: 'xml', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }

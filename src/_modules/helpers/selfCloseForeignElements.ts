@@ -1,26 +1,17 @@
 import { render } from '../../render.js';
 import type { HtmlElementNode, HtmlNode, HtmlTree, ProcessingContext } from '../../types.js';
 import type { DefaultTreeAdapterTypes } from 'parse5';
-import { asciiLowercase } from '../../names.js';
+import { namespaceOf } from '../../names.js';
 
-// The parser ignores self-closing slashes on these integration points
-// and their descendants, unless it enters another SVG or MathML root.
-const htmlIntegrationPoints = new Set([
-    'annotation-xml', 'desc', 'foreignobject', 'mi', 'mn', 'mo', 'ms', 'mtext', 'title'
-]);
-
-function collectCandidates(nodes: HtmlNode[], inForeignContent: boolean, candidates: Map<HtmlElementNode, number | undefined>) {
+function collectCandidates(nodes: HtmlNode[], candidates: Map<HtmlElementNode, number | undefined>) {
     for (const node of nodes) {
         if (node.type !== 'element') continue;
 
-        const tag = asciiLowercase(node.tag);
-        const foreignContent = tag === 'svg' || tag === 'math'
-            || inForeignContent && !htmlIntegrationPoints.has(tag);
-
+        const namespace = namespaceOf(node);
         const { children } = node;
         if (children.some(child => child.type !== 'text' || child.value !== '')) {
-            collectCandidates(children, foreignContent, candidates);
-        } else if (tag && foreignContent && !node.serialization) {
+            collectCandidates(children, candidates);
+        } else if ((namespace === 'svg' || namespace === 'math') && !node.serialization) {
             candidates.set(node, undefined);
         }
     }
@@ -49,7 +40,7 @@ export async function selfCloseForeignElements(tree: HtmlTree, { parserOptions, 
     if (parserOptions.xmlMode || renderOptions.singleTags) return;
 
     const candidates = new Map<HtmlElementNode, number | undefined>();
-    collectCandidates(tree, false, candidates);
+    collectCandidates(tree, candidates);
     if (!candidates.size) return;
 
     // Validate the exact output. An ancestor alone cannot establish namespace

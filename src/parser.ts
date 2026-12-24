@@ -16,9 +16,9 @@ export interface ParserOptions extends HtmlParserOptions {
 const svgIntegration = new Set(['foreignobject', 'desc', 'title']);
 const mathText = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
 
-function elementNamespace(node: HtmlElement, parent: HtmlElement | null, options: ParserOptions): Namespace {
+function elementNamespace(name: string, parent: HtmlElement | null, options: ParserOptions): Namespace {
     if (options.xmlMode) return 'xml';
-    const tag = asciiLowercase(node.tag);
+    const tag = asciiLowercase(name);
     if (parent) {
         const namespace = namespaceOf(parent);
         const parentTag = asciiLowercase(parent.tag);
@@ -40,7 +40,7 @@ function elementNamespace(node: HtmlElement, parent: HtmlElement | null, options
 // Both entry points preserve source spelling by default. HTML comparisons
 // fold ASCII only, and later duplicates must disappear before any edits.
 function prepareElement(node: HtmlElement, parent: HtmlElement | null, options: ParserOptions) {
-    setNames(node, elementNamespace(node, parent, options), options.lowerCaseTags, options.lowerCaseAttributeNames);
+    setNames(node, elementNamespace(node.tag, parent, options), options.lowerCaseTags, options.lowerCaseAttributeNames);
 }
 
 export function prepareTree(tree: HtmlNode[], options: ParserOptions): HtmlNode[] {
@@ -68,6 +68,17 @@ function trackPositions(html: string) {
     };
 }
 
+// htmlparser2 checks the context of the children for a slash. An SVG
+// <title/> itself is foreign even though it accepts HTML children.
+class NamespaceParser extends Parser {
+    acceptsSlash!: () => boolean;
+
+    override onselfclosingtag(endIndex: number) {
+        if (this.acceptsSlash()) super.onselfclosingtag(endIndex);
+        else super.onopentagend(endIndex);
+    }
+}
+
 /** Build the minifier's tree directly, preserving source spelling by default. */
 export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
     const root: HtmlNode[] = [];
@@ -89,7 +100,7 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
         return parent.children;
     }
 
-    const reader = new Parser({
+    const reader = new NamespaceParser({
         onopentagname() {
             // Let htmlparser2 match end tags, implied closes and voids without
             // regard to HTML case. Keep the token itself for serialization.
@@ -154,10 +165,13 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
         }
     }, {
         ...options,
+        recognizeSelfClosing: true,
         decodeEntities: false,
         lowerCaseTags: !options.xmlMode,
         lowerCaseAttributeNames: false
     });
+    reader.acceptsSlash = () => options.recognizeSelfClosing
+        || elementNamespace(sourceTag, stack[stack.length - 1], options) !== 'html';
     reader.end(html);
     return root;
 }
