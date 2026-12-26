@@ -1,7 +1,27 @@
+const { readdirSync } = require('node:fs');
+const path = require('node:path');
 const { themes: prismThemes } = require('prism-react-renderer');
 const { version } = require('../package.json');
+const versions = require('./versions.json');
 const lightCodeTheme = prismThemes.github;
 const darkCodeTheme = prismThemes.dracula;
+
+async function sidebarItemsGenerator(args) {
+    const items = await args.defaultSidebarItemsGenerator(args);
+    if (args.item.dirName !== '.') {
+        return items;
+    }
+
+    const guides = readdirSync(path.join(__dirname, 'src/pages/migration'))
+        .filter(file => /^v\d+-to-v\d+\.md$/.test(file))
+        .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
+        .map((file) => {
+            const slug = path.basename(file, '.md');
+            return { type: 'link', label: slug.replace('-to-', ' → '), href: `/migration/${slug}` };
+        });
+
+    return [...items, { type: 'category', label: 'Migration guides', collapsed: false, items: guides }];
+}
 
 /** @type {import('@docusaurus/types').Config} */
 module.exports = {
@@ -34,6 +54,7 @@ module.exports = {
             items: [
                 {
                     type: 'docsVersionDropdown',
+                    versions: [...versions, 'current'],
                     position: 'right',
                     dropdownActiveClassDisabled: true
                 },
@@ -58,12 +79,17 @@ module.exports = {
             {
                 docs: {
                     sidebarPath: require.resolve('./sidebars.js'),
+                    sidebarItemsGenerator,
                     routeBasePath: '/',
                     editUrl: 'https://github.com/maltsev/htmlnano/edit/master/docs/',
                     editCurrentVersion: true,
                     versions: {
                         stable: {
                             label: version
+                        },
+                        '2.1.5': {
+                            label: '2.1.5 (legacy)',
+                            banner: 'unmaintained'
                         }
                     }
                 }
