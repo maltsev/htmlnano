@@ -261,7 +261,7 @@ async function fetchLatestBenchmarks() {
         return definition;
     });
 
-    return [updated[0].trimEnd(), links.join('\n'), table[0].trimEnd(), `Latest benchmarks: ${BENCHMARK_REPOSITORY_URL} (updated daily).`].join('\n\n');
+    return [updated[0].trimEnd(), links.join('\n'), table[0].trimEnd(), `Latest benchmarks: [${BENCHMARK_REPOSITORY_URL}](${BENCHMARK_REPOSITORY_URL}) (updated daily).`].join('\n\n');
 }
 
 function replaceReadmeBenchmarks(readme, benchmarks) {
@@ -584,8 +584,9 @@ async function main() {
     console.log('Updating CHANGELOG.md...');
     updateChangelog(newVersion, previousVersion, summary, GITHUB_FALLBACK_REPOSITORY_URL);
 
-    console.log('Updating README.md benchmarks...');
+    console.log('Updating benchmarks in README.md and the docs...');
     fs.writeFileSync(paths.readme, readme);
+    fs.writeFileSync(path.join(paths.docsDir, '070-benchmarks.md'), `# Benchmarks\n\n${benchmarks}\n`);
 
     console.log('Updating the released docs snapshot...');
     snapshotReleasedDocs();
