@@ -1,5 +1,6 @@
 const { themes: prismThemes } = require('prism-react-renderer');
 const { version } = require('../package.json');
+const versions = require('./versions.json');
 const lightCodeTheme = prismThemes.github;
 const darkCodeTheme = prismThemes.dracula;
 
@@ -34,6 +35,7 @@ module.exports = {
             items: [
                 {
                     type: 'docsVersionDropdown',
+                    versions: [...versions, 'current'],
                     position: 'right',
                     dropdownActiveClassDisabled: true
                 },
@@ -64,6 +66,10 @@ module.exports = {
                     versions: {
                         stable: {
                             label: version
+                        },
+                        '2.1.5': {
+                            label: '2.1.5 (legacy)',
+                            banner: 'unmaintained'
                         }
                     }
                 }
