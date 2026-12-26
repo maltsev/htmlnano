@@ -1,18 +1,6 @@
 # Config
 
-There are two main ways to configure htmlnano:
-
-## Passing options to `htmlnano` directly
-
-This is the way described above in the examples.
-These options take the highest precedence.
-
-## Using configuration file
-
-Alternatively, you might create a configuration file (e.g., `.htmlnanorc.json` or `htmlnano.config.js`) or save options to `package.json` under the `htmlnano` key.
-`htmlnano` uses `cosmiconfig`, so refer to [its documentation](https://github.com/davidtheclark/cosmiconfig/blob/main/README.md) for more detail.
-
-If you want to specify a preset that way, use `preset` key:
+To share settings between JavaScript and the CLI, create `.htmlnanorc.json` in your project.
 
 ```json
 {
@@ -22,74 +10,49 @@ If you want to specify a preset that way, use `preset` key:
 }
 ```
 
-Both `minify` and `minifyTree` select the direct `preset` object first,
-then the config file's named preset, then `presets.safe`. A direct `preset: {}`
-disables preset defaults. File options still apply.
+You can also use `htmlnano.config.js` or the `htmlnano` key in `package.json`.
+htmlnano searches the working directory and its parents.
 
-Settings are merged in order from the selected preset to file options to
-direct options. Each top-level key replaces the previous value in full,
-including `processOptions` and individual module options.
+## Override settings in JavaScript
 
-### Custom path
+Options passed to `minify()` take priority over the config file, which takes priority over the [preset](./presets). Each option replaces the entire previous value, including any nested settings.
 
-You can also pass a configuration file path in `options`:
+For example, with the file above, this call uses `max` and conservative whitespace handling, but removes all comments.
 
 ```js
-htmlnano.minify(html, {
-    configPath: 'config.json'
-})
+import { minify } from 'htmlnano';
+
+const output = await minify(html, { removeComments: 'all' });
 ```
 
-### Disabling config loading
+## Choose a config file
 
-If you want to ignore any config files entirely, set `skipConfigLoading`:
+Pass `configPath` in JavaScript or `-c` on the command line.
 
 ```js
-htmlnano.minify(html, {
-    skipConfigLoading: true
-})
+const output = await minify(html, { configPath: 'config.json' });
 ```
-
-From the CLI, pass `--no-config-search`:
 
 ```bash
-npx htmlnano test.html --no-config-search
+npx htmlnano index.html -c config.json
 ```
 
-### Security note: config auto-discovery runs code
+## Disable config discovery
 
-Unless `skipConfigLoading` is set, each call to `minify` or `minifyTree`
-searches for a config file, walking up from `process.cwd()` until one is found.
-The search accepts executable config forms as well as static ones: `.htmlnanorc.js`,
-`.htmlnanorc.cjs`, `htmlnano.config.js`, and a `htmlnano` key in `package.json` are
-`require()`d, so their top-level code runs inside your build process with your
-privileges.
+**Only load trusted config files.** JavaScript configs can run code during your build. In an untrusted directory, turn off automatic lookup.
 
-This means a directory you did not write can influence — or take over — a run that
-passed no config at all. If htmlnano may run with the working directory inside an
-untrusted tree (a checked-out repository, an unpacked upload, a per-tenant build
-directory), turn the lookup off:
+```js
+const output = await minify(html, { skipConfigLoading: true });
+```
 
-* library: `htmlnano.minify(html, { skipConfigLoading: true })`
-* CLI: `npx htmlnano --no-config-search`
+```bash
+npx htmlnano index.html --no-config-search
+```
 
-`--no-config-search` disables only the implicit lookup. An explicit
-`-c`/`--config <file>` still loads exactly the file you named, so the two can be
-combined to load a trusted config while ignoring anything planted nearby.
+The CLI still loads a file you explicitly name with `-c`.
 
-The values inside a config file are treated as trusted developer input as well, not
-just the file that carries them: options such as
-[`removeComments`](./modules#removecomments) accept regexp strings and functions that
-htmlnano compiles and runs.
+## Optional dependency warnings
 
-### Optional dependency warnings
+If htmlnano warns about a missing package, install it or disable the [module](./modules) that needs it. For example, set `minifySvg: false` if you don't need SVG optimization.
 
-Use `htmlnano.getRequiredOptionalDependencies(options)` to list the packages
-needed by enabled modules. It uses the same config file, preset and overrides as
-`htmlnano.minify`. Disabled modules contribute no packages. For `removeUnusedCss`,
-the list includes only the selected backend (`purgecss` by default or `uncss`).
-
-If a package is missing, htmlnano warns and continues without the affected
-optimization. Set `skipInternalWarnings: true` to silence these warnings.
-Errors loading an installed package, including missing dependencies of that
-package, still propagate.
+`skipInternalWarnings: true` silences warnings. The affected optimizations are still skipped.

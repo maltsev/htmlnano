@@ -1,30 +1,9 @@
 ### normalizeDoctype
 
-Normalize doctypes to the short HTML5 form `<!doctype html>`.
+Shortens the doctype to `<!doctype html>`. It leaves documents without a doctype alone.
 
-The option has two enabled modes:
-
-- `'html5'` canonicalizes casing and redundant ASCII whitespace only when the
-  complete input is already the short HTML5 doctype. This conservative mode is
-  used by the `safe` preset and inherited by `ampSafe`.
-- `true` rewrites complete top-level doctype strings beginning with `<!doctype`
-  and ASCII whitespace, including legacy `PUBLIC`/`SYSTEM` and malformed doctypes.
-  This broad, backward-compatible mode is used by the `max` preset.
-
-#### Notes
-
-- Only the top-level doctype string node is inspected. The parser emits the
-  doctype as a raw string, so no DOM node is created for it.
-- The `'html5'` mode cannot change standards/quirks mode because it leaves
-  `about:legacy-compat`, legacy HTML/XHTML, malformed, and quirks-triggering
-  doctypes unchanged.
-- **Quirks-mode caveat for `true`:** rewriting a legacy doctype can change a
-  document from *almost-standards* or *quirks* mode to full standards mode. This
-  can subtly alter rendering, such as inline image spacing inside table cells.
-- XML declarations and non-doctype strings are never treated as doctypes. A
-  document without a doctype is left unchanged.
-- Neither mode rewrites strings with content after the declaration, an absent
-  closing `>`, or non-ASCII whitespace immediately after `<!doctype`.
+- `'html5'` (used by `safe` and `ampSafe`) only changes capitalization and spacing in an existing HTML5 doctype.
+- `true` (used by `max`) also replaces legacy doctypes. This can switch older pages out of quirks mode and change their layout.
 
 #### Example
 

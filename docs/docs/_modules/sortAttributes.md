@@ -1,21 +1,12 @@
 ### sortAttributes
 
-Sort attributes inside elements.
-
-The module won't impact the plain-text size of the output.
-However it will improve the compression ratio of gzip/brotli used in HTTP compression.
+Sorts attributes without changing the uncompressed size. Sorting can increase or decrease the compressed size, so check the result with your site's compression settings.
 
 #### Options
 
-- `alphabetical`: Default option. Sort attributes in alphabetical order.
-- `frequency`: Sort attributes by frequency across the whole document.
-- `true`: Alias for `alphabetical`.
-- `false`: Disable the module.
-
-Both sorting modes preserve attribute names and values, and keep case variants in their original
-relative order. HTML duplicates have already been removed. XML and foreign elements retain distinct attributes.
-Alphabetical sorting compares lowercased attribute names. Frequency sorting counts lowercased
-attribute names across the document and uses alphabetical ordering to break ties.
+- `true` or `'alphabetical'` sorts by name, ignoring case. The `max` preset uses this setting.
+- `'frequency'` puts common attributes first and sorts ties alphabetically.
+- `false` disables sorting, as in `safe` and `ampSafe`.
 
 #### Example
 

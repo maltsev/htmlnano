@@ -1,13 +1,17 @@
 # Modules
 
-By default the modules should only perform safe transforms, see the module documentation below for details.
-You can disable modules by passing `false` as option, and enable them by passing `true`.
+Each module controls one part of minification. Pass its name as an option to `minify()` or add it to your [config file](./config). Use `false` to turn a module off.
 
-Configuration key order does not affect execution. Whole-tree transforms run
-in sequence, ending with CSS analysis and custom plugins. Element visitors
-then share one traversal, processing attributes before content. Finally,
-htmlnano decides which tags to omit, prepares attribute quotes and checks
-foreign elements for self-closing syntax before rendering.
+This configuration keeps comments and removes optional start and end tags.
+
+```json
+{
+    "removeComments": false,
+    "removeOptionalTags": true
+}
+```
+
+The order of options in your config doesn't affect the result. The JavaScript examples below use `import * as htmlnano from 'htmlnano'`.
 
 ## Attributes
 

@@ -1,42 +1,18 @@
 ### minifyJson
 
-Minifies JSON in `<script>` tags with a `type` ending in `/json` or `+json`, ignoring case and MIME parameters. Optionally minifies selected JSON attributes.
+Minifies JSON in `<script>` tags with types such as `application/json` and `application/ld+json`. It preserves whitespace inside strings and skips invalid JSON and scripts with `integrity`.
 
 #### Options
 
-`true` (the `safe` default) minifies scripts only; `false` disables the module. To include attributes:
+The `safe` and `ampSafe` presets minify JSON in scripts only. To include specific attributes, list their names.
 
 ```js
-htmlnano.minify(html, {
-    minifyJson: {
-        attributes: [
-            'data-current-styles',
-            'data-current-context'
-        ]
-    }
+await htmlnano.minify(html, {
+    minifyJson: { attributes: ['data-current-styles', 'data-current-context'] }
 });
 ```
 
-`attributes` accepts exact attribute-name strings, ignoring case, and supports any valid JSON value, including scalars. Names apply to all elements; patterns are not supported.
-
-`autoDetect: true` checks all `data-*` attributes for valid JSON objects and arrays, regardless of their names, and rewrites them only when the rendered HTML becomes smaller. Explicit `attributes` rules retain their behavior alongside detection. `max` enables it:
-
-```js
-minifyJson: {
-    autoDetect: true
-}
-```
-
-Attribute minification assumes consumers parse JSON and do not depend on its formatting. `safe` and `ampSafe` keep it disabled. Attributes are skipped in XML mode. With no rules or detection, only scripts are processed; override `max` with `minifyJson: true` for this behavior.
-
-Selected values are decoded once and safely escaped for HTML. For example, `&amp;quot;` in a JSON string retains its literal value `&quot;` across repeated runs.
-
-#### Notes
-
-- Invalid JSON and unselected attributes are unchanged.
-- String contents, number spelling, duplicate keys and member order are preserved. Whitespace outside strings and unnecessary string escapes are removed.
-- Scripts without a JSON MIME type (including `application/jsonp`) or with `integrity` are skipped.
-- In scripts, `<` is escaped as `\u003C` to preserve HTML parsing.
+The `max` preset uses `{ autoDetect: true }` to look for JSON objects and arrays in all `data-*` attributes. If your code compares the original strings, set `minifyJson: true` to minify scripts only.
 
 #### Script example
 

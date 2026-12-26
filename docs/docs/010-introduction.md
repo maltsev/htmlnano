@@ -5,34 +5,21 @@ slug: /
 
 # Introduction
 
-htmlnano is a modular HTML minifier.
-Inspired by [cssnano](http://cssnano.co/).
+htmlnano minifies HTML. By default, it collapses whitespace, removes most comments and drops optional attribute quotes and end tags.
 
-## Why htmlnano
+For example, this HTML
 
-htmlnano is designed for production HTML optimization with a modular architecture:
+```html
+<div class="note">Hello   world!</div>
+```
 
-- Safe by default: the built-in `safe` preset focuses on conservative transforms.
-- Configurable per module: enable, disable, or tune each transform independently.
-- Ecosystem-friendly: use it through the JS API, CLI, or bundler integrations.
-- Extensible: optional modules let you include CSS/JS/URL minification as needed.
+becomes
 
-## How it works
+```html
+<div class=note>Hello world!</div>
+```
 
-htmlnano processes your HTML with an ordered set of modules. Each module handles one concern
-(for example, comments, whitespace, attributes, inline CSS, or inline JS), so behavior is
-predictable and easy to tune for your project.
+[Get started](./usage) with JavaScript, the CLI or webpack.
+The default [preset](./presets) works for most sites. You can [configure](./config) individual [modules](./modules) to keep comments, minify inline CSS or change how htmlnano handles whitespace.
 
-In most setups, the typical flow is:
-
-1. Start with a preset (`safe`, `ampSafe`, or `max`).
-2. Override only the modules you care about.
-3. Run `htmlnano.minify()`.
-
-## Next steps
-
-- Learn integration patterns in [Usage](./usage).
-- See config precedence and file-based config in [Config](./config).
-- Pick a baseline preset in [Presets](./presets).
-- Review module behavior and caveats in [Modules](./modules).
-- Compare size reduction results in [Benchmarks](./benchmarks).
+Upgrading from v3? See the [v3 → v4 migration guide](/migration/v3-to-v4).
