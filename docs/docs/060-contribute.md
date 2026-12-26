@@ -1,6 +1,6 @@
 # Contribute
 
-Bug reports, fixes and documentation improvements are welcome. See the [issues marked help wanted](https://github.com/maltsev/htmlnano/labels/help%20wanted) for ideas.
+Bug reports, fixes and documentation improvements are welcome.
 
 ## Add a module
 
