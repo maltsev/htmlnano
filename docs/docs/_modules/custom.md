@@ -14,4 +14,6 @@ const output = await minify(html, {
 });
 ```
 
-Functions run in the order you provide them. You can edit the tree in place or return a new one. htmlnano waits for async functions to finish.
+Each function receives the HTML tree and the resolved module options. Use `walkElements` to visit elements or `walk` to include text and comments. A callback can edit a node in place, return `null` to remove it or return `'skip'` to leave its children untouched.
+
+Custom functions run in the order you provide them. They can modify the tree in place or return a replacement tree. htmlnano waits for each async function to finish and propagates errors to the caller of `minify()`.

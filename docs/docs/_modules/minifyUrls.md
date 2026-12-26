@@ -8,9 +8,16 @@ npm install --save-dev relateurl terser srcset
 
 #### Options
 
-Pass the page's full URL as a string or a `URL` object. No preset enables this module because htmlnano needs the page URL to calculate relative paths.
+The module is disabled in all presets. Enable it by passing the page's URL as a string or a `URL` object. Setting `minifyUrls: true` has no effect.
 
 htmlnano skips documents with `<base href>`. It leaves canonical links, fragments such as `#top` and query strings such as `?page=2` alone.
+
+#### URL handling
+
+- Pass the full page URL, including the path. A trailing slash changes how browsers resolve relative links.
+- The module preserves explicit resources such as `index.html` and skips rewrites that would change the destination.
+- With `srcset` installed, htmlnano also shortens individual image candidates in `srcset` and `imagesrcset` while keeping their width or pixel density descriptors.
+- Schemes such as `mailto:`, `tel:` and `data:` are left intact. With Terser installed, htmlnano can minify the code in `javascript:` URLs.
 
 #### Example
 

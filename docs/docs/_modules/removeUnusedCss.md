@@ -21,6 +21,13 @@ await htmlnano.minify(html, {
 
 htmlnano supplies the HTML, CSS and extractors. It ignores the PurgeCSS options `content`, `css` and `extractors`. It skips AMP boilerplate and styles in declarative shadow roots.
 
+#### Scope and limitations
+
+Only inline `<style>` blocks are processed. External stylesheets are outside the scope of this module.
+A stylesheet with a syntax error is preserved, and a style block with no remaining rules is removed.
+
+With multiple style blocks or nonempty `style` attributes, a font, animation or CSS variable can be defined in one place and used in another. In that case htmlnano disables PurgeCSS's `fontFace`, `keyframes` and `variables` cleanup while still removing unused selectors.
+
 #### With uncss
 
 **Only use `tool: 'uncss'` with HTML you fully trust.** uncss runs scripts during your build, can read local files and can make network requests. It's unmaintained and has dependencies with known vulnerabilities. Use PurgeCSS for new projects.

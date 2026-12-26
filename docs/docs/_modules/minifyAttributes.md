@@ -1,6 +1,9 @@
 ### minifyAttributes
 
-Removes extra whitespace from attribute values and shortens refresh and viewport settings. For example, `initial-scale=1.0` becomes `initial-scale=1`.
+Removes extra whitespace from attribute values and shortens refresh and viewport settings. For refresh redirects, htmlnano removes the `url=` prefix when the destination stays the same.
+For viewport settings, it removes spaces around separators and trims trailing zeros in numeric values (`initial-scale=1.0` becomes `initial-scale=1`).
+
+All presets enable `metaContent`. The `safe` and `ampSafe` presets use conservative whitespace handling, while `max` uses `'aggressive'`.
 
 #### Options
 

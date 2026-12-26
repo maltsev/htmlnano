@@ -6,7 +6,12 @@ Minifies inline JavaScript in `<script>` tags and event handlers such as `onclic
 npm install --save-dev terser
 ```
 
-htmlnano skips scripts with `src` or `integrity` and leaves invalid JavaScript alone. It detects `type="module"` automatically.
+#### Script types and event handlers
+
+- Classic scripts and `<script type="module">` are supported. For modules, htmlnano enables Terser's `module` option unless you set it explicitly.
+- Scripts with `src` or `integrity` are skipped. JSON data blocks are handled separately by [minifyJson](./modules#minifyjson).
+- Inline event handlers can contain `return` statements. htmlnano disables top-level mangling and compression for handlers to preserve their execution context.
+- A syntax error leaves the affected script or handler unchanged. Invalid Terser options still fail the build.
 
 #### Options
 

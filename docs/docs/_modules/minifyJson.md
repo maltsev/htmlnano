@@ -14,6 +14,10 @@ await htmlnano.minify(html, {
 
 The `max` preset uses `{ autoDetect: true }` to look for JSON objects and arrays in all `data-*` attributes. If your code compares the original strings, set `minifyJson: true` to minify scripts only.
 
+Attribute names in `attributes` are exact, case-insensitive matches. They can contain any JSON value, including numbers and strings. Automatic detection only selects objects and arrays, and only rewrites them when the resulting HTML is smaller.
+
+The module preserves key order, duplicate keys and number spelling. In script content, it escapes `<` as `\u003C` so a string containing `</script>` can't close the surrounding element.
+
 #### Script example
 
 Source:

@@ -1,72 +1,111 @@
 # Usage
 
+Upgrading from v3? See the [v3 → v4 migration guide](/migration/v3-to-v4).
+
+## Installation
+
 ```bash
 npm install htmlnano
 ```
 
-To minify inline CSS, JavaScript and SVG, install the packages you need alongside htmlnano.
+The default [preset](./presets) includes minification of inline CSS, JavaScript and SVG.
+These modules rely on optional peer dependencies. Install the ones you use.
 
-```bash
-npm install --save-dev cssnano postcss terser svgo
-```
+| Module | Install |
+| --- | --- |
+| [minifyCss](./modules#minifycss) | `npm install --save-dev cssnano postcss` |
+| [minifyJs](./modules#minifyjs) | `npm install --save-dev terser` |
+| [minifySvg](./modules#minifysvg) | `npm install --save-dev svgo` |
 
-These packages are optional. If one is missing, htmlnano warns you and skips that optimization. If npm reports a version conflict, check the [v4 dependency requirements](/migration/v3-to-v4#optional-dependencies).
+If a package is missing, htmlnano [warns and skips the affected optimization](./config#optional-dependency-warnings).
+If you run htmlnano in production, install the packages you need as regular dependencies.
 
 ## JavaScript API
 
-Pass an HTML string to `minify()` and await the minified string.
+`minify(html, options?)` returns a promise that resolves to the minified HTML string.
+Call `await minify(html)` to use your project's [configuration](./config) or the default `safe` preset.
+
+### ES modules
+
+You can select a preset and override individual modules in the same call.
+For example, if your build already optimizes scripts, you can disable JavaScript minification
+while keeping the other optimizations from `safe`.
 
 ```js
-import { minify } from 'htmlnano';
+import { minify, presets } from 'htmlnano';
 
-const html = '<div class="note">Hello   world!</div>';
-const output = await minify(html);
-// '<div class=note>Hello world!</div>'
-```
-
-Pass options as the second argument. This example keeps HTML comments and leaves JavaScript alone.
-
-```js
 const output = await minify(html, {
-    removeComments: false,
+    preset: presets.safe,
+    collapseWhitespace: 'aggressive',
     minifyJs: false
 });
 ```
 
-See [Presets](./presets) for the defaults and [Modules](./modules) for individual options.
-
 ### CommonJS
+
+The same named exports are available through `require()`.
 
 ```js
 const { minify } = require('htmlnano');
 
-minify('<div class="note">Hello   world!</div>')
-    .then(console.log)
+minify(html, { removeEmptyAttributes: false })
+    .then(output => console.log(output))
     .catch(console.error);
 ```
 
+### HTML output
+
+By default, htmlnano preserves the spelling of tag and attribute names.
+To normalize HTML names to lowercase, pass `processOptions` alongside your module settings.
+
+```js
+const output = await minify(html, {
+    processOptions: { lowerCaseTags: true, lowerCaseAttributeNames: true },
+    removeAttributeQuotes: false
+});
+```
+
+Case-sensitive SVG and MathML names such as `viewBox` are preserved.
+See [removeAttributeQuotes](./modules#removeattributequotes) for control over quote style.
+
 ## CLI
 
-Minify a file or pipe HTML through standard input.
+### Input and output
+
+Minify a single file with `-o` or redirect standard output. With no input file or with `-`, htmlnano reads from standard input.
 
 ```bash
 npx htmlnano index.html -o index.min.html
 cat index.html | npx htmlnano > index.min.html
 ```
 
-For multiple files, use `--output-dir` to keep the directory structure under a new folder. Quote the glob so htmlnano expands it.
+For multiple files, use `--output-dir` or `--in-place`. Quote glob patterns so htmlnano expands them consistently across shells.
 
 ```bash
 npx htmlnano "pages/**/*.html" --output-dir dist
 ```
 
-To overwrite the original files, use `--in-place`.
+htmlnano preserves paths relative to the deepest common directory of all inputs.
+For example, `pages/index.html` and `pages/blog/post.html` become `dist/index.html` and `dist/blog/post.html`.
+
+Use `--in-place` to overwrite the input files. This is useful as a final step in a static site build.
 
 ```bash
 npx htmlnano "dist/**/*.html" --in-place
 ```
 
-The CLI looks for a [config file](./config) automatically. Use `-c` to choose one or `--no-config-search` when working in an untrusted directory. Run `npx htmlnano --help` for all options.
+### Configuration
+
+The CLI uses the same [config files](./config) as the JavaScript API.
+Use `-p` to select a preset or `-c` to load a specific file.
+
+```bash
+npx htmlnano index.html -p ampSafe -o index.min.html
+npx htmlnano index.html -c config.json -o index.min.html
+```
+
+In an untrusted working directory, use `--no-config-search` to disable automatic config discovery.
+Run `npx htmlnano --help` for the full list of options.
 
 ## Webpack
 

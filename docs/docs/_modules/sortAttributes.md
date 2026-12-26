@@ -5,7 +5,7 @@ Sorts attributes without changing the uncompressed size. Sorting can increase or
 #### Options
 
 - `true` or `'alphabetical'` sorts by name, ignoring case. The `max` preset uses this setting.
-- `'frequency'` puts common attributes first and sorts ties alphabetically.
+- `'frequency'` counts occurrences across the document, puts common attributes first and sorts ties alphabetically.
 - `false` disables sorting, as in `safe` and `ampSafe`.
 
 #### Example

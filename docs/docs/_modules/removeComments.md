@@ -4,15 +4,17 @@ The default `'safe'` setting removes ordinary HTML comments. It keeps conditiona
 
 Use `'all'` to remove every HTML comment, including these markers. This can break pages that rely on them. Use `false` to keep all comments.
 
+The `max` preset uses `'all'`. If your framework relies on comment markers to hydrate server-rendered HTML, override `removeComments` before switching to `max`.
+
 #### Example
 
-With `removeComments: 'safe'`, this HTML
+Source with an ordinary comment and an excerpt marker
 
 ```html
 <div><!-- draft -->Hello<!-- more --> world</div>
 ```
 
-becomes
+Minified with `removeComments: 'safe'`
 
 ```html
 <div>Hello<!-- more --> world</div>

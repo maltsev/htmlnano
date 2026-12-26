@@ -6,7 +6,7 @@ Minifies CSS in `<style>` tags and `style` attributes with [cssnano](https://css
 npm install --save-dev cssnano postcss
 ```
 
-htmlnano skips non-CSS styles, AMP boilerplate and elements with an `integrity` attribute. If a style contains invalid CSS, htmlnano keeps it and continues with the other styles.
+htmlnano skips non-CSS styles, AMP boilerplate and elements with an `integrity` attribute.
 
 #### Options
 
@@ -23,9 +23,25 @@ await htmlnano.minify(html, {
 });
 ```
 
-The experimental `recoverSyntaxErrors: true` option can discard malformed declarations in `<style>` tags. It's off by default, even in `max`.
+If you use cssnano's `configFile`, put all your cssnano settings in that file. It applies to both stylesheets and inline attributes. cssnano doesn't allow combining a config file with inline plugin options.
 
-Use caution with cssnano's advanced preset. It can remove fonts or rename animations used by other stylesheets or JavaScript.
+#### Handling invalid CSS
+
+A syntax error in one stylesheet or attribute doesn't prevent htmlnano from optimizing the rest of the page.
+Configuration and plugin errors still fail the build.
+
+Set `minifyCss: { recoverSyntaxErrors: true }` to try removing malformed declarations from `<style>` tags.
+This experimental option is disabled in all presets. Recovered stylesheets skip [unused CSS removal](./modules#removeunusedcss).
+
+#### Advanced preset
+
+cssnano's advanced preset assumes it can see all uses of a rule. htmlnano optimizes each `<style>` block independently, so the preset can remove fonts or rename animations used by other stylesheets or JavaScript. Use it only for self-contained stylesheets.
+
+```js
+import advanced from 'cssnano/presets/advanced';
+
+await htmlnano.minify(html, { minifyCss: { preset: advanced } });
+```
 
 #### Example with the default settings
 

@@ -16,6 +16,14 @@ Pass [SVGO options](https://github.com/svg/svgo/blob/master/README.md) directly 
 await htmlnano.minify(html, { minifySvg: { multipass: false } });
 ```
 
+#### Inline SVG defaults
+
+Each SVG is optimized independently. A symbol or gradient that appears unused in one SVG may be referenced by a `<use>` element elsewhere on the page.
+For this reason, htmlnano disables `cleanupIds`, `removeUselessDefs` and `removeHiddenElems` in SVGO's `preset-default`.
+
+The `safe` and `ampSafe` presets also disable `collapseGroups` and `convertShapeToPath`.
+If you supply your own `plugins` list, check that any IDs, classes and shapes used by CSS or JavaScript survive optimization.
+
 #### Example
 
 Source:
