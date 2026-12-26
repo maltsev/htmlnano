@@ -6,6 +6,8 @@ custom_edit_url: null
 
 # Introduction
 
+Upgrading to v3? See the [v2 → v3 migration guide](/migration/v2-to-v3).
+
 Modular HTML minifier, built on top of the [PostHTML](https://github.com/posthtml/posthtml).
 Inspired by [cssnano](http://cssnano.co/).
 
