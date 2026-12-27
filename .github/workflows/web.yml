@@ -1,14 +1,48 @@
 name: Real web pages
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  schedule:
+    - cron: '17 3 * * *' # Daily at 03:17 UTC
+  workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
+  check:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      should_run: ${{ steps.history.outputs.result }}
+    steps:
+      - name: Check for previous runs on this commit
+        id: history
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRuns({
+              ...context.repo,
+              workflow_id: 'web.yml',
+              head_sha: context.sha,
+              status: 'completed',
+              per_page: 1,
+            });
+            const previous = data.workflow_runs[0];
+            if (!previous) return true;
+            if (previous.conclusion === 'success') return false;
+
+            // Retry if the previous run ended before smoke finished.
+            const { data: { jobs } } = await github.rest.actions.listJobsForWorkflowRun({
+              ...context.repo,
+              run_id: previous.id,
+            });
+            return !jobs.some(job => job.name === 'smoke' && ['success', 'failure'].includes(job.conclusion));
+
   smoke:
-    # Same-repository branches already run on push.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    needs: check
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.check.outputs.should_run == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 30 || 10 }}
     steps:
