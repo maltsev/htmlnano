@@ -104,4 +104,5 @@ You can only omit `npm run build` if you haven't changed the main code, only the
 - Presets live in `src/presets/` and list enabled module keys.
 - Add tests in `test/modules/` for new modules.
 - Update docs for new modules or preset changes. `docs/versioned_docs/` contains the docs for the released version, so don't update them unless it also applies for the currently released version.
+- Write docs for developers using htmlnano's built-in features. Assume familiarity with web development. Focus on practical examples, configuration choices and caveats that affect output. Skip implementation details unless they help users make a decision.
 - Each module should handle only its own related minifications. For example, `mergeScripts` shouldn't care about white spaces between `<script>` tags as they'll be handled by `collapseWhitespaces`.
