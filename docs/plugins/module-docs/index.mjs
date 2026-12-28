@@ -8,7 +8,7 @@ export default function moduleDocs(context) {
             return {
                 module: {
                     rules: [{
-                        test: /[/\\]050-modules\.md$/,
+                        test: /[/\\](?:050-modules|080-changelog)\.md$/,
                         include: [
                             path.join(context.siteDir, 'docs'),
                             path.join(context.siteDir, 'versioned_docs')

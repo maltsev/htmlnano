@@ -21,6 +21,14 @@ This command starts a local development server and opens up a browser window. Mo
 Add a page such as `src/pages/migration/v3-to-v4.md` and link to it from the v3 introduction when archiving v3.
 Every docs sidebar lists these pages automatically, newest first.
 
+## Changelog
+
+Edit the repository's [CHANGELOG.md](../CHANGELOG.md) to update all changelog pages.
+The docs loader expands `<!-- changelog -->` in each `080-changelog.md` at build time.
+Next shows the full file. Stable starts at the version in the root `package.json`,
+and archived docs start at the release named by their `version-*` directory.
+Keep releases newest first with headings like `## [3.8.0] - 2026-12-13`.
+
 ## Build
 
 ```console
