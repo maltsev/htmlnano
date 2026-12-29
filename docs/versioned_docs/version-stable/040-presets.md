@@ -1,134 +1,71 @@
 # Presets
 
-A preset is just an object with modules config.
+A preset groups [module settings](./modules) for a particular use case.
+You can override any of its settings in a [config file](./config) or when calling `minify()`.
 
-Currently the following presets are available:
+## Choosing a preset
 
-- [safe](https://github.com/maltsev/htmlnano/blob/master/src/presets/safe.ts) — default preset for safe minification.
-- [ampSafe](https://github.com/maltsev/htmlnano/blob/master/src/presets/ampSafe.ts) — same as `safe` but tailored for [AMP pages](https://www.ampproject.org/).
-- [max](https://github.com/maltsev/htmlnano/blob/master/src/presets/max.ts) — maximal minification (might break some pages).
+- **`safe`** (default) uses conservative optimizations intended to preserve how browsers interpret your HTML.
+- **`ampSafe`** adapts `safe` for [AMP pages](https://amp.dev/). It collapses AMP boolean attributes and disables JavaScript minification.
+- **`max`** favors smaller output. It enables more aggressive optimizations, including merging scripts and styles and removing unused CSS.
 
-## `safe` compatibility contract
-
-`safe` preserves browser-parsed HTML behavior, not the original source. It may
-simplify syntax and remove empty or redundant whitespace when the result parses
-as an equivalent HTML document or fragment.
-
-It does not guarantee preservation of `outerHTML`, attribute presence or order,
-comments removed by `removeComments: 'safe'`, or XHTML/XML serialization.
-`ampSafe` follows the same contract while keeping the output valid AMP HTML.
-
-For optional tags, `safe` uses
-`removeOptionalTags: { removeStartTags: false }`: it retains every explicit
-start tag while omitting eligible end tags. `ampSafe` inherits this conservative
-setting. `max` uses `removeOptionalTags: true`, so it may omit eligible start
-tags as well as end tags.
-
-The completed preset changes differ as follows:
-
-| Behavior | `safe` | `ampSafe` | `max` |
+| Optimization | `safe` | `ampSafe` | `max` |
 | --- | --- | --- | --- |
-| Attribute quotes | Removes optional quotes | Same as `safe` | Removes optional quotes |
-| Optional tags | End tags only | End tags only | Start and end tags |
-| Doctype normalization | Short HTML5 doctypes only | Short HTML5 doctypes only | Broad, including legacy doctypes |
-| IE conditional comments | Unchanged | Unchanged | Minifies their contents |
-| Attribute sorting | Disabled | Disabled | Alphabetical |
-| JSON attributes | Explicit opt-in | Same as `safe` | Detects objects/arrays in all `data-*` attributes |
+| [Whitespace](./modules#collapsewhitespace) | Conservative | Conservative | All |
+| [Optional tags](./modules#removeoptionaltags) | End tags | End tags | Start and end tags |
+| [Doctype normalization](./modules#normalizedoctype) | HTML5 only | HTML5 only | Includes legacy doctypes |
+| [HTML comments](./modules#removecomments) | Keep special comments | Keep special comments | Remove all |
+| [JavaScript](./modules#minifyjs) | Keep license comments | Disabled | Remove license comments |
+| [JSON](./modules#minifyjson) | Scripts | Scripts | Scripts and detected JSON in `data-*` attributes |
+| [Unused CSS removal](./modules#removeunusedcss) | Disabled | Disabled | PurgeCSS |
 
-`ampSafe` otherwise differs from `safe` by enabling AMP-specific boolean
-attribute collapsing and disabling JavaScript minification. Attribute sorting
-remains out of both safe presets because measurements on the cached benchmark
-corpus showed that it increased gzip and Brotli sizes despite leaving raw size
-unchanged.
+Even with `safe`, the source markup can change. For example, an empty `class` attribute
+may disappear and optional attribute quotes may be omitted. If your application relies
+on the presence of an attribute or compares serialized HTML, review those module settings.
 
-`max` enables lossy modules on purpose. The most visible one is
-[`removeEmptyElements`](./modules#removeemptyelements) with
-`removeWithAttributes: 'presentational'`: empty elements whose attributes are all
-presentational (`class`, `style`, `aria-hidden`) are dropped, which removes
-purely decorative markup such as carousel dots, skeleton loaders and spacers.
-Elements with an `id`, a `role`, `data-*`, event handlers and the like are kept,
-as are `<canvas>`, `<slot>`, `<iframe>`, custom elements and interactive elements
-such as `<button>` and `<a>`. Removal keeps the meaning and accessibility of the
-page intact, but `class` is also a scripting hook, so a decorative element that
-some script looks up by class will no longer be found. If you want those
-decorations back, override the module:
+## Selecting a preset
+
+Use the preset name in a config file (`"preset": "ampSafe"`) or on the command line
+(`--preset ampSafe`). In JavaScript, pass the preset object.
 
 ```js
-htmlnano.process(html, { removeEmptyElements: true }, htmlnano.presets.max);
+import { minify, presets } from 'htmlnano';
+
+const output = await minify(html, { preset: presets.ampSafe });
 ```
 
-`max` also configures [`minifyJs`](./modules#minifyjs) with `format: { comments: false }`, which drops the
-`@license`/`@preserve`/`/*!` comments Terser keeps by default. That is a legal trade-off — most JS licenses
-require the notice to be distributed with the code — so only use it when the notices are shipped elsewhere.
-To keep them:
+## Customizing a preset
+
+Before deploying with `max`, check any markup or styles that JavaScript uses at runtime.
+For example, `max` can remove an empty `<span class="dot"></span>` used by a carousel.
+PurgeCSS can also discard styles for classes that the carousel adds after the page loads.
+
+The following configuration keeps empty elements with attributes, protects a dynamically
+added class and preserves JavaScript license comments.
 
 ```js
-htmlnano.process(html, { minifyJs: { format: { comments: 'some' } } }, htmlnano.presets.max);
+const output = await minify(html, {
+    preset: presets.max,
+    removeEmptyElements: true,
+    removeUnusedCss: { tool: 'purgeCSS', safelist: ['is-active'] },
+    minifyJs: { format: { comments: 'some' } }
+});
 ```
 
-You can use them the following way:
+To reuse the same settings across projects, create a preset by extending a built-in one.
 
 ```js
-const htmlnano = require('htmlnano');
-const ampSafePreset = require('htmlnano').presets.ampSafe;
-
-htmlnano.process(html, { collapseWhitespace: 'conservative' }, ampSafePreset)
-    .then((result) => {
-        // result.html is minified
-    })
-    .catch((err) => {
-        console.error(err);
-    });
+const emailPreset = { ...presets.safe, mergeStyles: true, minifyJs: false };
+const output = await minify(html, { preset: emailPreset });
 ```
 
-You can also import presets directly:
+To run only specific modules, start with an empty preset and disable config loading.
 
 ```js
-import htmlnano from 'htmlnano';
-import ampSafe from 'htmlnano/presets/ampSafe';
-
-const result = await htmlnano.process(html, {}, ampSafe);
+const output = await minify(html, {
+    preset: {},
+    skipConfigLoading: true,
+    removeComments: 'safe',
+    collapseWhitespace: 'conservative'
+});
 ```
-
-If you skip `preset` argument, [`safe`](https://github.com/maltsev/htmlnano/blob/master/src/presets/safe.ts) is used by default.
-
-If you'd like to define your very own config without any presets pass an empty object as a preset:
-
-```js
-const htmlnano = require('htmlnano');
-const options = {
-    // Your options
-};
-
-htmlnano
-    .process(html, options, {})
-    .then(function (result) {
-        // result.html is minified
-    })
-    .catch(function (err) {
-        console.error(err);
-    });
-```
-
-You might create your own presets by starting from a built-in one:
-
-```js
-const htmlnano = require('htmlnano');
-const emailPreset = {
-    ...htmlnano.presets.safe,
-    mergeStyles: true,
-    minifyCss: {
-        safe: true
-    }
-};
-
-htmlnano.process(html, { removeComments: false }, emailPreset)
-    .then((result) => {
-        // result.html is minified
-    })
-    .catch((err) => {
-        console.error(err);
-    });
-```
-
-Feel free [to submit a PR](https://github.com/maltsev/htmlnano/issues/new) with your preset if it might be useful for other developers as well.

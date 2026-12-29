@@ -1,46 +1,19 @@
 ### custom
 
-It's also possible to pass custom modules in the minifier.
-As a function:
+Use a function or an array of functions to make changes that the built-in modules don't cover. For example, remove test IDs before publishing a page.
 
 ```js
-const options = {
-    custom: function (tree, options) {
-        // Some minification
-        return tree;
+import { minify, walkElements } from 'htmlnano';
+
+const output = await minify(html, {
+    custom(tree) {
+        walkElements(tree, element => {
+            delete element.attrs['data-testid'];
+        });
     }
-};
+});
 ```
 
-Or as a list of functions:
+Each function receives the HTML tree and the resolved module options. Use `walkElements` to visit elements or `walk` to include text and comments. A callback can edit a node in place, return `null` to remove it or return `'skip'` to leave its children untouched.
 
-```js
-const options = {
-    custom: [
-        function (tree, options) {
-            // Some minification
-            return tree;
-        },
-
-        function (tree, options) {
-            // Some other minification
-            return tree;
-        }
-    ]
-};
-```
-
-htmlnano's options are passed to your custom plugin by the second parameter `options`.
-
-Custom functions may be asynchronous. If a custom function returns a `Promise`, htmlnano awaits it before running the next custom function:
-
-```js
-const options = {
-    custom: async function (tree, options) {
-        await someAsyncMinification(tree);
-        return tree;
-    }
-};
-```
-
-Errors thrown (or rejected promises) from a custom function propagate to the caller of `htmlnano.process()` and are not swallowed.
+Custom functions run in the order you provide them. They can modify the tree in place or return a replacement tree. htmlnano waits for each async function to finish and propagates errors to the caller of `minify()`.

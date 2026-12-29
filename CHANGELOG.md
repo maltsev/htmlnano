@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [4.0.0] - 2026-12-29
+
+See the [v3 to v4 migration guide](https://htmlnano.netlify.app/migration/v3-to-v4). CLI commands are unchanged.
+
+### Breaking changes
+
+* Replace `htmlnano.process()` with the named export `minify(html, options)`. It resolves to an HTML string.
+* Drop PostHTML plugin support. Custom modules now use htmlnano’s own tree format.
+* CSS minification now requires `cssnano@10` and `postcss@^8.5.35`. PurgeCSS users need `purgecss@9`.
+* Comment patterns and callbacks now receive only the comment body.
+* Rename `'agressive'` to `'aggressive'` in `minifyAttributes.redundantWhitespaces`.
+
+### Added
+
+* Work directly with HTML trees using `parse()`, `walk()`, `walkElements()`, `minifyTree()`, and `render()`.
+
 ## [3.8.0] - 2026-12-13
 
 ### Changed
@@ -576,6 +592,7 @@ Otherwise, you have to adapt the config according to the new [PurgeCSS@3](https:
 
 * Remove attributes that contains only white spaces.
 
+[4.0.0]: https://github.com/maltsev/htmlnano/compare/3.8.0...4.0.0
 [3.8.0]: https://github.com/maltsev/htmlnano/compare/3.7.0...3.8.0
 [3.7.0]: https://github.com/maltsev/htmlnano/compare/3.6.1...3.7.0
 [3.6.1]: https://github.com/maltsev/htmlnano/compare/3.6.0...3.6.1
