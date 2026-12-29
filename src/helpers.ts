@@ -59,9 +59,9 @@ export function isConditionalComment(content: string) {
     return clean.startsWith('[if') || clean === '<![endif]';
 }
 
-// Text-only transforms would discard CDATA or serialized markup when replacing the element's content.
+// Replacing text must not discard markup, including nested SVG elements.
 export function hasOpaqueChildren(node: HtmlElement): boolean {
-    return node.children.some(child => child.type === 'cdata' || child.type === 'raw');
+    return node.children.some(child => child.type !== 'text');
 }
 
 export function isStyleNode(node: HtmlElement) {

@@ -87,6 +87,30 @@ describe('htmlnano parser', () => {
         expect(htmlnano.render(parse(xml, { xmlMode: true }))).toBe('<iframe><b></b></iframe>');
     });
 
+    it('treats the rest of the document as plaintext even with a slash on the start tag', () => {
+        const tail = 'a</plaintext></div><!-- literal --><b>  x  </b>';
+        const nodes = parse('<div><PLAINTEXT/>' + tail);
+        expect(nodes[0]).toMatchObject({
+            children: [{ tag: 'PLAINTEXT', children: [{ type: 'text', value: tail }] }]
+        });
+        expect(htmlnano.render(nodes)).toBe('<div><PLAINTEXT>' + tail);
+        expect(htmlnano.render(parse('<div><plaintext>'))).toBe('<div><plaintext>');
+    });
+
+    it('keeps closing tags outside HTML plaintext mode', () => {
+        const xml = '<root><plaintext>x</plaintext></root>';
+        expect(htmlnano.render(parse(xml, { xmlMode: true }))).toBe(xml);
+        const svg = '<svg><plaintext>x</plaintext></svg>';
+        expect(htmlnano.render(parse(svg))).toBe(svg);
+        const siblings = '<div><plaintext></plaintext><b>x</b></div>';
+        expect(htmlnano.render(parse('<div><plaintext/><b>x</b></div>', { recognizeSelfClosing: true }))).toBe(siblings);
+    });
+
+    it('keeps markup mixed with SVG code during text-only minification', async () => {
+        const input = '<svg><script>log(1);<desc>keep</desc></script><style>a { color: red }<!--keep--></style></svg>';
+        expect(await htmlnano.minify(input, { preset: {}, minifyJs: true, minifyCss: true })).toBe(input);
+    });
+
     it('supports self-closing tags and CDATA in XML mode', () => {
         expect(parse('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
             { type: 'element', namespace: 'xml', tag: 'X', attrs: {}, children: [] }, { type: 'element', namespace: 'xml', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }
@@ -115,6 +139,13 @@ describe('htmlnano parser', () => {
                 { name: /^!custom$/, start: '[', end: ']' }
             ]
         })).toEqual([{ type: 'raw', value: '<?PHP echo 1?>' }, { type: 'element', tag: 'div', attrs: {}, children: [{ type: 'raw', value: '[!custom x]' }] }]);
+    });
+
+    it('distinguishes directives from comments with the same body', () => {
+        const input = '<!--?php x?--><?php x?><!--custom x--><!custom x>';
+        expect(htmlnano.render(parse(input, {
+            directives: [{ name: '?php', start: '<', end: '>' }]
+        }))).toBe('<!--?php x?--><?php x?><!--custom x-->');
     });
 
     it('counts CR, LF and CRLF as one line break each', () => {

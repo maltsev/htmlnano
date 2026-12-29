@@ -68,7 +68,7 @@ export function render(
 ): string {
     let html = '';
 
-    function emit(current: HtmlNode): void {
+    function emit(current: HtmlNode, atEnd: boolean): void {
         switch (current.type) {
             case 'comment':
                 html += '<!--' + current.value + '-->';
@@ -99,16 +99,23 @@ export function render(
             }
         }
         onContentStart?.(current, html.length);
-        for (const child of children) emit(child);
-        if (!single && !serialization?.selfClosing && !serialization?.omitEndTag) {
+        emitNodes(children, atEnd);
+        // HTML plaintext consumes all remaining source, including apparent
+        // end tags for itself and its ancestors. Never synthesize them again.
+        if (atEnd && !options.xmlMode && namespaceOf(current) === 'html' && asciiLowercase(tag) === 'plaintext') {
+            inPlaintext = true;
+        }
+        if (!inPlaintext && !single && !serialization?.selfClosing && !serialization?.omitEndTag) {
             html += '</' + tag + '>';
         }
     }
 
-    if (Array.isArray(node)) {
-        for (const child of node) emit(child);
-    } else {
-        emit(node);
+    function emitNodes(nodes: HtmlNode[], atEnd: boolean) {
+        for (let i = 0; i < nodes.length; i++) emit(nodes[i], atEnd && i === nodes.length - 1);
     }
+
+    let inPlaintext = false;
+    if (Array.isArray(node)) emitNodes(node, true);
+    else emit(node, true);
     return html;
 }

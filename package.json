@@ -94,7 +94,7 @@
     "commander": "^15.1.0",
     "cosmiconfig": "^10.0.1",
     "entities": "^9.0.0",
-    "htmlparser2": "^11.0.0",
+    "htmlparser2": "^12.0.0",
     "parse5": "^8.1.1",
     "tinyglobby": "^0.2.17"
   },

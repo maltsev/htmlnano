@@ -4,7 +4,6 @@ export const voidElements: ReadonlySet<string> = new Set([
     'img', 'input', 'keygen', 'link', 'meta', 'param', 'source', 'track', 'wbr'
 ]);
 
-// htmlparser2 already tokenizes script, style, title and textarea as text.
 export const literalContent: ReadonlySet<string> = new Set(['iframe', 'xmp', 'noembed', 'noframes']);
 
 // Noscript also contains literal text when scripting is enabled.
