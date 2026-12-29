@@ -180,7 +180,6 @@ describe('minifyJs', () => {
             const html = `<script>var payload = "${payload}";</script><p>after</p>`;
             const result = await minify(html, {
                 preset: {},
-                // eslint-disable-next-line camelcase -- Terser format option name
                 minifyJs: { format: { inline_script: false } }
             });
             expect(result).toBe(html);
@@ -422,7 +421,6 @@ describe('minifyJs', () => {
         return init(
             `<a onclick="f('s')"></a>`,
             `<a onclick="f('s');"></a>`,
-            // eslint-disable-next-line camelcase -- Terser format option name
             { minifyJs: { format: { quote_style: 1 } } }
         );
     });

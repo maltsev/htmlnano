@@ -26,12 +26,13 @@ Follow the notes below to run builds/tests and match the existing style.
 
 `npm run lint`:
 
-- Uses `eslint --fix .` (auto-fixes where possible).
-- ESLint also lints and formats YAML and Markdown files.
+- Runs Biome lint with safe fixes for JavaScript, TypeScript, Markdown, and YAML, then formats workflow YAML.
+- Also runs jscpd and Knip.
+- Use `npm run format` separately to format all included files, including Markdown.
 
 `npm test`:
 
-- `pretest` runs lint + compile.
+- `pretest` runs lint, compile, and type checks.
 - `test` runs mocha with SWC/TypeScript:
   `mocha --timeout 5000 --require @swc-node/register --recursive --check-leaks --globals addresses 'test/**/*.ts'`.
 
@@ -57,20 +58,20 @@ You can only omit `npm run build` if you haven't changed the main code, only the
 
 ### Formatting
 
-- Rely on eslint doing formatting.
+- Use Biome on edited files with `npx biome format --write <file>`.
 - Tabs are allowed in `test/**/*` (fixtures), otherwise avoid tabs.
 
 ### Imports
 
 - Use ESM syntax everywhere.
 - Use `import type` for type-only imports; keep type imports at the top-level
-  when possible (`import-x/consistent-type-specifier-style: prefer-top-level`).
+  when possible (`useImportType` with `separatedType`).
 - Avoid unused imports; `_`-prefixed args/vars are allowed but should be rare.
 - For local relative imports in TS, follow existing `.js` extension usage (required for ESM output).
 
 ### Naming
 
-- `camelCase` for variables/properties (ESLint `camelcase` enforced).
+- `camelCase` for variables/properties.
 - Use clear, descriptive module names that match preset keys.
 - File names are lowercase with optional dashes or camel case.
 - Use named function instead of constants (e.g., `function foob() { }` instead of `const foob = () => {}`).
@@ -86,16 +87,16 @@ You can only omit `npm run build` if you haven't changed the main code, only the
 ### Error Handling
 
 - Throw `Error`/`TypeError` for invalid states (see `src/index.ts`).
-- `@typescript-eslint/only-throw-error` is enabled but allows rethrowing.
+- Biome checks thrown values with `useThrowOnlyError`.
 - When optional dependencies are missing, warn and continue if the option
   `skipInternalWarnings` is set to `true`.
 
 ### Linting Rules to Note
 
-- Unused imports are errors (`unused-imports/no-unused-imports`).
-- `@typescript-eslint/no-explicit-any` is a warning (avoid unless needed).
+- Unused imports are errors (`noUnusedImports`).
+- `noExplicitAny` is a warning (avoid unless needed).
 - Exhaustive switch checks enforced.
-- Namespace usage is allowed (`@typescript-eslint/no-namespace: off`).
+- Namespace usage is allowed.
 
 ## Project Conventions
 

@@ -1,0 +1,135 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**/*.{js,mjs,ts,mts,cts,md,yml,yaml}",
+      "!src/_modules/example.ts",
+      "!test.mjs",
+      "!!docs/versioned_docs"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 4,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "none",
+      "arrowParentheses": "asNeeded",
+      "operatorLinebreak": "before"
+    }
+  },
+  "yaml": {
+    "formatter": {
+      "indentWidth": 2,
+      "quoteStyle": "single"
+    }
+  },
+  "markdown": {
+    "formatter": {
+      "indentWidth": 2,
+      "formatEmbeds": false
+    }
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error"
+      },
+      "style": {
+        "useThrowOnlyError": "error",
+        "useImportType": {
+          "level": "error",
+          "options": {
+            "style": "separatedType"
+          }
+        },
+        "noNonNullAssertion": "off",
+        "useTemplate": "off",
+        "useNodejsImportProtocol": "off"
+      },
+      "suspicious": {
+        "noExplicitAny": "warn",
+        "noRedundantUseStrict": "off",
+        "noConfusingVoidType": "off",
+        "noPrototypeBuiltins": "off",
+        "noAssignInExpressions": "off",
+        "useIterableCallbackReturn": "off"
+      },
+      "nursery": {
+        "useExhaustiveSwitchCases": "error",
+        "useConsistentHeadingLevel": "error",
+        "useFencedCodeLanguage": "error",
+        "useSingleTopLevelHeading": "error",
+        "noDuplicateTypeConstituents": "error",
+        "noRedundantTypeConstituents": "error"
+      },
+      "complexity": {
+        "useArrowFunction": "off",
+        "noUselessContinue": "off",
+        "useLiteralKeys": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.{js,mjs}"],
+      "linter": { "rules": { "correctness": { "noUndeclaredVariables": "error" } } }
+    },
+    {
+      "includes": [
+        "**/*.{ts,mts,cts}"
+      ],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noUnsafeMemberAccess": "error",
+            "noUnsafeReturn": "error",
+            "noUnsafeUnaryMinus": "error",
+            "noUnsafePlusOperands": "error",
+            "useAwaitThenable": "error",
+            "noMisusedPromises": "error",
+            "noFloatingPromises": "error",
+            "usePromiseRejectErrors": "error",
+            "noUselessTypeAssertion": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "test/htmlnano.ts"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExportsInTest": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "off",
+            "noUnusedFunctionParameters": "off"
+          }
+        }
+      }
+    }
+  ]
+}

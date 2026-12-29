@@ -1,5 +1,4 @@
 .gitignore
-.eslintrc
 node_modules/
 npm-debug.log
 /lib/modules/example.js

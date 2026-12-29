@@ -1,4 +1,3 @@
-/* eslint-disable camelcase -- the GitHub REST API takes snake_case parameters */
 'use strict';
 
 const MERGE_METHOD = 'merge';
