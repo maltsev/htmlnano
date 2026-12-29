@@ -1,6 +1,8 @@
 name: Real web pages
 
 on:
+  push:
+    branches: ['**']
   schedule:
     - cron: '17 3 * * *' # Daily at 03:17 UTC
   workflow_dispatch: {}
@@ -17,7 +19,7 @@ jobs:
     outputs:
       should_run: ${{ steps.history.outputs.result }}
     steps:
-      - name: Check for previous runs on this commit
+      - name: Check for previous daily runs on this commit
         id: history
         uses: actions/github-script@v9
         with:
@@ -25,6 +27,7 @@ jobs:
             const { data } = await github.rest.actions.listWorkflowRuns({
               ...context.repo,
               workflow_id: 'web.yml',
+              event: 'schedule',
               head_sha: context.sha,
               status: 'completed',
               per_page: 1,
@@ -33,18 +36,19 @@ jobs:
             if (!previous) return true;
             if (previous.conclusion === 'success') return false;
 
-            // Retry if the previous run ended before smoke finished.
+            // Retry if the previous run ended before the full test finished.
             const { data: { jobs } } = await github.rest.actions.listJobsForWorkflowRun({
               ...context.repo,
               run_id: previous.id,
             });
-            return !jobs.some(job => job.name === 'smoke' && ['success', 'failure'].includes(job.conclusion));
+            return !jobs.some(job => job.name === 'full' && ['success', 'failure'].includes(job.conclusion));
 
-  smoke:
+  test:
+    name: ${{ github.event_name == 'push' && 'smoke' || 'full' }}
     needs: check
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.check.outputs.should_run == 'true') }}
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.check.outputs.should_run == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 30 || 10 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 10 || 30 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,4 +59,4 @@ jobs:
       - run: npm install
       - run: node --test scripts/check-page.test.mjs
       - name: Test live pages
-        run: node scripts/test-web.mjs ${{ github.event_name == 'workflow_dispatch' && '--full' || '' }}
+        run: node scripts/test-web.mjs ${{ github.event_name != 'push' && '--full' || '' }}
