@@ -19,7 +19,7 @@ This command starts a local development server and opens up a browser window. Mo
 ## Migration guides
 
 Add a page such as `src/pages/migration/v3-to-v4.md` and link to it from the v3 introduction when archiving v3.
-Every docs sidebar lists these pages automatically, newest first.
+Next lists all guides automatically, newest first. Stable and archived sidebars include a guide once the major version it targets is released in the root `package.json`.
 
 ## Changelog
 

@@ -12,10 +12,15 @@ async function sidebarItemsGenerator(args) {
         return items;
     }
 
+    const isNext = args.version.versionName === 'current';
+    const releasedMajor = Number.parseInt(version, 10);
     const guides = readdirSync(path.join(__dirname, 'src/pages/migration'))
-        .filter(file => /^v\d+-to-v\d+\.md$/.test(file))
+        .filter(file => {
+            const match = /^v\d+-to-v(\d+)\.md$/.exec(file);
+            return match && (isNext || Number(match[1]) <= releasedMajor);
+        })
         .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
-        .map((file) => {
+        .map(file => {
             const slug = path.basename(file, '.md');
             return { type: 'link', label: slug.replace('-to-', ' → '), href: `/migration/${slug}` };
         });
@@ -39,10 +44,7 @@ module.exports = {
     organizationName: 'maltsev',
     projectName: 'htmlnano',
     trailingSlash: false,
-    plugins: [
-        'docusaurus-plugin-goatcounter',
-        require.resolve('./plugins/module-docs/index.mjs')
-    ],
+    plugins: ['docusaurus-plugin-goatcounter', require.resolve('./plugins/module-docs/index.mjs')],
     themeConfig: {
         image: 'logo.png',
         navbar: {
