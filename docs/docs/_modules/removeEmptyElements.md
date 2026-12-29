@@ -24,6 +24,9 @@ everything from a `plaintext` start tag to the end of the document.
 Void elements (like `<img>` or `<br>`) are never removed, and neither are elements that
 keep doing their job while empty, whatever `removeWithAttributes` says:
 
+- `dt`, `dd`, `rt`, `summary` — removing one can leave a `dl`, `ruby` or `details`
+  element without a required child.
+- `progress` — even an empty `<progress></progress>` displays an indeterminate progress bar.
 - `td`, `th`, `tr`, `caption`, `colgroup` — they hold a position in the table grid.
   Dropping an empty cell shifts every following cell of the row into the wrong column.
 - `textarea`, `select`, `option` — form controls that are submitted and scripted while
@@ -47,7 +50,7 @@ tree contributes nothing to it once it's empty.
 On top of the elements that are never removed, this mode also keeps custom elements —
 any tag with a dash in it, like `<my-widget class="widget"></my-widget>`, which builds
 its own content once the element definition is upgraded — and the interactive elements
-`a`, `button`, `details`, `label` and `summary`, whose icon is often drawn by CSS while
+`a`, `button`, `details` and `label`, whose icon is often drawn by CSS while
 a script binds the behaviour through the very class that would allow the removal
 (`<button class="hamburger-menu"></button>`). Note that `removeWithAttributes: true`
 doesn't make either exception: it removes every empty element except the ones listed

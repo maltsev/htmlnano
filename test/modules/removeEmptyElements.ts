@@ -210,6 +210,16 @@ describe('removeEmptyElements', () => {
         );
     });
 
+    it('should keep required children and empty progress bars in every removal mode', async () => {
+        const html =
+            '<dl><dt>a</dt><dd></dd></dl><dl><dt></dt><dd>a</dd></dl>'
+            + '<ruby>a<rt></rt></ruby><details><summary></summary>a</details>'
+            + '<p>Loading <progress></progress></p>';
+        for (const removeEmptyElements of removalModes) {
+            await init(html, html, { removeEmptyElements });
+        }
+    });
+
     it('should keep empty table cells, rows and captions', () => {
         const html = '<table><caption></caption><colgroup></colgroup>'
             + '<tr><td>1</td><td></td><td>3</td></tr><tr></tr></table>';

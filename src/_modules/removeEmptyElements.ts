@@ -41,7 +41,9 @@ const presentationalAttributes = ['class', 'style', 'aria-hidden'];
  * an empty row shifts the rows below it. `<caption>` and `<colgroup>` are part of
  * the same structure. `<textarea>`, `<option>` and `<select>` are form controls
  * that are submitted and scripted while empty — an empty `<textarea>` is simply
- * one the user hasn't typed into yet. The rest render or are painted by something
+ * one the user hasn't typed into yet. Removing an empty `<dt>`, `<dd>`, `<rt>` or
+ * `<summary>` can leave its parent without a required child. An empty `<progress>`
+ * still displays a progress bar. The rest render or are painted by something
  * other than their markup: `<canvas>` by scripts, `<iframe>` by a nested document,
  * `<audio>`/`<video>`/`<object>` by an external resource, `<slot>` by the light DOM
  * projected into it.
@@ -51,11 +53,16 @@ const meaningfulWhenEmptyElements = new Set([
     'canvas',
     'caption',
     'colgroup',
+    'dd',
+    'dt',
     'iframe',
     'object',
     'option',
+    'progress',
+    'rt',
     'select',
     'slot',
+    'summary',
     'td',
     'textarea',
     'th',
@@ -71,13 +78,7 @@ const meaningfulWhenEmptyElements = new Set([
  * very class, so removing them breaks function rather than just looks. A truly
  * bare `<a></a>` is still removable under `removeWithAttributes: true`.
  */
-const interactiveElements = new Set([
-    'a',
-    'button',
-    'details',
-    'label',
-    'summary'
-]);
+const interactiveElements = new Set(['a', 'button', 'details', 'label']);
 
 function normalizeOptions(moduleOptions: RemoveEmptyElementsConfig): NormalizedOptions {
     if (typeof moduleOptions === 'object' && moduleOptions) {
