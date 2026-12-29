@@ -1,5 +1,5 @@
 import { expect } from 'expect';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parse, render } from '../../dist/index.mjs';
 import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
