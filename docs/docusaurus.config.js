@@ -89,6 +89,10 @@ module.exports = {
                         stable: {
                             label: version
                         },
+                        '3.8.0': {
+                            label: '3.8.0 (legacy)',
+                            banner: 'unmaintained'
+                        },
                         '2.1.5': {
                             label: '2.1.5 (legacy)',
                             banner: 'unmaintained'
