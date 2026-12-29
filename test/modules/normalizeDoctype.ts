@@ -1,9 +1,10 @@
+import { createContext } from '../../src/context.ts';
 import { init } from '../htmlnano.ts';
 import { expect } from 'expect';
 import { parse, serialize } from 'parse5';
-import { render } from 'posthtml-render';
-import normalizeDoctypeModule from '../../src/_modules/normalizeDoctype.ts';
-import type { PostHTMLTreeLike } from '../../src/types.ts';
+import { render } from '../../dist/index.mjs';
+import { normalizeDoctypeModule } from '../../src/_modules/normalizeDoctype.ts';
+import type { HtmlTree } from '../../src/types.ts';
 
 describe('normalizeDoctype', () => {
     describe('true', () => {
@@ -94,9 +95,8 @@ describe('normalizeDoctype', () => {
             );
         });
 
-        it('should not treat an XML declaration as a doctype (posthtml drops the XML declaration itself)', () => {
-            // The module leaves `<?xml ...?>` alone; posthtml's own renderer does
-            // not emit the XML declaration, so only the doctype gets normalized.
+        it('should not treat an XML declaration as a doctype', () => {
+            // The default parser discards XML declarations.
             return init(
                 '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html></html>',
                 '\n<!doctype html><html></html>',
@@ -106,77 +106,77 @@ describe('normalizeDoctype', () => {
     });
 
     describe('html5', () => {
-        const cases: Array<{ name: string; input: PostHTMLTreeLike; expected: unknown }> = [
+        const cases: Array<{ name: string; input: HtmlTree; expected: unknown }> = [
             {
                 name: 'canonical lowercase input',
-                input: ['<!doctype html>'] as PostHTMLTreeLike,
-                expected: ['<!doctype html>']
+                input: [{ type: 'doctype', value: '<!doctype html>' }],
+                expected: [{ type: 'doctype', value: '<!doctype html>' }]
             },
             {
                 name: 'uppercase and mixed-case input',
-                input: ['<!DoCtYpE HtMl>'] as PostHTMLTreeLike,
-                expected: ['<!doctype html>']
+                input: [{ type: 'doctype', value: '<!DoCtYpE HtMl>' }],
+                expected: [{ type: 'doctype', value: '<!doctype html>' }]
             },
             {
                 name: 'extra allowed ASCII whitespace',
-                input: ['<!DOCTYPE \t\n\f\r html \t\n\f\r>'] as PostHTMLTreeLike,
-                expected: ['<!doctype html>']
+                input: [{ type: 'doctype', value: '<!DOCTYPE \t\n\f\r html \t\n\f\r>' }],
+                expected: [{ type: 'doctype', value: '<!doctype html>' }]
             },
             {
                 name: 'about:legacy-compat doctype',
-                input: ['<!DOCTYPE html SYSTEM "about:legacy-compat">'] as PostHTMLTreeLike,
-                expected: ['<!DOCTYPE html SYSTEM "about:legacy-compat">']
+                input: [{ type: 'doctype', value: '<!DOCTYPE html SYSTEM "about:legacy-compat">' }],
+                expected: [{ type: 'doctype', value: '<!DOCTYPE html SYSTEM "about:legacy-compat">' }]
             },
             {
                 name: 'HTML 4.01 doctype',
-                input: ['<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">'] as PostHTMLTreeLike,
-                expected: ['<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">']
+                input: [{ type: 'doctype', value: '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">' }],
+                expected: [{ type: 'doctype', value: '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">' }]
             },
             {
                 name: 'XHTML doctype',
-                input: ['<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">'] as PostHTMLTreeLike,
-                expected: ['<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">']
+                input: [{ type: 'doctype', value: '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">' }],
+                expected: [{ type: 'doctype', value: '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">' }]
             },
             {
                 name: 'quirks-triggering doctype',
-                input: ['<!DOCTYPE HTML PUBLIC "-//W3O//DTD W3 HTML Strict 3.0//EN//">'] as PostHTMLTreeLike,
-                expected: ['<!DOCTYPE HTML PUBLIC "-//W3O//DTD W3 HTML Strict 3.0//EN//">']
+                input: [{ type: 'doctype', value: '<!DOCTYPE HTML PUBLIC "-//W3O//DTD W3 HTML Strict 3.0//EN//">' }],
+                expected: [{ type: 'doctype', value: '<!DOCTYPE HTML PUBLIC "-//W3O//DTD W3 HTML Strict 3.0//EN//">' }]
             },
             {
                 name: 'malformed doctype',
-                input: ['<!DOCTYPE html PUBLIC>'] as PostHTMLTreeLike,
-                expected: ['<!DOCTYPE html PUBLIC>']
+                input: [{ type: 'doctype', value: '<!DOCTYPE html PUBLIC>' }],
+                expected: [{ type: 'doctype', value: '<!DOCTYPE html PUBLIC>' }]
             },
             {
                 name: 'non-doctype string containing doctype markup',
-                input: ['prefix <!DOCTYPE html> suffix'] as PostHTMLTreeLike,
-                expected: ['prefix <!DOCTYPE html> suffix']
+                input: [{ type: 'text', value: 'prefix <!DOCTYPE html> suffix' }],
+                expected: [{ type: 'text', value: 'prefix <!DOCTYPE html> suffix' }]
             },
             {
                 name: 'nested doctype-like string',
-                input: [{ tag: 'div', content: ['<!DOCTYPE html>'] }] as PostHTMLTreeLike,
-                expected: [{ tag: 'div', content: ['<!DOCTYPE html>'] }]
+                input: [{ type: 'element', tag: 'div', attrs: {}, children: [{ type: 'doctype', value: '<!DOCTYPE html>' }] }],
+                expected: [{ type: 'element', tag: 'div', attrs: {}, children: [{ type: 'doctype', value: '<!DOCTYPE html>' }] }]
             },
             {
                 name: 'XML declaration',
-                input: ['<?xml version="1.0" encoding="UTF-8"?>'] as PostHTMLTreeLike,
-                expected: ['<?xml version="1.0" encoding="UTF-8"?>']
+                input: [{ type: 'text', value: '<?xml version="1.0" encoding="UTF-8"?>' }],
+                expected: [{ type: 'text', value: '<?xml version="1.0" encoding="UTF-8"?>' }]
             }
         ];
 
         for (const { name, input, expected } of cases) {
-            it(`handles ${name}`, () => {
-                const result = normalizeDoctypeModule.default!(input, {}, 'html5');
+            it(`handles ${name}`, async () => {
+                await normalizeDoctypeModule('html5', createContext()).run!(input);
 
-                expect(result).toStrictEqual(expected);
+                expect(input).toStrictEqual(expected);
             });
         }
     });
 
     for (const mode of [true, 'html5'] as const) {
         describe(`${mode} boundaries`, () => {
-            // A custom parser or an earlier plugin may put a declaration and
-            // other content in the same string node.
+            // A custom parser or a custom module may put a declaration and
+            // other content in the same doctype node.
             const cases = [
                 { name: 'trailing text', input: '<!DOCTYPE html>text' },
                 { name: 'trailing markup', input: '<!DOCTYPE html><script>alert(1)</script>' },
@@ -186,22 +186,22 @@ describe('normalizeDoctype', () => {
             ];
 
             for (const { name, input } of cases) {
-                it(`should preserve a string containing ${name}`, () => {
-                    const tree = [input] as PostHTMLTreeLike;
-                    const result = normalizeDoctypeModule.default!(tree, {}, mode);
+                it(`should preserve a string containing ${name}`, async () => {
+                    const tree: HtmlTree = [{ type: 'doctype', value: input }];
+                    await normalizeDoctypeModule(mode, createContext()).run!(tree);
 
-                    expect(result).toBe(tree);
-                    expect(result).toStrictEqual([input]);
+                    expect(tree).toStrictEqual([{ type: 'doctype', value: input }]);
                 });
             }
 
-            it('should not activate markup following an unfinished declaration in a supplied tree', () => {
-                const tree = [
-                    '<!DOCTYPE html',
-                    { tag: 'script', content: ['alert(1)'] }
-                ] as PostHTMLTreeLike;
+            it('should not activate markup following an unfinished declaration in a supplied tree', async () => {
+                const tree: HtmlTree = [
+                    { type: 'doctype', value: '<!DOCTYPE html' },
+                    { type: 'element', tag: 'script', attrs: {}, children: [{ type: 'text', value: 'alert(1)' }] }
+                ];
                 const original = render(tree);
-                const normalized = render(normalizeDoctypeModule.default!(tree, {}, mode));
+                await normalizeDoctypeModule(mode, createContext()).run!(tree);
+                const normalized = render(tree);
 
                 expect(normalized).toBe(original);
                 expect(serialize(parse(normalized))).toBe(

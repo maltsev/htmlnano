@@ -3,7 +3,7 @@
 [![npm version](https://badge.fury.io/js/htmlnano.svg)](http://badge.fury.io/js/htmlnano)
 ![CI](https://github.com/maltsev/htmlnano/actions/workflows/ci.yml/badge.svg)
 
-Modular HTML minifier, built on top of the [PostHTML](https://github.com/posthtml/posthtml). Inspired by [cssnano](https://github.com/cssnano/cssnano).
+Modular HTML minifier. Inspired by [cssnano](https://github.com/cssnano/cssnano).
 
 ## Documentation
 
@@ -16,29 +16,20 @@ npm install htmlnano
 ```
 
 ```js
-const htmlnano = require('htmlnano');
-const options = {
-    removeEmptyAttributes: false, // Disable the module "removeEmptyAttributes"
-    collapseWhitespace: 'conservative' // Pass options to the module "collapseWhitespace"
-};
-// posthtml, posthtml-render, and posthtml-parse options
-const postHtmlOptions = {
-    sync: true, // https://github.com/posthtml/posthtml#usage
-    lowerCaseTags: true, // https://github.com/posthtml/posthtml-parser#options
-    quoteAllAttributes: false, // https://github.com/posthtml/posthtml-render#options
-};
+import { minify, presets } from 'htmlnano';
 
-htmlnano
-    // "preset" arg might be skipped (see "Presets" section below for more info)
-    // "postHtmlOptions" arg might be skipped
-    .process(html, options, preset, postHtmlOptions)
-    .then(function (result) {
-        // result.html is minified
-    })
-    .catch(function (err) {
-        console.error(err);
-    });
+const output = await minify(input, {
+    preset: presets.max,
+    collapseWhitespace: 'aggressive',
+    minifyJs: false
+});
 ```
+
+For the default safe preset, call `await minify(input)`. To work with a plain
+tree, use `parse(input)`, then `await minifyTree(tree, options)` and
+`render(tree, renderOptions)`. See [Usage](docs/docs/020-usage.md) for matching render settings.
+The renderer accepts `quoteAllAttributes`, `quoteStyle` (0 for automatic, 1 for single, 2 for double), `replaceQuote`, `singleTags` and `closingSingleTag`.
+It preserves raw text and character references, so use it with parsed markup you trust.
 
 Also, you can use it as CLI tool:
 
@@ -56,7 +47,7 @@ node_modules/.bin/htmlnano "dist/**/*.html" --output-dir minified
 node_modules/.bin/htmlnano "dist/**/*.html" --in-place
 ```
 
-More usage examples (PostHTML, CLI, Webpack): <https://htmlnano.netlify.app/usage>
+More usage examples (CLI, Webpack): <https://htmlnano.netlify.app/usage>
 
 ## Benchmarks
 

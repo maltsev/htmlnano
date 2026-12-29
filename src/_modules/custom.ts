@@ -1,25 +1,16 @@
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLTreeLike } from '../types';
+import type { ModuleSettings } from './index.js';
+import { prepareTree } from '../parser.js';
+import type { HtmlnanoModule } from '../types.js';
 
-type CustomModule = (tree: PostHTMLTreeLike, options: Partial<HtmlnanoOptions>) => PostHTMLTreeLike | Promise<PostHTMLTreeLike>;
-
-/** Meta-module that runs custom modules */
-const mod: HtmlnanoModule<CustomModule[]> = {
-    default: async function custom(tree, options, customModules) {
-        if (!customModules) {
-            return tree;
-        }
-
-        if (!Array.isArray(customModules)) {
-            customModules = [customModules];
-        }
-
-        for (const customModule of customModules) {
-            if (customModule) {
-                tree = await customModule(tree, options);
+/** Custom plugins run sequentially and may replace the root array. */
+export const customModule: HtmlnanoModule<ModuleSettings<'custom'>> = (plugins, context) => ({
+    async run(tree) {
+        for (const plugin of Array.isArray(plugins) ? plugins : [plugins]) {
+            if (plugin) {
+                tree = await plugin(tree, context.options, context) ?? tree;
+                prepareTree(tree, context.parserOptions);
             }
         }
-
         return tree;
     }
-};
-export default mod;
+});

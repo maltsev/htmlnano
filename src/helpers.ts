@@ -1,5 +1,8 @@
-import type PostHTML from 'posthtml';
-import type { PostHTMLNodeLike } from './types';
+import { asciiLowercase, getTagName, attributeKey } from './names';
+import { walk } from './tree';
+import type { HtmlComment, HtmlElement, HtmlNode, HtmlTree } from './types.js';
+
+export { getTagName };
 
 const ampBoilerplateAttributes = [
     'amp-boilerplate',
@@ -21,42 +24,52 @@ export function hasOwn(object: object, key: PropertyKey): boolean {
     return Object.prototype.hasOwnProperty.call(object, key);
 }
 
-export function getTagName(node: PostHTMLNodeLike | null | undefined): string {
-    return node && typeof node === 'object' && typeof node.tag === 'string'
-        ? node.tag.toLowerCase()
-        : '';
+/** Returning undefined leaves the original attribute untouched. */
+export function transformStringAttributes(
+    tree: HtmlTree,
+    transform: (value: string, name: string, node: HtmlElement) => string | undefined
+): void {
+    walk(tree, (node) => {
+        if (node.type !== 'element') return node;
+
+        for (const [name, value] of Object.entries(node.attrs)) {
+            if (typeof value !== 'string') continue;
+            const replacement = transform(value, name, node);
+            if (replacement !== undefined) node.attrs[name] = replacement;
+        }
+        return node;
+    });
 }
 
-export function isAmpBoilerplate(node: PostHTML.Node) {
-    if (!node.attrs) {
-        return false;
-    }
+export function isAmpBoilerplate(node: HtmlElement) {
     for (const attr of ampBoilerplateAttributes) {
-        if (hasOwn(node.attrs, attr)) {
+        if (hasOwn(node.attrs, attributeKey(node, attr))) {
             return true;
         }
     }
     return false;
 }
 
-export function isComment(content: PostHTMLNodeLike | null) {
-    if (typeof content === 'string') {
-        return content.trim().startsWith('<!--');
-    }
-    return false;
+export function isComment(node: HtmlNode | null | undefined): node is HtmlComment {
+    return node?.type === 'comment';
 }
 
 export function isConditionalComment(content: string) {
-    const clean = (content || '').trim();
-    return clean.startsWith('<!--[if') || clean === '<!--<![endif]-->';
+    const clean = content.trim();
+    return clean.startsWith('[if') || clean === '<![endif]';
 }
 
-export function isStyleNode(node: PostHTML.Node) {
-    return node.tag === 'style' && !isAmpBoilerplate(node) && 'content' in node && node.content && node.content.length > 0;
+// Text-only transforms would discard CDATA or serialized markup when replacing the element's content.
+export function hasOpaqueChildren(node: HtmlElement): boolean {
+    return node.children.some(child => child.type === 'cdata' || child.type === 'raw');
 }
 
-export function extractCssFromStyleNode(node: PostHTML.Node) {
-    return Array.isArray(node.content) ? (node.content as string[]).join(' ') : node.content;
+export function isStyleNode(node: HtmlElement) {
+    return getTagName(node) === 'style' && !isAmpBoilerplate(node) && node.children.length > 0 && !hasOpaqueChildren(node);
+}
+
+export function extractCssFromStyleNode(node: HtmlElement) {
+    return joinTextChildren(node, ' ');
 }
 
 export function stripCssCdata(css: string): { strippedCss: string; isCdataWrapped: boolean } {
@@ -76,12 +89,13 @@ export function wrapCssCdata(css: string, isCdataWrapped: boolean): string {
     return `${cssCdataStart}${css}${cssCdataEnd}`;
 }
 
-export function isCssStyleType(node: PostHTML.Node): boolean {
-    if (!node.attrs || !('type' in node.attrs)) {
+export function isCssStyleType(node: HtmlElement): boolean {
+    const key = attributeKey(node, 'type');
+    if (!hasOwn(node.attrs, key)) {
         return true;
     }
 
-    const rawType = node.attrs.type;
+    const rawType = node.attrs[key];
     if (rawType === '') {
         return true;
     }
@@ -138,36 +152,43 @@ const windowEventHandlerAttributes = new Set([
 ]);
 
 export function isEventHandler(attributeName: string, tagName?: string): boolean {
-    const name = attributeName.toLowerCase();
-    return globalEventHandlerAttributes.has(name)
-        || (windowEventHandlerAttributes.has(name)
-            && (tagName === undefined || tagName.toLowerCase() === 'body' || tagName.toLowerCase() === 'frameset'));
+    return isEventHandlerName(asciiLowercase(attributeName), tagName && asciiLowercase(tagName));
 }
 
-export function extractTextContentFromNode(node: PostHTML.Node): string {
-    if (!node.content) {
-        return '';
-    }
-    if (!Array.isArray(node.content)) {
-        return '';
-    }
+export function isEventHandlerName(name: string, tagName?: string): boolean {
+    return globalEventHandlerAttributes.has(name)
+        || (windowEventHandlerAttributes.has(name)
+            && (tagName === undefined || tagName === 'body' || tagName === 'frameset'));
+}
 
-    let content = '';
-    for (const child of node.content) {
-        if (typeof child === 'string') {
-            content += child;
+export function extractTextContentFromNode(node: HtmlElement): string {
+    return joinTextChildren(node, '');
+}
+
+function joinTextChildren(node: HtmlElement, separator: string): string {
+    let content: string | undefined;
+    for (const child of node.children) {
+        if (child.type === 'text') {
+            content = content === undefined ? child.value : content + separator + child.value;
         }
     }
 
-    return content;
+    return content ?? '';
 }
 
-export async function optionalImport<Module = unknown, Default = Module>(moduleName: string) {
+export async function optionalImport<Module = unknown, Default = Module>(moduleName: string, requestedBy?: string, skipInternalWarnings?: boolean) {
     try {
         const module = (await import(moduleName)) as Module & { default?: Default };
         return module.default || module;
     } catch (e) {
-        if (typeof e === 'object' && e && 'code' in e && (e.code === 'MODULE_NOT_FOUND' || e.code === 'ERR_MODULE_NOT_FOUND')) {
+        // A dependency of an installed package can fail with the same error code.
+        if (e instanceof Error && 'code' in e
+            && (e.code === 'MODULE_NOT_FOUND' || e.code === 'ERR_MODULE_NOT_FOUND')
+            && (e.message.startsWith(`Cannot find package '${moduleName}'`)
+                || e.message.startsWith(`Cannot find module '${moduleName}'`))) {
+            if (requestedBy && !skipInternalWarnings) {
+                console.warn(`You have to install "${moduleName}" in order to use htmlnano's "${requestedBy}" module`);
+            }
             return null;
         }
         throw e;

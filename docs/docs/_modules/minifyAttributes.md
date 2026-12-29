@@ -1,24 +1,16 @@
 ### minifyAttributes
 
-Minify specific attribute values. This module targets
-`meta[http-equiv="refresh"]` by removing the `url=` prefix when safe and
-trimming ASCII whitespace. Explicit empty URLs and prefixes needed to preserve
-the destination are retained. Refresh content containing character references
-is left unchanged. It also minifies
-`meta[name="viewport"]` content by normalizing whitespace around separators
-(commas/semicolons) and `=`, and by dropping redundant trailing zeros in
-numeric values (e.g. `initial-scale=1.0` → `initial-scale=1`). The author's
-separator characters (`,` or `;`) are preserved.
-Viewport whitespace normalization follows its ASCII grammar and leaves content
-containing character references unchanged. If a meta element also declares a
-refresh, only the refresh rewrite is applied to preserve its destination.
+Removes extra whitespace from attribute values and shortens refresh and viewport settings. For refresh redirects, htmlnano removes the `url=` prefix when the destination stays the same.
+For viewport settings, it removes spaces around separators and trims trailing zeros in numeric values (`initial-scale=1.0` becomes `initial-scale=1`).
+
+All presets enable `metaContent`. The `safe` and `ampSafe` presets use conservative whitespace handling, while `max` uses `'aggressive'`.
 
 #### Options
 
 - `metaContent` (`boolean`) - enable minification for `meta[http-equiv="refresh"]` and `meta[name="viewport"]` content.
 - `redundantWhitespaces` - remove redundant whitespace from attribute values.
   - `safe` - collapse whitespace in list-like attributes and trim single-value attributes (similar to `collapseAttributeWhitespace`).
-  - `aggressive` - also trims other attribute values. (`agressive` is a deprecated alias kept for backwards compatibility.)
+  - `aggressive` - also trims other attribute values.
   - `false` - disable this behavior.
 
 #### Example

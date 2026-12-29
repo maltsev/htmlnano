@@ -1,28 +1,23 @@
-import { getTagName, isComment, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
-import { escapeTextBoundary } from './helpers/escapeTextBoundary';
+import { textElements } from '../htmlElements.js';
+import type { ModuleSettings } from './index.js';
+import { getTagName, isComment, isConditionalComment } from '../helpers.js';
+import type { HtmlnanoModule, HtmlNode } from '../types.js';
+import { escapeTextBoundary } from './helpers/escapeTextBoundary.js';
 
 const MATCH_EXCERPT_REGEXP = /^\s*more\b/i;
 const MATCH_NOINDEX_REGEXP = /^\s*\/?\s*noindex\s*$/i;
 const MATCH_SSE_REGEXP = /^\s*\/?\s*sse\s*$/i;
 
-// Comment-looking content in these elements is literal text. Noscript must
-// also work with scripting enabled, when browsers parse it as raw text.
-const textElements = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript'
-]);
-
-export type RemoveCommentsOptions = boolean | RegExp | ((comment: string) => boolean) | string;
+export type RemoveCommentsOptions = ModuleSettings<'removeComments'>;
 
 /** Removes HTML comments */
-const mod: HtmlnanoModule<RemoveCommentsOptions> = {
-    default(tree, _, removeType) {
-        removeType = normalizeRemoveType(removeType);
+export const removeCommentsModule: HtmlnanoModule<RemoveCommentsOptions> = settings => ({
+    run(tree) {
+        const removeType = normalizeRemoveType(settings);
         const preserveAstroComments = removeType === 'safe';
         let inPlaintext = false;
 
-        function visit(nodes: PostHTMLNodeLike[], inAstroIsland = false): void {
+        function visit(nodes: HtmlNode[], inAstroIsland = false): void {
             let writeIndex = 0;
             let removedComment = false;
             const leadingAstroComments = preserveAstroComments && !inAstroIsland
@@ -38,21 +33,21 @@ const mod: HtmlnanoModule<RemoveCommentsOptions> = {
                         continue;
                     }
 
-                    if (node && typeof node === 'object') {
+                    if (node.type === 'element') {
                         const tag = getTagName(node);
                         if (tag === 'plaintext') {
                             // Plaintext consumes the rest of the document, even
-                            // beyond its apparent closing tag in PostHTML's tree.
+                            // beyond its apparent closing tag in the parsed tree.
                             inPlaintext = true;
-                        } else if (!textElements.has(tag) && Array.isArray(node.content)) {
-                            visit(node.content, inAstroIsland || tag === 'astro-island');
+                        } else if (!textElements.has(tag)) {
+                            visit(node.children, inAstroIsland || tag === 'astro-island');
                         }
                     }
                 }
 
                 const previous = nodes[writeIndex - 1];
-                if (removedComment && typeof previous === 'string' && typeof node === 'string') {
-                    nodes[writeIndex - 1] = escapeTextBoundary(previous);
+                if (removedComment && previous?.type === 'text' && node.type === 'text') {
+                    previous.value = escapeTextBoundary(previous.value);
                 }
                 removedComment = false;
                 nodes[writeIndex++] = node;
@@ -61,13 +56,10 @@ const mod: HtmlnanoModule<RemoveCommentsOptions> = {
         }
 
         visit(tree);
-        return tree;
     }
-};
+});
 
-export default mod;
-
-function findLeadingAstroComments(nodes: PostHTMLNodeLike[]): Set<number> {
+function findLeadingAstroComments(nodes: HtmlNode[]): Set<number> {
     const comments = new Set<number>();
     let beforeIsland = false;
 
@@ -75,15 +67,9 @@ function findLeadingAstroComments(nodes: PostHTMLNodeLike[]): Set<number> {
     // Scan backwards so each sibling is examined only once.
     for (let index = nodes.length - 1; index >= 0; index--) {
         const node = nodes[index];
-        if (typeof node === 'string') {
-            if (isComment(node)) {
-                if (beforeIsland) {
-                    comments.add(index);
-                }
-            } else if (node.trim()) {
-                beforeIsland = false;
-            }
-        } else {
+        if (isComment(node)) {
+            if (beforeIsland) comments.add(index);
+        } else if (node.type !== 'text' || node.value.trim()) {
             beforeIsland = getTagName(node) === 'astro-island';
         }
     }
@@ -91,32 +77,23 @@ function findLeadingAstroComments(nodes: PostHTMLNodeLike[]): Set<number> {
     return comments;
 }
 
-function isCommentToRemove(text: PostHTMLNodeLike, removeType: Partial<RemoveCommentsOptions>): boolean {
-    if (typeof text !== 'string') {
-        return false;
-    }
-
-    if (!isComment(text)) {
-        // Not HTML comment
-        return false;
-    }
-
+function isCommentToRemove(node: HtmlNode, removeType: RemoveCommentsOptions): boolean {
+    if (!isComment(node)) return false;
+    const text = node.value;
     if (removeType === 'safe') {
-        const commentBody = getCommentBody(text);
-
         // Preserve license comments "<!--! ... -->", the HTML analogue of the
         // "/*! ... */" comments kept by Terser/cssnano.
-        if (commentBody && commentBody.startsWith('!')) {
+        if (text.startsWith('!')) {
             return false;
         }
 
-        const isNoindex = commentBody ? MATCH_NOINDEX_REGEXP.test(commentBody) : false;
+        const isNoindex = MATCH_NOINDEX_REGEXP.test(text);
         // Don't remove noindex comments. It was used by some search engines in the past.
         if (isNoindex) {
             return false;
         }
 
-        const isServerSideExclude = commentBody ? MATCH_SSE_REGEXP.test(commentBody) : false;
+        const isServerSideExclude = MATCH_SSE_REGEXP.test(text);
         // Don't remove sse comments.
         // See: https://support.cloudflare.com/hc/en-us/articles/200170036-What-does-Server-Side-Excludes-SSE-do-
         if (isServerSideExclude) {
@@ -132,7 +109,7 @@ function isCommentToRemove(text: PostHTMLNodeLike, removeType: Partial<RemoveCom
         // Hugo: https://gohugo.io/content-management/summaries/#manual-summary-splitting
         // WordPress: https://wordpress.com/support/wordpress-editor/blocks/more-block/2/
         // Jekyll: https://jekyllrb.com/docs/posts/#post-excerpts
-        const isCMSExcerptComment = commentBody ? MATCH_EXCERPT_REGEXP.test(commentBody) : false;
+        const isCMSExcerptComment = MATCH_EXCERPT_REGEXP.test(text);
         if (isCMSExcerptComment) {
             return false;
         }
@@ -145,7 +122,7 @@ function isCommentToRemove(text: PostHTMLNodeLike, removeType: Partial<RemoveCom
     return true;
 }
 
-function isMatch(input: string, matcher: Partial<RemoveCommentsOptions>): boolean {
+function isMatch(input: string, matcher: RemoveCommentsOptions): boolean {
     if (matcher instanceof RegExp) {
         // Each comment is an independent input, including with global/sticky flags.
         matcher.lastIndex = 0;
@@ -153,14 +130,13 @@ function isMatch(input: string, matcher: Partial<RemoveCommentsOptions>): boolea
     }
 
     if (typeof matcher === 'function') {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-call -- typescript incorrectly infers Partialled type
         return !!matcher(input);
     }
 
     return false;
 }
 
-function normalizeRemoveType(removeType: Partial<RemoveCommentsOptions>): Partial<RemoveCommentsOptions> {
+function normalizeRemoveType(removeType: RemoveCommentsOptions): RemoveCommentsOptions {
     if (removeType instanceof RegExp) {
         // Keep matching state local rather than mutating the caller's regexp.
         return new RegExp(removeType.source, removeType.flags);
@@ -180,7 +156,7 @@ function normalizeRemoveType(removeType: Partial<RemoveCommentsOptions>): Partia
     return 'safe';
 }
 
-function isMatcher(matcher: Partial<RemoveCommentsOptions>) {
+function isMatcher(matcher: RemoveCommentsOptions) {
     if (matcher instanceof RegExp || typeof matcher === 'function') {
         return true;
     }
@@ -203,13 +179,4 @@ function tryCreateRegExp(pattern: string, flags?: string): RegExp | null {
     } catch {
         return null;
     }
-}
-
-function getCommentBody(text: string): string | null {
-    const trimmed = text.trim();
-    const match = trimmed.match(/^<!--([\s\S]*?)-->$/);
-    if (!match) {
-        return null;
-    }
-    return match[1];
 }

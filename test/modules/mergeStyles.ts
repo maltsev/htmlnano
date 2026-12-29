@@ -1,3 +1,5 @@
+import * as htmlnano from '../../dist/index.mjs';
+import type { HtmlNode } from '../../src/types.js';
 import { init } from '../htmlnano.ts';
 import maxPreset from '../../dist/presets/max.mjs';
 
@@ -205,7 +207,7 @@ describe('mergeStyles', () => {
     it('should respect the first case-insensitive duplicate nonce', () => {
         const html = '<style nonce="trusted" NONCE="untrusted">a { color: red }</style>'
             + '<style NONCE="untrusted" nonce="trusted">b { color: blue }</style>';
-        return init(html, html, options);
+        return init(html, '<style nonce="trusted">a { color: red }</style><style NONCE="untrusted">b { color: blue }</style>', options);
     });
 
     it('should match attribute names and decoded values using HTML semantics', () => {
@@ -242,7 +244,7 @@ describe('mergeStyles', () => {
             '<style amp-custom>h1 { color: red }</style>'
             + '<style>div { color: blue }</style>',
 
-            '<style amp-custom="">h1 { color: red }</style>'
+            '<style amp-custom>h1 { color: red }</style>'
             + '<style>div { color: blue }</style>',
 
             options
@@ -255,7 +257,7 @@ describe('mergeStyles', () => {
             + '<div>hello</div>'
             + '<style amp-custom>div { color: blue }</style>',
 
-            '<style amp-custom="">h1 { color: red } div { color: blue }</style>'
+            '<style amp-custom>h1 { color: red } div { color: blue }</style>'
             + '<div>hello</div>',
 
             options
@@ -365,15 +367,17 @@ describe('mergeStyles', () => {
             `<style>${first} ${second}</style>`, options);
     });
 
-    it('should handle string content supplied by an earlier PostHTML plugin', () => {
+    it('should handle split text nodes supplied by a custom module', () => {
         return init(
             '<style>a {}</style><style>b {}</style>',
             '<style>a {} b {}</style>',
             {
                 custom: [(tree) => {
-                    tree.walk((node) => {
-                        if (node.tag === 'style' && Array.isArray(node.content)) {
-                            node.content = node.content.filter(child => typeof child === 'string').join('') as unknown as typeof node.content;
+                    htmlnano.walk(tree, (node) => {
+                        if (node.type === 'element' && node.tag === 'style') {
+                            node.children = node.children.flatMap<HtmlNode>(child => child.type === 'text'
+                                ? [...child.value].map(value => ({ type: 'text' as const, value }))
+                                : [child]);
                         }
 
                         return node;

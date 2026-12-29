@@ -1,29 +1,86 @@
-import type PostHTML from 'posthtml';
+import type { RenderOptions } from './render.js';
+import type { ParserOptions } from './parser.js';
 
-export type PostHTMLNodeLike = PostHTML.Node | string;
+export interface SourcePosition {
+    line: number;
+    column: number;
+}
 
-export type PostHTMLTreeLike = [PostHTMLNodeLike] & PostHTML.NodeAPI & {
-    options?: {
-        xmlMode?: boolean;
-        decodeEntities?: boolean;
-        quoteAllAttributes?: boolean | undefined;
-        quoteStyle?: 0 | 1 | 2 | undefined;
-        replaceQuote?: boolean | undefined;
-        closingSingleTag?: 'tag' | 'slash' | 'default' | 'closeAs' | undefined;
-        render?: PostHTML.Options['render'];
-        singleTags?: Array<string | RegExp>;
-    } | undefined;
+/** Attribute strings contain source references without surrounding delimiters. */
+export type HtmlAttributes = Record<string, string | true>;
 
-    render(): string;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- posthtml render options are untyped
-    render(node: PostHTMLNodeLike | PostHTMLTreeLike, renderOptions?: any): string;
-};
+export type Namespace = 'html' | 'svg' | 'math' | 'xml';
+
+export interface HtmlElement {
+    /** Omitted for HTML. Recomputed when preparing a tree for minification. */
+    namespace?: Namespace;
+    type: 'element';
+    tag: string;
+    serialization?: {
+        omitStartTag?: boolean;
+        omitEndTag?: boolean;
+        selfClosing?: boolean;
+    };
+    location?: { start: SourcePosition; end: SourcePosition };
+    attrs: HtmlAttributes;
+    children: HtmlNode[];
+}
+
+/** Serialized markup, opaque to text transforms. */
+export interface HtmlRaw {
+    type: 'raw';
+    value: string;
+}
+
+/** Source text in the parent element’s tokenizer context, rendered verbatim. */
+export interface HtmlText {
+    type: 'text';
+    value: string;
+}
+
+/** Comment body without delimiters. */
+export interface HtmlComment {
+    type: 'comment';
+    value: string;
+}
+
+/** The complete declaration, preserving case and public/system identifiers. */
+export interface HtmlDoctype {
+    type: 'doctype';
+    value: string;
+}
+
+/** A complete CDATA section, including its delimiters. */
+export interface HtmlCdata {
+    type: 'cdata';
+    value: string;
+}
+
+export type HtmlNode = HtmlElement | HtmlRaw | HtmlText | HtmlComment | HtmlDoctype | HtmlCdata;
+
+export type ProcessOptions = ParserOptions & RenderOptions;
+
+export type WalkCallback<T extends HtmlNode = HtmlNode> = (
+    node: T,
+    parent: HtmlElement | null
+) => void | HtmlNode | HtmlNode[] | null | 'skip' | 'stop';
+
+export type HtmlTree = HtmlNode[];
+
+export interface ProcessingContext {
+    readonly options: HtmlnanoOptions;
+    readonly parserOptions: ParserOptions;
+    readonly renderOptions: RenderOptions;
+    readonly state: {
+        recoveredStyles?: WeakSet<HtmlElement>;
+    };
+}
 
 type MaybeArray<T> = T | Array<T>;
 
 export type HtmlnanoTemplateRule = {
     tag: string;
-    attrs?: Record<string, string | boolean | void>;
+    attrs?: HtmlAttributes;
 };
 export type MinifyHtmlTemplateOptions = boolean | HtmlnanoTemplateRule[];
 export interface RemoveOptionalTagsOptions {
@@ -91,17 +148,24 @@ export interface HtmlnanoPurgeCssOptions {
 
 export type SortAttributesOption = 'alphabetical' | 'frequency';
 
-export interface HtmlnanoOptions {
+export interface HtmlnanoControls {
+    preset?: HtmlnanoPreset;
+    processOptions?: ProcessOptions;
     skipConfigLoading?: boolean;
     configPath?: string;
     skipInternalWarnings?: boolean;
+    removeAttributeQuotes?: boolean | {
+        force?: boolean;
+    };
+}
+
+export interface HtmlnanoOptions extends HtmlnanoControls {
     collapseAttributeWhitespace?: boolean | { style?: boolean };
     collapseBooleanAttributes?: {
         amphtml?: boolean;
     };
     collapseWhitespace?: 'conservative' | 'all' | 'aggressive';
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- custom options depend on consumer
-    custom?: MaybeArray<(tree: PostHTMLTreeLike, options?: any) => (PostHTML.Node | PostHTMLTreeLike)>;
+    custom?: MaybeArray<CustomModule>;
     deduplicateAttributeValues?: boolean;
     minifyUrls?: URL | string | false;
     mergeStyles?: boolean;
@@ -109,6 +173,7 @@ export interface HtmlnanoOptions {
     minifyCss?: HtmlnanoMinifyCssOptions | boolean;
     minifyHtmlTemplate?: MinifyHtmlTemplateOptions;
     minifyCharacterReferences?: boolean | {
+        /** Decode references beyond the conservative typographic allowlist. */
         decodeAll?: boolean;
     };
     minifyConditionalComments?: boolean;
@@ -116,15 +181,11 @@ export interface HtmlnanoOptions {
     minifyJson?: boolean | HtmlnanoMinifyJsonOptions;
     minifyAttributes?: boolean | {
         metaContent?: boolean;
-        /** `'agressive'` is a deprecated alias for `'aggressive'`. */
-        redundantWhitespaces?: 'safe' | 'aggressive' | 'agressive' | false;
+        redundantWhitespaces?: 'safe' | 'aggressive' | false;
     };
     minifySvg?: HtmlnanoMinifySvgOptions | boolean;
     normalizeAttributeValues?: boolean;
     normalizeDoctype?: boolean | 'html5';
-    removeAttributeQuotes?: boolean | {
-        force?: boolean;
-    };
     removeComments?: boolean | RegExp | ((comment: string) => boolean) | string;
     removeEmptyAttributes?: boolean;
     removeEmptyElements?: boolean | {
@@ -154,35 +215,26 @@ export interface HtmlnanoOptions {
     sortAttributesWithLists?: boolean | SortAttributesOption;
 }
 
-export interface HtmlnanoPreset extends Omit<HtmlnanoOptions, 'skipConfigLoading' | 'configPath'> { }
+export interface HtmlnanoPreset extends Omit<HtmlnanoOptions, 'skipConfigLoading' | 'configPath' | 'preset'> { }
 
 export type HtmlnanoPredefinedPreset = 'safe' | 'ampSafe' | 'max';
 export type HtmlnanoPredefinedPresets = Record<HtmlnanoPredefinedPreset, HtmlnanoPreset>;
 
-export type HtmlnanoOptionsConfigFile = Omit<HtmlnanoOptions, 'skipConfigLoading' | 'configPath'> & {
+export type HtmlnanoOptionsConfigFile = HtmlnanoPreset & {
     preset?: HtmlnanoPredefinedPreset;
 };
 
-export type HtmlnanoModuleAttrsHandler = (attrs: Record<string, string | boolean | void>, node: PostHTML.Node) => Record<string, string | boolean | void>;
-export type HtmlnanoModuleContentHandler = (content: Array<PostHTMLNodeLike>, node: PostHTML.Node) => MaybeArray<PostHTMLNodeLike>;
-export type HtmlnanoModuleNodeHandler = (node: PostHTMLNodeLike) => PostHTML.Node | string;
+type TreeResult = void | HtmlTree;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- match any functions deliberately
-type OptionalOptions<T> = T extends boolean | string | Function | number | null | undefined
-    ? T
-    : T extends Array<infer Item>
-        ? Array<Item>
-        : T extends object
-            ? Partial<T>
-            : T;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- module options default to any
-export type HtmlnanoModule<Options = any> = {
-    onAttrs?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleAttrsHandler;
-    onContent?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleContentHandler;
-    onNode?: (options: Partial<HtmlnanoOptions>, moduleOptions: OptionalOptions<Options>) => HtmlnanoModuleNodeHandler;
-    default?: (
-        tree: PostHTMLTreeLike,
-        options: Partial<HtmlnanoOptions>,
-        moduleOptions: OptionalOptions<Options>
-    ) => PostHTMLTreeLike | Promise<PostHTMLTreeLike>;
-};
+export type CustomModule = (tree: HtmlTree, options: HtmlnanoOptions, context: ProcessingContext) => TreeResult | Promise<TreeResult>;
+
+export interface ModuleInstance {
+    /** Mutate the tree in place or supply a replacement for subsequent passes. */
+    run?: (tree: HtmlTree) => TreeResult | Promise<TreeResult>;
+    /** Run after all shared visitors have seen the final tree. */
+    finalize?: (tree: HtmlTree) => void | Promise<void>;
+    /** Synchronous, in-place work during the shared pre-order traversal. */
+    visit?: (element: HtmlElement) => undefined;
+}
+
+export type HtmlnanoModule<Options = boolean> = (settings: Options, context: ProcessingContext) => ModuleInstance;

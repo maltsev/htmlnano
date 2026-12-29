@@ -1,6 +1,5 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
 
 describe('sortAttributes', () => {
@@ -8,7 +7,7 @@ describe('sortAttributes', () => {
         it(`${sortType} preserves the first duplicate URL attribute`, () => {
             return initIdempotent(
                 '<a title="link" HREF="/safe" href="javascript:alert(1)"></a><a title="link" href="/safe" HREF="javascript:alert(1)"></a>',
-                '<a HREF="/safe" href="javascript:alert(1)" title="link"></a><a href="/safe" HREF="javascript:alert(1)" title="link"></a>',
+                '<a HREF="/safe" title="link"></a><a href="/safe" title="link"></a>',
                 { sortAttributes: sortType }
             );
         });
@@ -16,9 +15,7 @@ describe('sortAttributes', () => {
         it(`${sortType} does not expose an executable duplicate script type`, () => {
             return initIdempotent(
                 '<script src="app.js" TYPE="application/json" type="text/javascript"></script>',
-                sortType === 'alphabetical'
-                    ? '<script src="app.js" TYPE="application/json" type="text/javascript"></script>'
-                    : '<script TYPE="application/json" type="text/javascript" src="app.js"></script>',
+                '<script src="app.js" TYPE="application/json"></script>',
                 { sortAttributes: sortType }
             );
         });
@@ -35,16 +32,14 @@ describe('sortAttributes', () => {
         });
 
         it(`${sortType} safely preserves attributes named after Object prototype properties`, async () => {
-            // Supply an AST because PostHTML's parser drops __proto__ before plugins run.
             const attrs = Object.fromEntries([
                 ['valueOf', 'value'], ['toString', 'string'], ['hasOwnProperty', 'own'],
-                ['constructor', 'ctor'], ['__proto__', 'proto'], ['z', undefined], ['a', '']
+                ['constructor', 'ctor'], ['__proto__', 'proto'], ['a', '']
             ]);
-            const result = await posthtml([htmlnano({ sortAttributes: sortType }, {})])
-                .process([{ tag: 'div', attrs }], { skipParse: true });
+            const result = await htmlnano.minifyTree([{ type: 'element', tag: 'div', children: [], attrs }], { preset: {}, sortAttributes: sortType });
 
-            expect(result.tree[0]).toStrictEqual({ tag: 'div', attrs });
-            expect(result.html).toBe('<div __proto__="proto" a="" constructor="ctor" hasOwnProperty="own" toString="string" valueOf="value"></div>');
+            expect(result[0]).toStrictEqual({ type: 'element', tag: 'div', children: [], attrs });
+            expect(htmlnano.render(result)).toBe('<div __proto__="proto" a="" constructor="ctor" hasOwnProperty="own" toString="string" valueOf="value"></div>');
         });
     }
 

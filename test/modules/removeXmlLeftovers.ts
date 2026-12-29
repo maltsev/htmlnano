@@ -1,4 +1,4 @@
-import { init, initIdempotent, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init, initIdempotent } from '../htmlnano.ts';
 import maxPreset from '../../dist/presets/max.mjs';
 
 describe('removeXmlLeftovers', () => {
@@ -99,23 +99,22 @@ describe('removeXmlLeftovers', () => {
         );
     });
 
-    it('should not decode language values twice when the parser decodes entities', () => {
-        return initWithPostHtmlOptions(
+    it('should not decode language values twice with the legacy decoding option', () => {
+        return init(
             '<svg lang="&amp;#101;n" xml:lang="en"></svg>',
-            '<svg lang="&#101;n" xml:lang="en"></svg>',
+            '<svg lang="&amp;#101;n" xml:lang="en"></svg>',
             options,
             { decodeEntities: true }
         );
     });
 
-    for (const attributes of [
-        'lang="en" xml:lang="en" XML:LANG="fr"',
-        'lang="fr" LANG="en" xml:lang="en"',
-        'xmlns="http://www.w3.org/1999/xhtml" XMLNS="http://example.com/ns"'
+    for (const [attributes, expected] of [
+        ['lang="en" xml:lang="en" XML:LANG="fr"', '<html lang="en"></html>'],
+        ['lang="fr" LANG="en" xml:lang="en"', '<html lang="fr" xml:lang="en"></html>'],
+        ['xmlns="http://www.w3.org/1999/xhtml" XMLNS="http://example.com/ns"', '<html></html>']
     ]) {
-        it(`should preserve case variants of duplicate attributes: ${attributes}`, () => {
-            const html = `<html ${attributes}></html>`;
-            return initIdempotent(html, html, options);
+        it(`only considers the first occurrence of duplicate HTML attributes: ${attributes}`, () => {
+            return initIdempotent(`<html ${attributes}></html>`, expected, options);
         });
     }
 
@@ -134,12 +133,12 @@ describe('removeXmlLeftovers', () => {
 
     it('should not expose an executable type from duplicate script attributes', () => {
         const html = '<script type="application/json" TYPE="text/javascript">alert(1)</script>';
-        return initIdempotent(html, html, options);
+        return initIdempotent(html, '<script type="application/json">alert(1)</script>', options);
     });
 
     it('should preserve valueless language attributes', () => {
         const html = '<p lang xml:lang></p>';
-        return initIdempotent(html, html, options, { recognizeNoValueAttribute: true });
+        return initIdempotent(html, html, options);
     });
 
     it('should be enabled by the max preset', () => {

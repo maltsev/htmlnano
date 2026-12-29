@@ -1,7 +1,7 @@
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
 import { init } from '../htmlnano.ts';
-import { process as processHtml } from '../../dist/index.mjs';
+import { minify, minifyTree, render } from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import type { HtmlnanoOptions } from '../../dist/index.mjs';
 
@@ -9,6 +9,14 @@ describe('minifyJson', () => {
     const options = {
         minifyJson: safePreset.minifyJson
     };
+
+    it('concatenates split JSON tokens without inserting spaces', async () => {
+        const tree = await minifyTree([{
+            type: 'element', tag: 'script', attrs: { type: 'application/json' },
+            children: [{ type: 'text', value: '[ 1' }, { type: 'text', value: '23 ]' }]
+        }], { preset: {}, skipConfigLoading: true, minifyJson: true });
+        expect(render(tree)).toBe('<script type="application/json">[123]</script>');
+    });
 
     it('should minify JSON inside <script> tags with JSON mime type', () => {
         return init(
@@ -58,7 +66,7 @@ describe('minifyJson', () => {
     it('should recognize uppercase script tags and attribute names', () => {
         return init(
             '<SCRIPT TYPE="application/json"> { "test": 5 } </SCRIPT>',
-            '<SCRIPT type="application/json">{"test":5}</SCRIPT>',
+            '<SCRIPT TYPE="application/json">{"test":5}</SCRIPT>',
             options
         );
     });
@@ -169,8 +177,8 @@ describe('minifyJson', () => {
 
     it('should keep hostile JSON strings inside the script without swallowing subsequent elements', async () => {
         const content = String.raw`{ "\u003C!--\u003Cscript>" : "\u003C/ScRiPt>\u003Cimg src=x onerror=alert(1)>" }`;
-        const result = await processHtml(`<script type="application/json">${content}</script><p>after</p>`, options, {});
-        const fragment = parseFragment(result.html);
+        const result = await minify(`<script type="application/json">${content}</script><p>after</p>`, { ...options, preset: {} });
+        const fragment = parseFragment(result);
         expect(fragment.childNodes.map(node => node.nodeName)).toEqual(['script', 'p']);
 
         const script = fragment.childNodes[0];
@@ -195,50 +203,62 @@ describe('minifyJson attributes', () => {
 
     it('should detect JSON data attributes without requiring json in their names', async () => {
         const html = `<div DATA-CURRENT-STYLES=' { "message": "a  b", "large": 9007199254740993, "zero": -0, "exp": 1E+400, "x": 1, "x": 2 } ' data-current-context=' [ 1, { "x": 2 } ] '></div>`;
-        const result = await processHtml(html, autoOptions, {});
-        expect(readAttributes(result.html)).toEqual({
+        const result = await minify(html, { ...autoOptions, preset: {} });
+        expect(readAttributes(result)).toEqual({
             'data-current-styles': '{"message":"a  b","large":9007199254740993,"zero":-0,"exp":1E+400,"x":1,"x":2}',
             'data-current-context': '[1,{"x":2}]'
         });
-        expect((await processHtml(result.html, autoOptions, {})).html).toBe(result.html);
+        expect(await minify(result, { ...autoOptions, preset: {} })).toBe(result);
     });
 
     it('should leave non-data attributes unchanged during detection', async () => {
         const html = `<input title='{ "x": 1 }' value='[ 1, 2 ]' aria-label='{ "x": 2 }'>`;
-        const result = await processHtml(html, autoOptions, {});
-        expect(readAttributes(result.html)).toEqual(readAttributes(html));
+        const result = await minify(html, { ...autoOptions, preset: {} });
+        expect(readAttributes(result)).toEqual(readAttributes(html));
     });
 
     it('should skip ordinary data, invalid JSON, scalars and compact JSON during detection', async () => {
         for (const value of ['a  b', ' true ', ' -0 ', ' "{}" ', '[1,]', '{bad: 1}', '{ } trailing', '[ 1 }', '', ' \n ', '{"text":"a  b"}']) {
             const html = `<div data-state='${value}'></div>`;
-            const result = await processHtml(html, autoOptions, {});
-            expect(readAttributes(result.html)['data-state']).toBe(value);
+            const result = await minify(html, { ...autoOptions, preset: {} });
+            expect(readAttributes(result)['data-state']).toBe(value);
         }
     });
 
     it('should detect JSON escapes that can shrink even without removable whitespace', async () => {
         const html = String.raw`<div data-state='{"text":"\u0061"}'></div>`;
-        const result = await processHtml(html, autoOptions, {});
-        expect(readAttributes(result.html)['data-state']).toBe('{"text":"a"}');
+        const result = await minify(html, { ...autoOptions, preset: {} });
+        expect(readAttributes(result)['data-state']).toBe('{"text":"a"}');
     });
 
     it('should keep detected values when HTML escaping would erase the savings', async () => {
         const html = `<div data-state='{ "text": "&&&&" }'></div>`;
-        expect((await processHtml(html, autoOptions, {})).html).toBe(html);
+        expect(await minify(html, { ...autoOptions, preset: {} })).toBe(html);
+    });
 
+    it('compares UTF-8 bytes after escaping and the reference pass', async () => {
+        const html = String.raw`<div data-state='[ "\u20ac&"]'></div>`;
+        // Removing the space and shortening the escape saves four bytes.
+        // Encoding the ampersand costs those same four bytes.
+        expect(await minify(html, { ...autoOptions, preset: {} })).toBe(html);
+        const result = await minify(html, { preset: {}, ...autoOptions, minifyCharacterReferences: true });
+        expect(result).toBe(`<div data-state='["€&"]'></div>`);
+        expect(Buffer.byteLength(html) - Buffer.byteLength(result)).toBe(4);
+    });
+
+    it('should account for forced double quotes when measuring savings', async () => {
         const quoted = `<div data-state='{ "text": "value" }'></div>`;
-        const result = await processHtml(quoted, autoOptions, {}, { replaceQuote: false, quoteStyle: 2 });
-        expect(readAttributes(result.html)['data-state']).toBe('{ "text": "value" }');
+        const result = await minify(quoted, { ...autoOptions, preset: {}, processOptions: { replaceQuote: false, quoteStyle: 2 } });
+        expect(readAttributes(result)['data-state']).toBe('{"text":"value"}');
     });
 
     it('should decode detected JSON and preserve its strings across repeated runs', async () => {
         const html = `<div data-state='&#32;&#91;          &quot;a  b&quot;,          &quot;&amp;copy; &#39;&quot;          &#93;'></div>`;
         for (const decodeEntities of [false, true]) {
-            const result = await processHtml(html, autoOptions, {}, { decodeEntities });
-            expect(JSON.parse(readAttributes(result.html)['data-state'])).toEqual(['a  b', '&copy; \'']);
-            expect(readAttributes(result.html)['data-state']).not.toContain('          ');
-            expect((await processHtml(result.html, autoOptions, {}, { decodeEntities })).html).toBe(result.html);
+            const result = await minify(html, { ...autoOptions, preset: {}, processOptions: { decodeEntities } });
+            expect(JSON.parse(readAttributes(result)['data-state'])).toEqual(['a  b', '&copy; \'']);
+            expect(readAttributes(result)['data-state']).not.toContain('          ');
+            expect(await minify(result, { ...autoOptions, preset: {}, processOptions: { decodeEntities } })).toBe(result);
         }
     });
 
@@ -248,15 +268,16 @@ describe('minifyJson attributes', () => {
             const enabled: HtmlnanoOptions = {
                 minifyJson: { autoDetect, attributes: ['title', 'data-count'] }
             };
-            const result = await processHtml(html, enabled, {});
-            expect(readAttributes(result.html)).toEqual({
+            const result = await minify(html, { ...enabled, preset: {} });
+            expect(readAttributes(result)).toEqual({
                 title: 'true', 'data-count': '-0', 'data-state': autoDetect ? '[1]' : '[ 1 ]'
             });
         }
-        const explicit = await processHtml(`<div title='{ "x": 1 }'></div>`, {
+        const explicit = await minify(`<div title='{ "x": 1 }'></div>`, {
+            preset: {},
             minifyJson: { autoDetect: true, attributes: ['title'] }
-        }, {});
-        expect(readAttributes(explicit.html).title).toBe('{"x":1}');
+        });
+        expect(readAttributes(explicit).title).toBe('{"x":1}');
     });
 
     it('should treat attribute names literally, including pattern characters', async () => {
@@ -267,8 +288,8 @@ describe('minifyJson attributes', () => {
             ['data-json?', 'data-json']
         ]) {
             const html = `<div ${matching}='{ "x": 1 }' ${unmatched}='{ "x": 2 }'></div>`;
-            const result = await processHtml(html, { minifyJson: { attributes: [matching] } }, {});
-            expect(readAttributes(result.html)).toEqual({
+            const result = await minify(html, { preset: {}, minifyJson: { attributes: [matching] } });
+            expect(readAttributes(result)).toEqual({
                 [matching.toLowerCase()]: '{"x":1}',
                 [unmatched.toLowerCase()]: '{ "x": 2 }'
             });
@@ -279,36 +300,36 @@ describe('minifyJson attributes', () => {
         const selectedOptions = { minifyJson: { attributes: ['data-user-json'] } };
         const html = `<div data-user-json='&#32;&#91; &quot;a  b&quot;, &quot;&amp;copy; &#39;&quot; &#93;'></div>`;
         for (const decodeEntities of [false, true]) {
-            const result = await processHtml(html, selectedOptions, {}, { decodeEntities });
-            expect(JSON.parse(readAttributes(result.html)['data-user-json'])).toEqual(['a  b', '&copy; \'']);
-            expect((await processHtml(result.html, selectedOptions, {}, { decodeEntities })).html).toBe(result.html);
+            const result = await minify(html, { ...selectedOptions, preset: {}, processOptions: { decodeEntities } });
+            expect(JSON.parse(readAttributes(result)['data-user-json'])).toEqual(['a  b', '&copy; \'']);
+            expect(await minify(result, { ...selectedOptions, preset: {}, processOptions: { decodeEntities } })).toBe(result);
         }
     });
 
     it('should preserve string spaces, number spelling, duplicate keys and unselected data', async () => {
         const html = `<div data-json='{ "message": "a  b", "large": 9007199254740993, "fraction": 1.234567890123456789, "zero": -0, "exp": 1E+400, "exp": 1e-400 }' data-other='{ "x": 1 }' data-message="a  b">X</div>`;
-        const result = await processHtml(html, options, {});
-        expect(readAttributes(result.html)).toEqual({
+        const result = await minify(html, { ...options, preset: {} });
+        expect(readAttributes(result)).toEqual({
             'data-json': '{"message":"a  b","large":9007199254740993,"fraction":1.234567890123456789,"zero":-0,"exp":1E+400,"exp":1e-400}',
             'data-other': '{ "x": 1 }',
             'data-message': 'a  b'
         });
-        expect((await processHtml(result.html, options, {})).html).toBe(result.html);
+        expect(await minify(result, { ...options, preset: {} })).toBe(result);
     });
 
     it('should require explicit selection, including with the safe preset', async () => {
         const html = `<div data-json='{ "x": 1 }'></div>`;
         for (const minifyJson of [true, false, {}, { attributes: [] }, { autoDetect: false }]) {
-            const result = await processHtml(html, { minifyJson }, {});
-            expect(readAttributes(result.html)['data-json']).toBe('{ "x": 1 }');
+            const result = await minify(html, { preset: {}, minifyJson });
+            expect(readAttributes(result)['data-json']).toBe('{ "x": 1 }');
         }
-        const result = await processHtml(html);
-        expect(readAttributes(result.html)['data-json']).toBe('{ "x": 1 }');
+        const result = await minify(html);
+        expect(readAttributes(result)['data-json']).toBe('{ "x": 1 }');
     });
 
     it('should match exact names on every element without case distinctions', async () => {
         const html = `<DIV DATA-JSON='[ 1, 2 ]' data-state='[ 3 ]'></DIV><span data-json='[ 4 ]'></span>`;
-        await init(html, '<DIV data-json="[1,2]" data-state="[ 3 ]"></DIV><span data-json="[4]"></span>', {
+        await init(html, '<DIV DATA-JSON="[1,2]" data-state="[ 3 ]"></DIV><span data-json="[4]"></span>', {
             minifyJson: { attributes: ['DATA-JSON'] }
         });
     });
@@ -316,10 +337,10 @@ describe('minifyJson attributes', () => {
     it('should leave invalid JSON, empty values and boolean attributes unchanged', async () => {
         for (const value of ['{bad: 1}', '[1,]', '{&quot;x&quot;: }', '', ' \n ', 'true false']) {
             const html = `<div data-json='${value}'></div>`;
-            const result = await processHtml(html, options, {});
-            expect(readAttributes(result.html)['data-json']).toBe(readAttributes(html)['data-json']);
+            const result = await minify(html, { ...options, preset: {} });
+            expect(readAttributes(result)['data-json']).toBe(readAttributes(html)['data-json']);
         }
-        await init('<div data-json></div>', '<div data-json=""></div>', options);
+        await init('<div data-json></div>', '<div data-json></div>', options);
     });
 
     it('should still minify JSON scripts when attribute rules are supplied', () => {
@@ -330,8 +351,8 @@ describe('minifyJson attributes', () => {
     it('should skip attribute minification in XML mode', async () => {
         const html = `<div data-json='[ 1, 2 ]'></div>`;
         for (const enabled of [options, autoOptions]) {
-            const result = await processHtml(html, enabled, {}, { xmlMode: true });
-            expect(readAttributes(result.html)['data-json']).toBe('[ 1, 2 ]');
+            const result = await minify(html, { ...enabled, preset: {}, processOptions: { xmlMode: true } });
+            expect(readAttributes(result)['data-json']).toBe('[ 1, 2 ]');
         }
     });
 
@@ -349,10 +370,10 @@ describe('minifyJson attributes', () => {
                         const html = `<div data-json='${payload}'></div><p>after</p>`;
                         const original: unknown = JSON.parse(readAttributes(html)['data-json']);
                         const renderOptions = { decodeEntities, quoteStyle, replaceQuote };
-                        const result = await processHtml(html, options, {}, { ...renderOptions });
-                        expect(JSON.parse(readAttributes(result.html)['data-json'])).toEqual(original);
-                        expect(parseFragment(result.html).childNodes.map(node => node.nodeName)).toEqual(['div', 'p']);
-                        expect((await processHtml(result.html, options, {}, { ...renderOptions })).html).toBe(result.html);
+                        const result = await minify(html, { ...options, preset: {}, processOptions: { ...renderOptions } });
+                        expect(JSON.parse(readAttributes(result)['data-json'])).toEqual(original);
+                        expect(parseFragment(result).childNodes.map(node => node.nodeName)).toEqual(['div', 'p']);
+                        expect(await minify(result, { ...options, preset: {}, processOptions: { ...renderOptions } })).toBe(result);
                     }
                 });
             }
@@ -363,30 +384,30 @@ describe('minifyJson attributes', () => {
         const html = `<div data-json='{ &quot;text&quot;: &quot;&amp;copy; &#39; a  b&quot; }'></div>`;
         for (const decodeEntities of [false, true]) {
             const enabled = { ...options, minifyCharacterReferences: { decodeAll: true }, removeAttributeQuotes: true };
-            const result = await processHtml(html, enabled, {}, { decodeEntities });
-            expect(JSON.parse(readAttributes(result.html)['data-json'])).toEqual({ text: '&copy; \' a  b' });
-            expect((await processHtml(result.html, enabled, {}, { decodeEntities })).html).toBe(result.html);
+            const result = await minify(html, { ...enabled, preset: {}, processOptions: { decodeEntities } });
+            expect(JSON.parse(readAttributes(result)['data-json'])).toEqual({ text: '&copy; \' a  b' });
+            expect(await minify(result, { ...enabled, preset: {}, processOptions: { decodeEntities } })).toBe(result);
         }
     });
 
     it('should preserve double-encoded quotes with the default parser', async () => {
         const html = `<div data-json='{ "text": "&amp;quot; &amp;#34;" }'></div>`;
-        const result = await processHtml(html, options, {});
-        expect(JSON.parse(readAttributes(result.html)['data-json'])).toEqual({ text: '&quot; &#34;' });
-        expect((await processHtml(result.html, options, {})).html).toBe(result.html);
+        const result = await minify(html, { ...options, preset: {} });
+        expect(JSON.parse(readAttributes(result)['data-json'])).toEqual({ text: '&quot; &#34;' });
+        expect(await minify(result, { ...options, preset: {} })).toBe(result);
     });
 
     it('should preserve selected JSON in native templates with entity decoding', async () => {
         const html = `<template><div data-json='{ "text": "&amp;copy; &#39;" }'></div></template>`;
         for (const decodeEntities of [false, true]) {
             const enabled = { ...options, minifyHtmlTemplate: true };
-            const result = await processHtml(html, enabled, {}, { decodeEntities });
-            const template = parseFragment(result.html).childNodes[0];
+            const result = await minify(html, { ...enabled, preset: {}, processOptions: { decodeEntities } });
+            const template = parseFragment(result).childNodes[0];
             if (!('content' in template) || !('childNodes' in template.content)) throw new Error('Expected a template');
             const child = template.content.childNodes[0];
             if (!('attrs' in child)) throw new Error('Expected an element');
             expect(JSON.parse(child.attrs[0].value)).toEqual({ text: '&copy; \'' });
-            expect((await processHtml(result.html, enabled, {}, { decodeEntities })).html).toBe(result.html);
+            expect(await minify(result, { ...enabled, preset: {}, processOptions: { decodeEntities } })).toBe(result);
         }
     });
 });

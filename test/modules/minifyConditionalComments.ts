@@ -2,9 +2,9 @@ import { expect } from 'expect';
 import { performance } from 'node:perf_hooks';
 import { spawnSync } from 'node:child_process';
 import { parseFragment } from 'parse5';
-import posthtml from 'posthtml';
 import { init } from '../htmlnano.ts';
-import htmlnano, { process as processHtml } from '../../dist/index.mjs';
+import { minify } from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import type { HtmlnanoOptions } from '../../src/types.js';
 
@@ -112,7 +112,7 @@ describe('minifyConditionalComments', () => {
         {
             name: 'nested conditional comments',
             input: '<!--[if IE]><div> outer </div><!--[if IE 8]><span> inner </span><![endif]--><p> end </p><![endif]-->',
-            // PostHTML treats the inner close as the outer comment's close. The
+            // The parser treats the inner close as the outer comment's close. The
             // module must not recursively parse and further alter that result.
             expected: '<!--[if IE]><div> outer </div><!--[if IE 8]><span> inner </span><![endif]--><p> end </p>'
         },
@@ -125,8 +125,8 @@ describe('minifyConditionalComments', () => {
 
     async function processWithSafeOptions(input: string, minifyConditionalComments: boolean) {
         const options = minifyConditionalComments ? safeOptionsWithConditionalComments : safePresetOptions;
-        const result = await processHtml(input, options, {}, {});
-        return String(result.html);
+        const result = await minify(input, { ...options, preset: {} });
+        return result;
     }
 
     async function measureFixtures(minifyConditionalComments: boolean) {
@@ -234,13 +234,14 @@ describe('minifyConditionalComments', () => {
     ]) {
         it(`should not expose hidden markup when minifying ${content}`, async () => {
             const input = `<!--[if IE]>${content}<img src=x onerror=alert(1)><![endif]-->`;
-            const result = await processHtml(input, {
+            const result = await minify(input, {
+                preset: {},
                 minifyConditionalComments: true,
                 minifyCharacterReferences: true
-            }, {}, {});
+            });
 
-            expect(result.html).toBe(input);
-            expect(parseFragment(String(result.html)).childNodes.map(node => node.nodeName))
+            expect(result).toBe(input);
+            expect(parseFragment(result).childNodes.map(node => node.nodeName))
                 .toStrictEqual(['#comment']);
         });
     }
@@ -259,13 +260,16 @@ describe('minifyConditionalComments', () => {
             it(`should preserve comment-like text inside <${spelling}>`, async () => {
                 const content = `<!--[if IE]><div title="&lt;/${tag}&gt;&lt;img src=x onerror=alert(1)&gt;">&copy;</div><![endif]-->`;
                 const input = `<${spelling}>${content}</${spelling}>`;
-                const result = await processHtml(input, {
+                const result = await minify(input, {
+                    preset: {},
                     minifyConditionalComments: true,
                     minifyCharacterReferences: true
-                }, {}, {});
+                });
 
-                expect(result.html).toBe(input);
-                expect(parseFragment(String(result.html)).childNodes.map(node => node.nodeName))
+                // Title is RCDATA, so character references in its text can still be minified.
+                const expected = tag === 'title' ? input.replace(/&gt;/g, '>').replace('&copy;', '©') : input;
+                expect(result).toBe(expected);
+                expect(parseFragment(result).childNodes.map(node => node.nodeName))
                     .toStrictEqual([tag]);
             });
         }
@@ -293,28 +297,40 @@ describe('minifyConditionalComments', () => {
         });
     }
 
-    it('should process hidden and revealed wrappers once in a single text node', async () => {
-        const input = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->Y';
-        const result = await posthtml([htmlnano({
-            minifyConditionalComments: true,
-            minifyCharacterReferences: true
-        }, {})]).process([input], { skipParse: true });
+    for (const parsed of [true, false]) {
+        const description = parsed ? 'parsed nodes' : 'supplied native nodes';
+        it(`should process hidden and revealed wrappers once in ${description}`, async () => {
+            const value = '<!--[if IE]><div>&copy;</div><![endif]-->X<!--[if !IE]><!--><div>&copy;</div><!--<![endif]-->';
+            const result = await htmlnano.minifyTree(parsed
+                ? htmlnano.parse(value)
+                : [
+                        { type: 'comment', value: '[if IE]><div>&copy;</div><![endif]' },
+                        { type: 'text', value: 'X' },
+                        { type: 'comment', value: '[if !IE]><!' },
+                        ...htmlnano.parse('<div>&copy;</div>'),
+                        { type: 'comment', value: '<![endif]' }
+                    ], {
+                preset: {},
+                minifyConditionalComments: true,
+                minifyCharacterReferences: true
+            });
 
-        expect(result.html).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->Y');
-    });
+            expect(htmlnano.render(result)).toBe('<!--[if IE]><div>©</div><![endif]-->X<!--[if !IE]><!--><div>©</div><!--<![endif]-->');
+        });
+    }
 
     it('should reject large malformed wrappers without excessive backtracking', () => {
         // A subprocess timeout bounds the test even if synchronous regexp
         // backtracking blocks the event loop (and Mocha's own timeout).
         const result = spawnSync(process.execPath, ['--require', '@swc-node/register', '--eval', `
             const { strictEqual } = require('node:assert');
-            const { process: minify } = require('./dist/index.mjs');
+            const { minify } = require('./dist/index.mjs');
             async function main() {
                 for (const input of [
                     '<!--[if' + ' '.repeat(100000) + '<!-->',
                     '<!--[if IE]>'.repeat(100000) + '-->'
                 ]) {
-                    strictEqual((await minify(input, { minifyConditionalComments: true }, {}, {})).html, input);
+                    strictEqual(await minify(input, { preset: {}, minifyConditionalComments: true }), input);
                 }
             }
             main();

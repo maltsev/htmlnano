@@ -1,9 +1,11 @@
-import { decodeHTMLAttribute } from 'entities';
-import { getTagName, isEventHandler } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
+import type { ModuleSettings } from './index.js';
+import { attributeName } from '../names.js';
+import { decodeAttribute } from '../entities.js';
+import { getTagName, isEventHandlerName } from '../helpers.js';
+import type { HtmlnanoModule } from '../types.js';
 import { collapseStyleWhitespace } from './helpers/collapseStyleWhitespace.js';
 
-export const attributesWithLists = new Map<string, Set<string>>([
+const attributesWithLists = new Map<string, Set<string>>([
     ['class', new Set()],
     ['dropzone', new Set()],
     ['rel', new Set(['a', 'area', 'form', 'link'])],
@@ -20,24 +22,23 @@ export const attributesWithLists = new Map<string, Set<string>>([
 ]);
 
 export function isListAttribute(attrName: string, tagName?: string) {
-    const attrKey = attrName.toLowerCase();
-    const tagSet = attributesWithLists.get(attrKey);
+    const tagSet = attributesWithLists.get(attrName);
     if (!tagSet) {
         return false;
     }
     if (tagSet.size === 0) {
         // class is global; the obsolete dropzone attribute can be defined by
         // custom elements instead of having its historical token-list meaning.
-        return attrKey === 'class' || !tagName?.includes('-');
+        return attrName === 'class' || !tagName?.includes('-');
     }
     if (!tagName) {
         return false;
     }
-    return tagSet.has(tagName.toLowerCase());
+    return tagSet.has(tagName);
 }
 
 /** An empty set means the attribute is global. */
-export const attributesWithSingleValue = new Map<string, Set<string>>([
+const attributesWithSingleValue = new Map<string, Set<string>>([
     ['accept', new Set(['input'])],
     ['action', new Set(['form'])],
     ['accesskey', new Set()],
@@ -85,9 +86,8 @@ export const attributesWithSingleValue = new Map<string, Set<string>>([
     ['width', new Set(['canvas', 'embed', 'iframe', 'img', 'input', 'object', 'video'])]
 ]);
 
-export function isSingleValueAttribute(attrName: string, tagName?: string) {
-    const attrKey = attrName.toLowerCase();
-    const tagSet = attributesWithSingleValue.get(attrKey);
+function isSingleValueAttribute(attrName: string, tagName?: string) {
+    const tagSet = attributesWithSingleValue.get(attrName);
     if (!tagSet) {
         return false;
     }
@@ -98,25 +98,25 @@ export function isSingleValueAttribute(attrName: string, tagName?: string) {
         return true;
     }
 
-    return tagSet.has(tagName.toLowerCase());
+    return tagSet.has(tagName);
 }
 
 /**
  * Attributes holding a srcset, i.e. a comma-separated list of image candidate strings.
  * https://html.spec.whatwg.org/multipage/images.html#srcset-attributes
  */
-export const attributesWithSrcset = new Map<string, Set<string>>([
+const attributesWithSrcset = new Map<string, Set<string>>([
     ['srcset', new Set(['img', 'source'])],
     ['imagesrcset', new Set(['link'])]
 ]);
 
 export function isSrcsetAttribute(attrName: string, tagName?: string) {
-    const tagSet = attributesWithSrcset.get(attrName.toLowerCase());
+    const tagSet = attributesWithSrcset.get(attrName);
     if (!tagSet || !tagName) {
         return false;
     }
 
-    return tagSet.has(tagName.toLowerCase());
+    return tagSet.has(tagName);
 }
 
 interface SrcsetCandidate {
@@ -251,7 +251,7 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
         return attrValue.replace(/[\t\n\f\r ]+/g, ' ').replace(/^ | $/g, '');
     }
 
-    if (isEventHandler(attrName, tagName)) {
+    if (isEventHandlerName(attrName, tagName)) {
         return attrValue.trim();
     }
 
@@ -261,13 +261,12 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
         // action uses the document URL, whereas a space resolves against <base>.
         if (!trimmed) return attrValue;
 
-        const attrNameLower = attrName.toLowerCase();
-        if (attrNameLower === 'step' && decodeHTMLAttribute(trimmed).toLowerCase() === 'any') {
+        if (attrName === 'step' && decodeAttribute(trimmed).toLowerCase() === 'any') {
             // Unlike numbers, the keyword is matched without trimming.
             return attrValue;
         }
 
-        if (attrNameLower === 'style' && /[\\'"]/.test(decodeHTMLAttribute(attrValue))) {
+        if (attrName === 'style' && /[\\'"]/.test(decodeAttribute(attrValue))) {
             // Trailing whitespace may belong to an escape or an unclosed string.
             // Keep this check conservative rather than introducing a CSS parser.
             return attrValue.replace(/^[\t\n\f\r ]+/, '');
@@ -280,42 +279,37 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
 }
 
 /** Collapse whitespaces inside list-like attributes (e.g. class, rel) */
-const mod: HtmlnanoModule<Extract<HtmlnanoOptions['collapseAttributeWhitespace'], object>> = {
-    onAttrs(_options, moduleOptions) {
-        const collapseStyle = typeof moduleOptions === 'object' && moduleOptions.style;
+export const collapseAttributeWhitespaceModule: HtmlnanoModule<ModuleSettings<'collapseAttributeWhitespace'>> = function createCollapseAttributeWhitespace(moduleOptions) {
+    const collapseStyle = typeof moduleOptions === 'object' && moduleOptions.style;
 
-        return (attrs, node) => {
-            const newAttrs = attrs;
-
+    return {
+        visit(node) {
+            const { attrs } = node;
             const tagName = getTagName(node) || undefined;
 
             Object.entries(attrs).forEach(([attrName, attrValue]) => {
                 if (typeof attrValue !== 'string') return;
 
-                const attrNameLower = attrName.toLowerCase();
+                const attrNameLower = attributeName(node, attrName);
 
                 if (isSrcsetAttribute(attrNameLower, tagName)) {
-                    // PostHTML normally leaves references encoded. They can hide
+                    // The parser leaves references encoded. They can hide
                     // separators or parentheses, so tokenizing the source spelling
                     // could change which image candidates the browser accepts.
-                    if (decodeHTMLAttribute(attrValue) !== attrValue) return;
+                    if (attrValue.includes('&') && decodeAttribute(attrValue) !== attrValue) return;
 
                     const candidates = parseSrcset(attrValue);
                     if (candidates) {
-                        newAttrs[attrName] = stringifySrcset(candidates);
+                        attrs[attrName] = stringifySrcset(candidates);
                     }
 
                     return;
                 }
 
-                newAttrs[attrName] = collapseStyle && attrNameLower === 'style'
+                attrs[attrName] = collapseStyle && attrNameLower === 'style'
                     ? collapseStyleWhitespace(attrValue)
                     : collapseAttributeWhitespace(attrNameLower, attrValue, tagName);
             });
-
-            return newAttrs;
-        };
-    }
+        }
+    };
 };
-
-export default mod;

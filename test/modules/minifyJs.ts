@@ -2,13 +2,20 @@ import { expect } from 'expect';
 import { runInNewContext } from 'node:vm';
 import { parseFragment } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
-import { process as processHtml } from '../../dist/index.mjs';
+import { init } from '../htmlnano.ts';
+import { minify } from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 
 describe('minifyJs', () => {
+    it('tracks SVG script context through groups and HTML integration points', async () => {
+        const script = '<script><![CDATA[console.log(1 + 2);]]></script>';
+        const input = `<svg><foreignObject>${script}</foreignObject><g>${script}</g></svg>${script}`;
+        const html = await minify(input, { preset: {}, minifyJs: {} });
+        expect(html).toBe(`<svg><foreignObject>${script}</foreignObject><g><script><![CDATA[console.log(3);]]></script></g></svg>${script}`);
+    });
+
     for (const type of ['', ' type="module"']) {
         it(`should preserve malformed inline scripts${type} and minify valid siblings`, () => {
             const invalid = `<script${type}>  d.src = n n = 1;  </script>`;
@@ -19,8 +26,7 @@ describe('minifyJs', () => {
         for (const preset of [safePreset, maxPreset]) {
             it(`should continue preset minification after malformed scripts${type}`, async () => {
                 const invalid = `<script${type}>  d.src = n n = 1;  </script>`;
-                const { html } = await processHtml(`${invalid}<p>Content</p><script>console.log(1 + 2);</script>`,
-                    { skipConfigLoading: true }, preset);
+                const html = await minify(`${invalid}<p>Content</p><script>console.log(1 + 2);</script>`, { preset, skipConfigLoading: true });
                 expect(html).toContain('>  d.src = n n = 1;  </script>');
                 expect(html).toContain('<script>console.log(3);</script>');
                 expect(html).toContain('Content');
@@ -29,23 +35,25 @@ describe('minifyJs', () => {
     }
 
     it('should propagate invalid Terser configuration', async () => {
-        await expect(processHtml('<script>console.log(1);</script>', {
+        await expect(minify('<script>console.log(1);</script>', {
+            preset: {},
             minifyJs: { compress: { unknownOption: true } }, skipConfigLoading: true
-        }, {})).rejects.toThrow('is not a supported option');
+        })).rejects.toThrow('is not a supported option');
     });
 
     it('should propagate SyntaxErrors thrown by Terser callbacks', async () => {
-        await expect(processHtml('<script>/* comment */ console.log(1);</script>', {
+        await expect(minify('<script>/* comment */ console.log(1);</script>', {
+            preset: {},
             minifyJs: { format: { comments() { throw new SyntaxError('callback failed'); } } },
             skipConfigLoading: true
-        }, {})).rejects.toThrow('callback failed');
+        })).rejects.toThrow('callback failed');
     });
 
     for (const preset of [safePreset, maxPreset]) {
         it('should minify bare SVG CDATA without changing script values', async () => {
             const code = 'var value = "<tag>&quot; & ]]>"; console.log(1 + 2);';
             const input = `<svg><script><![CDATA[${code.replace(/\]\]>/g, ']]]]><![CDATA[>')}]]></script></svg>`;
-            const { html } = await processHtml(input, { skipConfigLoading: true }, preset);
+            const html = await minify(input, { preset, skipConfigLoading: true });
             const svg = parseFragment(html).childNodes[0] as DefaultTreeAdapterTypes.Element;
             const script = svg.childNodes[0] as DefaultTreeAdapterTypes.Element;
             const minifiedCode = script.childNodes.map(child => 'value' in child ? child.value : '').join('');
@@ -100,12 +108,20 @@ describe('minifyJs', () => {
         );
     });
 
-    for (const attrs of ['type=" "', 'type="module; charset=utf-8"', 'type="&#32;"', 'language="vbscript"', 'TYPE="application/json" type="text/javascript"', 'SRC="file.js"', 'INTEGRITY="example"']) {
+    for (const attrs of ['type=" "', 'type="module; charset=utf-8"', 'type="&#32;"', 'language="vbscript"', 'SRC="file.js"', 'INTEGRITY="example"']) {
         it(`should preserve script content with ${attrs}`, () => {
             const html = `<SCRIPT ${attrs}>not JavaScript at all</SCRIPT>`;
             return init(html, html, options);
         });
     }
+
+    it('uses the first script type before processing scripts', () => {
+        return init(
+            '<SCRIPT TYPE="application/json" type="text/javascript">not JavaScript at all</SCRIPT>',
+            '<SCRIPT TYPE="application/json">not JavaScript at all</SCRIPT>',
+            options
+        );
+    });
 
     for (const attrs of ['TYPE=" TEXT/JAVASCRIPT "', 'type="text&#47;javascript"', 'language="JavaScript"', 'type="" language="vbscript"']) {
         it(`should recognize JavaScript scripts with ${attrs}`, () => {
@@ -162,12 +178,13 @@ describe('minifyJs', () => {
     ]) {
         it(`should preserve scripts when minification would change HTML parsing: ${payload}`, async () => {
             const html = `<script>var payload = "${payload}";</script><p>after</p>`;
-            const result = await processHtml(html, {
+            const result = await minify(html, {
+                preset: {},
                 // eslint-disable-next-line camelcase -- Terser format option name
                 minifyJs: { format: { inline_script: false } }
-            }, {});
-            expect(result.html).toBe(html);
-            expect(parseFragment(result.html)).toEqual(parseFragment(html));
+            });
+            expect(result).toBe(html);
+            expect(parseFragment(result)).toEqual(parseFragment(html));
         });
     }
 
@@ -177,8 +194,8 @@ describe('minifyJs', () => {
     });
 
     it('should still minify safely escaped script payloads', async () => {
-        const result = await processHtml(String.raw`<script>var payload = "\u003c/script>\u003cimg src=x onerror=injected()>";</script><p>after</p>`, options, {});
-        const fragment = parseFragment(result.html);
+        const result = await minify(String.raw`<script>var payload = "\u003c/script>\u003cimg src=x onerror=injected()>";</script><p>after</p>`, { ...options, preset: {} });
+        const fragment = parseFragment(result);
         expect(fragment.childNodes).toHaveLength(2);
         expect((fragment.childNodes[1] as DefaultTreeAdapterTypes.Element).tagName).toBe('p');
         const script = fragment.childNodes[0] as DefaultTreeAdapterTypes.Element;
@@ -229,15 +246,15 @@ describe('minifyJs', () => {
 
     for (const minifyJs of [{ compress: false, mangle: false }, { format: { beautify: true } }, { module: true, toplevel: true, compress: { module: true, toplevel: true }, mangle: { module: true, toplevel: true } }]) {
         it(`should preserve handler semantics with ${JSON.stringify(minifyJs)}`, async () => {
-            const result = await processHtml('<button onclick="var event; var arguments; return event.value + arguments[0].value + this.value;"></button>', { minifyJs }, {});
-            const code = getHandlerCode(result.html);
+            const result = await minify('<button onclick="var event; var arguments; return event.value + arguments[0].value + this.value;"></button>', { preset: {}, minifyJs });
+            const code = getHandlerCode(result);
             expect(runInNewContext(`(function(event) { ${code} }).call({value: 4}, {value: 3})`)).toBe(10);
         });
     }
 
     it('should preserve window.onerror parameters', async () => {
-        const result = await processHtml('<body onerror="var source; var lineno; var colno; var error; return [event, source, lineno, colno, error];"></body>', options, {});
-        const code = getHandlerCode(result.html, 'onerror');
+        const result = await minify('<body onerror="var source; var lineno; var colno; var error; return [event, source, lineno, colno, error];"></body>', { ...options, preset: {} });
+        const code = getHandlerCode(result, 'onerror');
         expect(runInNewContext(`(function(event, source, lineno, colno, error) { ${code} })(1, 2, 3, 4, 5)`)).toEqual([1, 2, 3, 4, 5]);
     });
 
@@ -250,7 +267,7 @@ describe('minifyJs', () => {
     });
 
     it('should respect already decoded handler values', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<button onclick="return \'&amp;lt;\'"></button>',
             '<button onclick="return\'&amp;lt;\';"></button>',
             options,
@@ -259,8 +276,8 @@ describe('minifyJs', () => {
     });
 
     it('should not turn printed character references into handler code', async () => {
-        const result = await processHtml(String.raw`<button onclick="return '\x26quot;); injected(); //'"></button>`, options, {});
-        const code = getHandlerCode(result.html);
+        const result = await minify(String.raw`<button onclick="return '\x26quot;); injected(); //'"></button>`, { ...options, preset: {} });
+        const code = getHandlerCode(result);
         expect(runInNewContext(`(function() { ${code} })()`)).toBe('&quot;); injected(); //');
     });
 
@@ -368,8 +385,8 @@ describe('minifyJs', () => {
         'var x = `// <![CDATA[\ntext\n// ]]>`;'
     ]) {
         it(`should preserve CDATA markers inside JavaScript literals: ${code}`, async () => {
-            const result = await processHtml(`<script>${code}</script>`, options, {});
-            const fragment = parseFragment(result.html);
+            const result = await minify(`<script>${code}</script>`, { ...options, preset: {} });
+            const fragment = parseFragment(result);
             const script = fragment.childNodes[0] as DefaultTreeAdapterTypes.Element;
             const minifiedCode = (script.childNodes[0] as DefaultTreeAdapterTypes.TextNode).value;
             expect(runInNewContext(`${minifiedCode}; [x, typeof y === 'undefined' ? null : y]`))
@@ -388,15 +405,15 @@ describe('minifyJs', () => {
     it('should apply smart quotes even when boolean attributes are present', () => {
         return init(
             `<button hidden onclick='alert("hi")'>x</button>`,
-            `<button hidden="" onclick='alert("hi");'>x</button>`,
+            `<button hidden onclick='alert("hi");'>x</button>`,
             options
         );
     });
 
-    it('should skip smart quotes when an attribute mixes single and double quotes', () => {
+    it('should allow smart quotes when double quotes in another attribute are encoded', () => {
         return init(
             `<a title="it's &quot;x&quot;" onclick='f("a")'>y</a>`,
-            `<a title="it's &quot;x&quot;" onclick="f(&quot;a&quot;);">y</a>`,
+            `<a title="it's &quot;x&quot;" onclick='f("a");'>y</a>`,
             options
         );
     });

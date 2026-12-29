@@ -1,0 +1,145 @@
+import { expect } from 'expect';
+import { parse } from '../dist/index.mjs';
+import * as htmlnano from '../dist/index.mjs';
+
+describe('htmlnano parser', () => {
+    it('preserves fragments, casing, entity spelling and comment boundaries', () => {
+        expect(htmlnano.parse).toBe(parse);
+        expect(parse('<!DOCTYPE html>\n<DIV Title="&quot;&amp;">a<!--x-->b&amp;<br></DIV>tail')).toEqual([
+            { type: 'doctype', value: '<!DOCTYPE html>' }, { type: 'text', value: '\n' },
+            { type: 'element', tag: 'DIV', attrs: { Title: '&quot;&amp;' }, children: [{ type: 'text', value: 'a' }, { type: 'comment', value: 'x' }, { type: 'text', value: 'b&amp;' }, { type: 'element', tag: 'br', attrs: {}, children: [] }] },
+            { type: 'text', value: 'tail' }
+        ]);
+    });
+
+    it('keeps the first attribute and distinguishes absent values from empty strings', () => {
+        const nodes = parse('<INPUT A=x a disabled empty="" constructor __proto__=ok>', {
+            lowerCaseTags: true,
+            lowerCaseAttributeNames: true
+        });
+        expect(nodes).toStrictEqual([{
+            type: 'element',
+            tag: 'input', children: [],
+            attrs: { a: 'x', disabled: true, empty: '', constructor: true, ['__proto__']: 'ok' }
+        }]);
+        expect(parse('<input disabled>')).toEqual([{ type: 'element', tag: 'input', children: [], attrs: { disabled: true } }]);
+    });
+
+    it('allocates independent children and attributes for empty elements', () => {
+        const [first, second] = parse('<div></div><div></div>');
+        if (first.type !== 'element' || second.type !== 'element') throw new Error('Expected elements');
+        first.attrs.hidden = true;
+        first.children.push({ type: 'text', value: 'x' });
+        expect(second).toStrictEqual({ type: 'element', tag: 'div', attrs: {}, children: [] });
+    });
+
+    it('preserves doctype spelling and identifiers and stores comment bodies verbatim', () => {
+        const declaration = '<!DoCtYpE HTML PUBLIC "-//Example//EN" "example.dtd">';
+        const input = declaration + '<!----><!-- x -->';
+        const nodes = parse(input);
+        expect(nodes).toStrictEqual([
+            { type: 'doctype', value: declaration },
+            { type: 'comment', value: '' },
+            { type: 'comment', value: ' x ' }
+        ]);
+        expect(htmlnano.render(nodes)).toBe(input);
+    });
+
+    it('preserves source text even with the legacy decoding option', () => {
+        expect(parse('<p>a&amp;b<script>a&amp;b</script></p>', { decodeEntities: true })).toEqual([
+            { type: 'element', tag: 'p', attrs: {}, children: [{ type: 'text', value: 'a&amp;b' }, { type: 'element', tag: 'script', attrs: {}, children: [{ type: 'text', value: 'a&amp;b' }] }] }
+        ]);
+    });
+
+    it('closes foreign integration points without changing HTML slash handling', async () => {
+        for (const tag of ['title', 'desc', 'foreignObject']) {
+            const input = `<svg><${tag}/><rect width="10" height="10"/></svg>`;
+            expect(htmlnano.render(parse(input))).toBe(`<svg><${tag}></${tag}><rect width="10" height="10"></rect></svg>`);
+            expect(await htmlnano.minify(input, { minifySvg: false })).toContain(`<${tag} /><rect`);
+        }
+        expect(htmlnano.render(parse('<math><mi/><mo/></math>'))).toBe('<math><mi></mi><mo></mo></math>');
+        expect(htmlnano.render(parse('<svg/><div/>x'))).toBe('<svg></svg><div>x</div>');
+        expect(htmlnano.render(parse('<svg><foreignObject><div/>x</foreignObject></svg>')))
+            .toBe('<svg><foreignObject><div>x</div></foreignObject></svg>');
+    });
+
+    it('preserves CDATA in foreign content while keeping HTML comment semantics', async () => {
+        const section = '<![CDATA[A & B]]>';
+        const svg = `<svg><text>${section}</text></svg>`;
+        const math = `<math><mi>${section}</mi></math>`;
+        expect(htmlnano.render(parse(svg + math))).toBe(svg + math);
+        expect(await htmlnano.minify(svg + math, { minifySvg: false })).toBe(svg + math);
+        expect(await htmlnano.minify(svg)).toContain('A &');
+        expect(parse(section)).toEqual([{ type: 'comment', value: '[CDATA[A & B]]' }]);
+        expect(htmlnano.render(parse(section, { recognizeCDATA: true }))).toBe(section);
+        expect(await htmlnano.minify(`<svg><foreignObject><p>${section}</p></foreignObject></svg>`,
+            { preset: {}, removeComments: true })).toBe('<svg><foreignObject><p></p></foreignObject></svg>');
+    });
+
+    it('keeps literal fallback text out of element and whitespace transforms', async () => {
+        for (const tag of ['IFRAME', 'xmp', 'noembed', 'noframes']) {
+            const value = '<input disabled="disabled">  <!-- literal --><b>hello';
+            const input = `<${tag}>${value}</${tag}>`;
+            expect(parse(input)[0]).toMatchObject({ children: [{ type: 'text', value }] });
+            expect(await htmlnano.minify(input + '<input disabled="disabled">')).toBe(input + '<input disabled>');
+        }
+        const xml = '<iframe><b/></iframe>';
+        expect(htmlnano.render(parse(xml, { xmlMode: true }))).toBe('<iframe><b></b></iframe>');
+    });
+
+    it('supports self-closing tags and CDATA in XML mode', () => {
+        expect(parse('<X/><Y><![CDATA[<X>]]></Y>', { xmlMode: true })).toEqual([
+            { type: 'element', namespace: 'xml', tag: 'X', attrs: {}, children: [] }, { type: 'element', namespace: 'xml', tag: 'Y', attrs: {}, children: [{ type: 'cdata', value: '<![CDATA[<X>]]>' }] }
+        ]);
+    });
+
+    it('round-trips XML CDATA without interpreting its contents as markup or entities', async () => {
+        const input = '<Y>before<![CDATA[<X>  &copy;]]><![CDATA[]]>after</Y>';
+        const options = { xmlMode: true };
+        expect(htmlnano.render(parse(input, options))).toBe(input);
+        expect(await htmlnano.minify(input, { preset: {}, processOptions: options })).toBe(input);
+        expect(await htmlnano.minify(input, { processOptions: options })).toBe(input);
+    });
+
+    it('keeps XML CDATA when minifying and merging scripts and styles', async () => {
+        const input = '<root><style>a{color:red}</style><style>b{color:red}<![CDATA[c{color:blue}]]></style>'
+            + '<script>a();<![CDATA[b();]]></script><script>c();</script></root>';
+        const result = await htmlnano.minify(input, { processOptions: { xmlMode: true }, mergeStyles: true, mergeScripts: true });
+        expect(result).toBe(input);
+    });
+
+    it('retains configured directives and ignores unmatched instructions', () => {
+        expect(parse('<?PHP echo 1?><div><!custom x><?skip?></div>', {
+            directives: [
+                { name: '?php', start: '<', end: '>' },
+                { name: /^!custom$/, start: '[', end: ']' }
+            ]
+        })).toEqual([{ type: 'raw', value: '<?PHP echo 1?>' }, { type: 'element', tag: 'div', attrs: {}, children: [{ type: 'raw', value: '[!custom x]' }] }]);
+    });
+
+    it('counts CR, LF and CRLF as one line break each', () => {
+        const nodes = parse('a\rb\nc\r\n<br>', { sourceLocations: true });
+        expect(nodes[1]).toMatchObject({
+            location: { start: { line: 4, column: 1 }, end: { line: 4, column: 4 } }
+        });
+    });
+
+    it('tracks inclusive positions for implied, explicit, void and EOF closes', () => {
+        const nodes = parse('<ul>\n<li>a<li>b</ul><br>\n<p>x', { sourceLocations: true });
+        expect(nodes).toEqual([
+            {
+                type: 'element',
+                tag: 'ul', attrs: {},
+                location: { start: { line: 1, column: 1 }, end: { line: 2, column: 15 } },
+                children: [
+                    { type: 'text', value: '\n' },
+                    { type: 'element', tag: 'li', attrs: {}, children: [{ type: 'text', value: 'a' }], location: { start: { line: 2, column: 1 }, end: { line: 2, column: 5 } } },
+                    { type: 'element', tag: 'li', attrs: {}, children: [{ type: 'text', value: 'b' }], location: { start: { line: 2, column: 6 }, end: { line: 2, column: 10 } } }
+                ]
+            },
+            { type: 'element', tag: 'br', attrs: {}, children: [], location: { start: { line: 2, column: 16 }, end: { line: 2, column: 19 } } },
+            { type: 'text', value: '\n' },
+            { type: 'element', tag: 'p', attrs: {}, children: [{ type: 'text', value: 'x' }], location: { start: { line: 3, column: 1 }, end: { line: 3, column: 4 } } }
+        ]);
+    });
+});

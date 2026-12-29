@@ -1,13 +1,15 @@
-import { getTagName } from '../helpers';
+import type { ModuleSettings } from './index.js';
+import { attributeName } from '../names.js';
+import { walkElements } from '../tree.js';
+import { getTagName } from '../helpers.js';
 // class, rel, ping
-import { decodeHTMLAttribute } from 'entities';
-import type { HtmlnanoModule, PostHTMLTreeLike, SortAttributesOption } from '../types';
-import { isListAttribute } from './collapseAttributeWhitespace';
-import { canRenderApostrophe } from './helpers/attributeQuoting.js';
+import { decodeAttribute } from '../entities.js';
+import type { HtmlAttributes, HtmlnanoModule, HtmlTree } from '../types.js';
+import { isListAttribute } from './collapseAttributeWhitespace.js';
 import {
     resolveSortType
 
-} from './helpers/sortAttributesShared';
+} from './helpers/sortAttributesShared.js';
 
 class ListAttributeTokenChain {
     /** <attr, frequency> */
@@ -67,8 +69,8 @@ class ListAttributeTokenChain {
 }
 
 /** Sort values inside list-like attributes (e.g. class, rel) */
-const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
-    default(tree, options, moduleOptions) {
+export const sortAttributesWithListsModule: HtmlnanoModule<ModuleSettings<'sortAttributesWithLists'>> = moduleOptions => ({
+    run(tree) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
@@ -78,40 +80,22 @@ const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
         if (sortType === 'frequency') {
             return sortAttributesWithListsByFrequency(tree);
         }
-
-        // Invalid configuration
-        return tree;
     }
-};
-
-export default mod;
+});
 
 function splitListAttributeValues(attrValue: string) {
     return attrValue.split(/[\t\n\f\r ]+/).filter(Boolean);
 }
 
-function stringifyListAttributeValues(values: string[], tree: PostHTMLTreeLike) {
-    const value = values.join(' ');
-    // Sorting can create a JSON-like value, which the renderer single-quotes
-    // without escaping apostrophes. Keep them inside the attribute value.
-    return value.includes('\'') && !canRenderApostrophe(value, tree.options ?? {})
-        ? value.replace(/'/g, '&#39;')
-        : value;
-}
-
 function walkListAttributes(
-    tree: PostHTMLTreeLike,
-    walkFn: (nodeAttrs: Record<string, string | void>, attrName: string, attrValues: string) => void
+    tree: HtmlTree,
+    walkFn: (nodeAttrs: HtmlAttributes, attrName: string, attrValues: string, normalizedName: string) => void
 ) {
-    tree.walk((node) => {
-        if (!node.attrs) {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         const tagName = getTagName(node) || undefined;
 
         Object.entries(node.attrs).forEach(([attrName, attrValues]) => {
-            const attrNameLower = attrName.toLowerCase();
+            const attrNameLower = attributeName(node, attrName);
             if (!isListAttribute(attrNameLower, tagName) || typeof attrValues !== 'string') {
                 return;
             }
@@ -119,57 +103,46 @@ function walkListAttributes(
             if (attrNameLower === 'dropzone') {
                 // With conflicting operations, the historical dropzone algorithm
                 // uses the first one. References can hide operations or separators.
-                const operations = new Set(splitListAttributeValues(decodeHTMLAttribute(attrValues))
+                const operations = new Set(splitListAttributeValues(decodeAttribute(attrValues))
                     .filter(value => /^(copy|move|link)$/i.test(value))
                     .map(value => value.toLowerCase()));
                 if (operations.size > 1) return;
             }
 
-            walkFn(node.attrs!, attrName, attrValues);
+            walkFn(node.attrs, attrName, attrValues, attrNameLower);
         });
-
-        return node;
     });
 }
 
-function sortAttributesWithListsInAlphabeticalOrder(tree: PostHTMLTreeLike) {
+function sortAttributesWithListsInAlphabeticalOrder(tree: HtmlTree) {
     walkListAttributes(tree, (nodeAttrs, attrName, attrValues) => {
         const values = splitListAttributeValues(attrValues);
         if (values.length < 2) {
             return;
         }
 
-        nodeAttrs[attrName] = stringifyListAttributeValues(values.sort((a, b) => {
+        nodeAttrs[attrName] = values.sort((a, b) => {
             // @ts-expect-error -- deliberately use minus operator to sort things
             return typeof a.localeCompare === 'function' ? a.localeCompare(b) : a - b;
-        }), tree);
+        }).join(' ');
     });
-
-    return tree;
 }
 
-function sortAttributesWithListsByFrequency(tree: PostHTMLTreeLike) {
-    const tokenChainObj: Record<string, ListAttributeTokenChain> = {};
+function sortAttributesWithListsByFrequency(tree: HtmlTree) {
+    const tokenChainObj = Object.create(null) as Record<string, ListAttributeTokenChain>;
 
     // Traverse through tree to get frequency
-    walkListAttributes(tree, (_nodeAttrs, attrName, attrValues) => {
-        const attrNameLower = attrName.toLowerCase();
+    walkListAttributes(tree, (_nodeAttrs, _attrName, attrValues, attrNameLower) => {
         tokenChainObj[attrNameLower] = tokenChainObj[attrNameLower] || new ListAttributeTokenChain();
         tokenChainObj[attrNameLower].addFromNodeAttrsArray(splitListAttributeValues(attrValues));
     });
 
     // Traverse through tree again, this time sort the attribute values
-    walkListAttributes(tree, (nodeAttrs, attrName, attrValues) => {
-        const attrNameLower = attrName.toLowerCase();
+    walkListAttributes(tree, (nodeAttrs, attrName, attrValues, attrNameLower) => {
         if (!tokenChainObj[attrNameLower]) {
             return;
         }
 
-        nodeAttrs[attrName] = stringifyListAttributeValues(
-            tokenChainObj[attrNameLower].sortFromNodeAttrsArray(splitListAttributeValues(attrValues)),
-            tree
-        );
+        nodeAttrs[attrName] = tokenChainObj[attrNameLower].sortFromNodeAttrsArray(splitListAttributeValues(attrValues)).join(' ');
     });
-
-    return tree;
 }

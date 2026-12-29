@@ -1,6 +1,6 @@
 import { expect } from 'expect';
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
-import htmlnano from '../../dist/index.mjs';
+import { init } from '../htmlnano.ts';
+import * as htmlnano from '../../dist/index.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 
 // The warning is printed only once per process, so these tests have to run before
@@ -176,7 +176,7 @@ describe('removeUnusedCss in declarative shadow roots', () => {
     });
 
     it('should preserve and minify shadow-root CSS with the max preset and template pass', async () => {
-        const { html } = await htmlnano.process(input, { skipConfigLoading: true, minifyHtmlTemplate: true }, maxPreset);
+        const html = await htmlnano.minify(input, { preset: maxPreset, skipConfigLoading: true, minifyHtmlTemplate: true });
 
         expect(html).toContain(`<style>${documentCss}</style>`);
         expect(html).not.toContain('.unused');
@@ -197,7 +197,7 @@ describe('removeUnusedCss (purgeCSS)', function () {
 
         it(`should complete max minification with the malformed selector ${selector}`, async () => {
             const input = `<style>${selector}{color:red}</style><p class="x">Content</p>`;
-            const { html } = await htmlnano.process(input, { skipConfigLoading: true }, maxPreset);
+            const html = await htmlnano.minify(input, { preset: maxPreset, skipConfigLoading: true });
             expect(html).toContain('<style>');
             expect(html).toContain('Content');
         });
@@ -208,18 +208,20 @@ describe('removeUnusedCss (purgeCSS)', function () {
         matcher.test = function fail() {
             throw new Error('Unexpected selector callback failure');
         };
-        await expect(htmlnano.process('<style>.unused{color:red}</style><p>Content</p>', {
+        await expect(htmlnano.minify('<style>.unused{color:red}</style><p>Content</p>', {
+            preset: {},
             removeUnusedCss: { tool: 'purgeCSS', safelist: { greedy: [matcher] } },
             skipConfigLoading: true
-        }, {})).rejects.toThrow('Unexpected selector callback failure');
+        })).rejects.toThrow('Unexpected selector callback failure');
     });
 
     it('should propagate invalid PurgeCSS configuration', async () => {
-        await expect(htmlnano.process('<style>.unused{color:red}</style><p>Content</p>', {
+        await expect(htmlnano.minify('<style>.unused{color:red}</style><p>Content</p>', {
+            preset: {},
             // PurgeCSS 9 ignores invalid pattern entries; an invalid list still throws.
             removeUnusedCss: { tool: 'purgeCSS', safelist: { greedy: null } },
             skipConfigLoading: true
-        }, {})).rejects.toThrow();
+        })).rejects.toThrow();
     });
 
     const options = {
@@ -336,7 +338,7 @@ describe('removeUnusedCss (purgeCSS)', function () {
     it('should retain attribute selectors, including boolean and case-insensitive attributes', () => {
         return init(
             '<style>[disabled]{color:red}[data-state="READY" i]{color:blue}[type="TEXT"]{margin:0}[missing]{color:green}</style><input disabled data-state="ready" type="text">',
-            '<style>[disabled]{color:red}[data-state="READY" i]{color:blue}[type="TEXT"]{margin:0}</style><input disabled="" data-state="ready" type="text">',
+            '<style>[disabled]{color:red}[data-state="READY" i]{color:blue}[type="TEXT"]{margin:0}</style><input disabled data-state="ready" type="text">',
             options
         );
     });
@@ -349,10 +351,10 @@ describe('removeUnusedCss (purgeCSS)', function () {
         );
     });
 
-    it('should not decode attributes twice when the parser decodes entities', () => {
-        return initWithPostHtmlOptions(
+    it('should not decode attributes twice with the legacy decoding option', () => {
+        return init(
             '<style>.a\\&copy\\;{color:red}.unused{color:blue}</style><div class="a&amp;copy;"></div>',
-            '<style>.a\\&copy\\;{color:red}</style><div class="a&copy;"></div>',
+            '<style>.a\\&copy\\;{color:red}</style><div class="a&amp;copy;"></div>',
             options,
             { decodeEntities: true }
         );
@@ -440,4 +442,29 @@ describe('removeUnusedCss (purgeCSS)', function () {
             options
         );
     });
+});
+
+describe('removeUnusedCss tree', () => {
+    it('deletes empty styles before optional tags are evaluated', async () => {
+        const input = '<ul><li>one</li><style>.unused{color:red}</style><li>two</li></ul>';
+        const tree = htmlnano.parse(input);
+        await htmlnano.minifyTree(tree, {
+            preset: {},
+            removeUnusedCss: { tool: 'purgeCSS' },
+            removeOptionalTags: true
+        });
+        const html = htmlnano.render(tree);
+        expect(tree[0]).toMatchObject({ children: [{ tag: 'li' }, { tag: 'li' }] });
+        expect(html).toBe('<ul><li>one<li>two</ul>');
+    });
+});
+
+describe('removeUnusedCss on parsed arrays', () => {
+    for (const tool of ['purgeCSS', 'uncss'] as const) {
+        it(`keeps selectors from the supplied markup across style blocks with ${tool}`, async () => {
+            const tree = htmlnano.parse('<style>.keep{color:red}.drop{color:blue}</style><p class="keep" id="used"></p><style>#used{color:red}#unused{color:blue}</style>');
+            const result = await htmlnano.minifyTree(tree, { preset: {}, removeUnusedCss: { tool }, skipInternalWarnings: true });
+            expect(htmlnano.render(result)).toBe('<style>.keep{color:red}</style><p class="keep" id="used"></p><style>#used{color:red}</style>');
+        });
+    }
 });

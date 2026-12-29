@@ -1,27 +1,18 @@
-import type PostHTML from 'posthtml';
+import { textElements } from '../htmlElements.js';
+import type { ModuleSettings } from './index.js';
+import type { HtmlElement, HtmlnanoModule, HtmlNode, HtmlText, HtmlTree } from '../types.js';
 import { decodeHTML } from 'entities';
-import { getTagName, isComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike, PostHTMLTreeLike, RemoveOptionalTagsOptions } from '../types';
-import { escapeTextBoundary } from './helpers/escapeTextBoundary';
+import { getTagName, isComment } from '../helpers.js';
+import { selfCloseForeignElements } from './helpers/selfCloseForeignElements.js';
+import { escapeTextBoundary } from './helpers/escapeTextBoundary.js';
 
-type RemoveOptionalTagsConfig = boolean | RemoveOptionalTagsOptions;
+type RemoveOptionalTagsConfig = ModuleSettings<'removeOptionalTags'>;
 
 interface NormalizedOptions {
     removeStartTags: boolean;
 }
 
 const startWithWhitespacePattern = /^\s/;
-
-/**
- * `closeAs` is understood by posthtml-render: together with the
- * `closingSingleTag: 'closeAs'` render option it makes the renderer emit the
- * start tag and the content of a node, but no end tag. That is the only way to
- * omit an end tag on its own, since `tag = false` always drops both tags.
- */
-type OptionalTagNode = PostHTML.Node & {
-    optionalTagName?: string;
-    closeAs?: 'default';
-};
 
 const optionalStartTags = new Set(['html', 'head', 'body', 'colgroup', 'tbody']);
 const optionalEndTags = new Set([
@@ -136,29 +127,17 @@ const htmlSpecialTags = new Set([
  * content is parsed with XML-ish rules, so every end tag has to stay.
  */
 const foreignContentTags = new Set(['svg', 'math']);
-// PostHTML may parse apparent elements where browsers see only literal text.
-// Noscript content must also stay unchanged when scripting is enabled.
-const textContentTags = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript'
-]);
 
 interface OmissionContext {
-    /** Nodes whose end tag is not rendered anymore. */
-    endTagOmittedNodes: WeakSet<PostHTML.Node>;
-    /** Whether the render options allow omitting an end tag on its own. */
-    canOmitEndTagAlone: boolean;
     /** Whether the document is parsed in no-quirks mode. */
     isNoQuirksMode: boolean;
     /** Whether eligible structural start tags may be omitted. */
     removeStartTags: boolean;
-    /** Set once an end tag has actually been omitted on its own. */
-    usedCloseAs: boolean;
     /** Plaintext consumes the rest of the document, including apparent tags. */
     inPlaintext: boolean;
 }
 
-function normalizeOptions(moduleOptions: Partial<RemoveOptionalTagsConfig>): NormalizedOptions {
+function normalizeOptions(moduleOptions: RemoveOptionalTagsConfig): NormalizedOptions {
     return {
         removeStartTags: typeof moduleOptions !== 'object' || moduleOptions === null
             || moduleOptions.removeStartTags !== false
@@ -171,24 +150,21 @@ function startsWithWhitespace(text: string) {
     return startWithWhitespacePattern.test(text.startsWith('&') ? decodeHTML(text) : text);
 }
 
-/** Empty strings are dropped by posthtml-render, so they can't separate two nodes. */
-function isRenderedNode(node: PostHTMLNodeLike | undefined) {
-    if (node === undefined || node === null) return false;
-    if (typeof node === 'string') return node.length > 0;
+/** Empty strings are dropped by the renderer, so they can't separate two nodes. */
+function isRenderedNode(node: HtmlNode) {
+    if (node.type === 'text' || node.type === 'raw') return node.value.length > 0;
     return true;
 }
 
-function getFirstRenderedChild(node: PostHTML.Node): PostHTMLNodeLike | null {
-    if (!node.content) return null;
-
-    for (const childNode of node.content) {
+function getFirstRenderedChild(node: HtmlElement): HtmlNode | null {
+    for (const childNode of node.children) {
         if (isRenderedNode(childNode)) return childNode;
     }
 
     return null;
 }
 
-function getPrevRenderedNode(nodes: PostHTMLNodeLike[], currentNodeIndex: number): PostHTMLNodeLike | null {
+function getPrevRenderedNode(nodes: HtmlNode[], currentNodeIndex: number): HtmlNode | null {
     for (let i = currentNodeIndex - 1; i >= 0; i--) {
         if (isRenderedNode(nodes[i])) return nodes[i];
     }
@@ -196,30 +172,12 @@ function getPrevRenderedNode(nodes: PostHTMLNodeLike[], currentNodeIndex: number
     return null;
 }
 
-function getNextRenderedNode(nodes: PostHTMLNodeLike[], currentNodeIndex: number): PostHTMLNodeLike | null {
+function getNextRenderedNode(nodes: HtmlNode[], currentNodeIndex: number): HtmlNode | null {
     for (let i = currentNodeIndex + 1; i < nodes.length; i++) {
         if (isRenderedNode(nodes[i])) return nodes[i];
     }
 
     return null;
-}
-
-function omitTag(node: PostHTML.Node) {
-    const optionalTagNode = node as OptionalTagNode;
-    optionalTagNode.optionalTagName = typeof node.tag === 'string' ? node.tag : undefined;
-    // @ts-expect-error -- deliberately set tag to false
-    node.tag = false;
-}
-
-function getNodeTagName(node: PostHTML.Node) {
-    if (node.tag) return node.tag;
-    const optionalTagNode = node as OptionalTagNode;
-    return optionalTagNode.optionalTagName || false;
-}
-
-function getTagNameOf(node: PostHTMLNodeLike | null) {
-    if (node === null || typeof node === 'string') return false;
-    return getNodeTagName(node);
 }
 
 /**
@@ -233,14 +191,13 @@ function getTagNameOf(node: PostHTMLNodeLike | null) {
  * allows keeps the omission meaningful in exactly the cases the specification
  * talks about.
  */
-function canOmitLastChildEndTag(tagName: string, parent: PostHTML.Node | null) {
+function canOmitLastChildEndTag(tagName: string, parent: HtmlElement | null) {
     if (!parent) return false;
 
     const allowedParentTags = lastChildEndTagParentTags[tagName];
     if (!allowedParentTags) return false;
 
-    const parentTagName = getNodeTagName(parent);
-    if (typeof parentTagName !== 'string') return false;
+    const parentTagName = getTagName(parent);
 
     return allowedParentTags.has(parentTagName);
 }
@@ -250,11 +207,10 @@ function canOmitLastChildEndTag(tagName: string, parent: PostHTML.Node | null) {
  * unless that parent is one of the elements listed in the specification or an
  * autonomous custom element.
  */
-function isParentAllowingLastChildPEndTagOmission(parent: PostHTML.Node | null) {
+function isParentAllowingLastChildPEndTagOmission(parent: HtmlElement | null) {
     if (!parent) return false;
 
-    const parentTagName = getNodeTagName(parent);
-    if (typeof parentTagName !== 'string') return false;
+    const parentTagName = getTagName(parent);
     // Autonomous custom elements always contain a "-" in their name
     if (parentTagName.includes('-')) return false;
     if (pEndTagForbiddenParentTags.has(parentTagName)) return false;
@@ -279,33 +235,30 @@ function isParentAllowingLastChildPEndTagOmission(parent: PostHTML.Node | null) 
  */
 function canOmitEndTag(
     tagName: string,
-    nextNode: PostHTMLNodeLike | null,
-    parent: PostHTML.Node | null,
+    nextNode: HtmlNode | null,
+    parent: HtmlElement | null,
     context: OmissionContext,
     isStartTagOmittable: boolean
 ) {
+    if (nextNode?.type === 'raw') return false;
     const isLastInParent = nextNode === null;
-    const nextTagName = getTagNameOf(nextNode);
-    // A tagless wrapper can hide a comment or whitespace at the rendered
-    // boundary. Keep the structural end tag when that boundary is unknown.
-    const isNextTaglessNode = nextNode !== null && typeof nextNode !== 'string' && nextTagName === false;
-    const isNextComment = typeof nextNode === 'string' && isComment(nextNode);
-    const isNextWhitespaceOrComment = typeof nextNode === 'string'
-        && (startsWithWhitespace(nextNode) || isComment(nextNode));
+    const nextTagName = getTagName(nextNode);
+    const isNextComment = isComment(nextNode);
+    const isNextWhitespaceOrComment = isNextComment || nextNode?.type === 'text' && startsWithWhitespace(nextNode.value);
 
     switch (tagName) {
         /** An "html" element's end tag may be omitted if it is not IMMEDIATELY followed by a comment. */
         /** A "body" element's end tag may be omitted if it is not IMMEDIATELY followed by a comment. */
         case 'html':
         case 'body':
-            return !isNextComment && !isNextTaglessNode;
+            return !isNextComment;
 
         /** A "head" element's end tag may be omitted if it is not IMMEDIATELY followed by ASCII whitespace or a comment. */
         case 'head':
             // Head-compatible siblings would be consumed inside the still-open
             // head, including noscript's different scripting-dependent modes.
-            return !isNextWhitespaceOrComment && !isNextTaglessNode
-                && !(typeof nextTagName === 'string' && bodyStartTagCantBeOmittedWithFirstChildTags.has(nextTagName));
+            return !isNextWhitespaceOrComment
+                && !bodyStartTagCantBeOmittedWithFirstChildTags.has(nextTagName);
 
         /**
          * The same specification rule applies to "caption" and "colgroup",
@@ -332,8 +285,8 @@ function canOmitEndTag(
 
         /** A "p" element's end tag may be omitted if it is IMMEDIATELY followed by one of the listed elements, or if there is no more content in a parent element that allows it. */
         case 'p':
-            return (typeof nextTagName === 'string' && pEndTagFollowedByTags.has(nextTagName))
-                || (context.isNoQuirksMode && typeof nextTagName === 'string' && pEndTagFollowedByTagsInNoQuirksMode.has(nextTagName))
+            return pEndTagFollowedByTags.has(nextTagName)
+                || (context.isNoQuirksMode && pEndTagFollowedByTagsInNoQuirksMode.has(nextTagName))
                 || (isLastInParent && isParentAllowingLastChildPEndTagOmission(parent));
 
         /** An "rt" or "rp" element's end tag may be omitted if it is IMMEDIATELY followed by an "rt" or "rp" element, or if there is no more content in the parent element. */
@@ -342,15 +295,15 @@ function canOmitEndTag(
             // A following annotation only closes its predecessor when a ruby
             // element is in scope. An arbitrary parent or an unknown fragment
             // context cannot establish that, so require an explicit ruby parent.
-            return getTagNameOf(parent) === 'ruby'
-                && ((typeof nextTagName === 'string' && rubyEndTagFollowedByTags.has(nextTagName))
+            return getTagName(parent) === 'ruby'
+                && (rubyEndTagFollowedByTags.has(nextTagName)
                     || isLastInParent);
 
         /** An "optgroup" element's end tag may be omitted if it is IMMEDIATELY followed by another "optgroup" element, or if there is no more content in the parent element. */
         case 'optgroup':
             // Outside a select, the next optgroup is nested instead of closing
             // this one. Retain the end tag when the select context is unknown.
-            return getTagNameOf(parent) === 'select' && (nextTagName === 'optgroup' || isLastInParent);
+            return getTagName(parent) === 'select' && (nextTagName === 'optgroup' || isLastInParent);
 
         /** An "option" element's end tag may be omitted if it is IMMEDIATELY followed by another "option" element or an "optgroup" element, or if there is no more content in the parent element. */
         case 'option':
@@ -383,7 +336,7 @@ function canOmitEndTag(
         /** A "td" or "th" element's end tag may be omitted if it is IMMEDIATELY followed by a "td" or "th" element, or if there is no more content in the parent element. */
         case 'td':
         case 'th':
-            return (typeof nextTagName === 'string' && cellEndTagFollowedByTags.has(nextTagName))
+            return cellEndTagFollowedByTags.has(nextTagName)
                 || (isLastInParent && canOmitLastChildEndTag(tagName, parent));
 
         default:
@@ -398,27 +351,26 @@ function canOmitEndTag(
  * there would be nowhere left to put them.
  */
 function canOmitStartTag(
-    node: PostHTML.Node,
+    node: HtmlElement,
     tagName: string,
-    prevNode: PostHTMLNodeLike | null,
+    prevNode: HtmlNode | null,
     isPrevEndTagOmitted: boolean
 ) {
-    if (node.attrs && Object.keys(node.attrs).length) return false;
+    if (Object.keys(node.attrs).length) return false;
 
     const firstChildNode = getFirstRenderedChild(node);
-    const firstChildTagName = getTagNameOf(firstChildNode);
-    const prevTagName = getTagNameOf(prevNode);
+    if (firstChildNode?.type === 'raw') return false;
+    const firstChildTagName = getTagName(firstChildNode);
+    const prevTagName = getTagName(prevNode);
 
     switch (tagName) {
         /** An "html" element's start tag may be omitted if the first thing inside it is not a comment. */
         case 'html':
-            return firstChildNode === null || (typeof firstChildNode === 'string'
-                ? !isComment(firstChildNode)
-                : firstChildTagName !== false);
+            return !isComment(firstChildNode);
 
         /** A "head" element's start tag may be omitted if the element is empty, or if the first thing inside it is an element. */
         case 'head':
-            return firstChildNode === null || firstChildTagName !== false;
+            return firstChildNode === null || firstChildNode.type === 'element';
 
         /**
          * A "body" element's start tag may be omitted if the element is empty, or if the first thing inside it
@@ -428,12 +380,11 @@ function canOmitStartTag(
         case 'body': {
             if (firstChildNode === null) return true;
 
-            if (typeof firstChildNode === 'string') {
-                return !(startsWithWhitespace(firstChildNode) || isComment(firstChildNode));
+            if (firstChildNode.type !== 'element') {
+                return firstChildNode.type === 'text' && !startsWithWhitespace(firstChildNode.value);
             }
 
-            return typeof firstChildTagName === 'string'
-                && !bodyStartTagCantBeOmittedWithFirstChildTags.has(firstChildTagName);
+            return !bodyStartTagCantBeOmittedWithFirstChildTags.has(firstChildTagName);
         }
 
         /**
@@ -451,8 +402,7 @@ function canOmitStartTag(
         case 'tbody':
             if (firstChildTagName !== 'tr') return false;
             return !(
-                typeof prevTagName === 'string'
-                && tbodyStartTagCantBeOmittedWithPrecededTags.has(prevTagName)
+                tbodyStartTagCantBeOmittedWithPrecededTags.has(prevTagName)
                 && isPrevEndTagOmitted
             );
 
@@ -461,10 +411,10 @@ function canOmitStartTag(
     }
 }
 
-function removeOptionalTagsFrom(nodes: PostHTMLNodeLike[], parent: PostHTML.Node | null, context: OmissionContext) {
+function removeOptionalTagsFrom(nodes: HtmlNode[], parent: HtmlElement | null, context: OmissionContext) {
     nodes.forEach((node, index) => {
         if (context.inPlaintext) return;
-        if (typeof node === 'string') return;
+        if (node.type !== 'element') return;
 
         const tagName = getTagName(node);
 
@@ -472,29 +422,12 @@ function removeOptionalTagsFrom(nodes: PostHTMLNodeLike[], parent: PostHTML.Node
             context.inPlaintext = true;
             return;
         }
-        if (foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
-
-        /*
-         * A node without a tag renders as its content only. posthtml-include and
-         * similar plugins build those to splice a parsed document into the tree,
-         * so it has no tags of its own to omit while the elements below it do —
-         * the traversal must not stop here. The node is passed on as the parent,
-         * where its missing tag name blocks every "no more content in the parent
-         * element" rule: what its content really ends up nested in is unknown.
-         */
-        if (typeof node.tag !== 'string') {
-            if (node.content && node.content.length) {
-                removeOptionalTagsFrom(node.content, node, context);
-            }
-
-            return;
-        }
+        if (foreignContentTags.has(tagName) || textElements.has(tagName)) return;
 
         const prevNode = getPrevRenderedNode(nodes, index);
         const nextNode = getNextRenderedNode(nodes, index);
-        const isPrevEndTagOmitted = prevNode !== null
-            && typeof prevNode !== 'string'
-            && context.endTagOmittedNodes.has(prevNode);
+        const isPrevEndTagOmitted = prevNode?.type === 'element'
+            && prevNode.serialization?.omitEndTag === true;
 
         const isStartTagOmittable = context.removeStartTags
             && optionalStartTags.has(tagName)
@@ -502,52 +435,49 @@ function removeOptionalTagsFrom(nodes: PostHTMLNodeLike[], parent: PostHTML.Node
         const isEndTagOmittable = optionalEndTags.has(tagName)
             && canOmitEndTag(tagName, nextNode, parent, context, isStartTagOmittable);
 
-        if (node.content && node.content.length) {
-            removeOptionalTagsFrom(node.content, node, context);
+        if (node.children.length) {
+            removeOptionalTagsFrom(node.children, node, context);
         }
 
         // Ancestor end tags after plaintext are literal text too. Decide on
         // omission after visiting children so those tags remain untouched.
         if (context.inPlaintext) return;
 
-        if (isStartTagOmittable && isEndTagOmittable) {
-            omitTag(node);
-            context.endTagOmittedNodes.add(node);
-        } else if (isEndTagOmittable && context.canOmitEndTagAlone) {
-            (node as OptionalTagNode).closeAs = 'default';
-            context.usedCloseAs = true;
-            context.endTagOmittedNodes.add(node);
+        if (isEndTagOmittable) {
+            node.serialization = { omitStartTag: isStartTagOmittable, omitEndTag: true };
         }
     });
 }
 
 interface TextBoundaryContext {
-    previousText: { nodes: PostHTMLNodeLike[]; index: number } | null;
+    previousText: HtmlText | null;
     inPlaintext: boolean;
 }
 
-/** Follow rendered boundaries, including nested omitted tags and tagless nodes. */
-function escapeJoinedText(nodes: PostHTMLNodeLike[], omission: OmissionContext, context: TextBoundaryContext) {
-    nodes.forEach((node, index) => {
+/** Follow rendered boundaries, including nested omitted tags. */
+function escapeJoinedText(nodes: HtmlNode[], context: TextBoundaryContext) {
+    nodes.forEach((node) => {
         if (context.inPlaintext) return;
 
-        if (typeof node === 'string') {
-            if (!node.length) return;
-            if (context.previousText) {
-                const previous = context.previousText;
-                previous.nodes[previous.index] = escapeTextBoundary(previous.nodes[previous.index] as string);
-            }
-            context.previousText = { nodes, index };
+        if (node.type === 'text') {
+            if (!node.value) return;
+            const previous = context.previousText;
+            if (previous) previous.value = escapeTextBoundary(previous.value);
+            context.previousText = node;
+            return;
+        }
+        if (node.type !== 'element') {
+            context.previousText = null;
             return;
         }
 
         const tagName = getTagName(node);
-        if (tagName) context.previousText = null;
+        if (!node.serialization?.omitStartTag) context.previousText = null;
         if (tagName === 'plaintext') context.inPlaintext = true;
-        if (context.inPlaintext || foreignContentTags.has(tagName) || textContentTags.has(tagName)) return;
+        if (context.inPlaintext || foreignContentTags.has(tagName) || textElements.has(tagName)) return;
 
-        if (node.content) escapeJoinedText(node.content, omission, context);
-        if (tagName && !omission.endTagOmittedNodes.has(node)) context.previousText = null;
+        if (node.children.length) escapeJoinedText(node.children, context);
+        if (!node.serialization?.omitEndTag) context.previousText = null;
     });
 }
 
@@ -556,68 +486,40 @@ function escapeJoinedText(nodes: PostHTMLNodeLike[], omission: OmissionContext, 
  * A tree without one is either quirks mode or a fragment of an unknown document,
  * so both are treated as "not no-quirks".
  */
-function isNoQuirksDocument(tree: PostHTMLTreeLike) {
+function isNoQuirksDocument(tree: HtmlTree) {
     for (const node of tree) {
-        if (typeof node === 'string' && (asciiWhitespacePattern.test(node) || node.startsWith('<!--'))) continue;
+        if (isComment(node) || node.type === 'text' && asciiWhitespacePattern.test(node.value)) continue;
         // A doctype after content or another doctype is ignored by browsers.
-        return typeof node === 'string' && noQuirksDoctypePattern.test(node);
+        return node.type === 'doctype' && noQuirksDoctypePattern.test(node.value);
     }
 
     return false;
 }
 
 function removeOptionalTags(
-    tree: PostHTMLTreeLike,
-    _options: unknown,
-    moduleOptions: Partial<RemoveOptionalTagsConfig>
+    tree: HtmlTree,
+    moduleOptions: RemoveOptionalTagsConfig
 ) {
-    tree.options ??= {};
     const normalizedOptions = normalizeOptions(moduleOptions);
 
-    /*
-     * posthtml-render can only skip a single end tag when it renders with
-     * `closingSingleTag: 'closeAs'`. When the consumer already asked for another
-     * void-element style we must not override it, so we fall back to omitting
-     * pairs of tags only.
-     */
-    const { closingSingleTag } = tree.options;
     const context: OmissionContext = {
-        endTagOmittedNodes: new WeakSet(),
-        canOmitEndTagAlone: closingSingleTag === undefined || closingSingleTag === 'closeAs',
         isNoQuirksMode: isNoQuirksDocument(tree),
         removeStartTags: normalizedOptions.removeStartTags,
-        usedCloseAs: false,
         inPlaintext: false
     };
 
     removeOptionalTagsFrom(tree, null, context);
     // Removing either tag can join text into markup or extend an unfinished
     // character reference. Escape just the preceding unfinished suffix.
-    escapeJoinedText(tree, context, { previousText: null, inPlaintext: false });
-
-    if (context.usedCloseAs) {
-        /*
-         * This has to mutate rather than replace `tree.options`, even though the
-         * object is the one the caller passed to `posthtml().process()`: posthtml
-         * rebuilds the tree after every plugin (`[].concat(tree)`) and then copies
-         * its own `options` back onto it, so a replacement is dropped before the
-         * renderer ever sees it.
-         *
-         * The setting therefore stays on a reused options object, which is
-         * harmless: `closeAs` renders exactly like the default for every node
-         * without a `closeAs` property, so only the nodes marked below are
-         * affected.
-         */
-        tree.options.closingSingleTag = 'closeAs';
-    }
-
-    return tree;
+    escapeJoinedText(tree, { previousText: null, inPlaintext: false });
 }
 
 // Specification https://html.spec.whatwg.org/multipage/syntax.html#optional-tags
 /** Remove optional tag in the DOM */
-const mod: HtmlnanoModule<RemoveOptionalTagsConfig> = {
-    default: removeOptionalTags
-};
-
-export default mod;
+export const removeOptionalTagsModule: HtmlnanoModule<RemoveOptionalTagsConfig> = (moduleOptions, context) => ({
+    // CSS analysis and custom replacements must see explicit tags.
+    async finalize(tree) {
+        removeOptionalTags(tree, moduleOptions);
+        await selfCloseForeignElements(tree, context);
+    }
+});

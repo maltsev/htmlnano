@@ -1,6 +1,6 @@
 # AGENTS Guide for htmlnano
 
-This repository is a modular TypeScript HTML minifier built on PostHTML.
+This repository is a modular TypeScript HTML minifier using htmlparser2.
 Follow the notes below to run builds/tests and match the existing style.
 
 ## Repo Map
@@ -99,8 +99,10 @@ You can only omit `npm run build` if you haven't changed the main code, only the
 
 ## Project Conventions
 
-- Modules live in `src/_modules/` and export a default `HtmlnanoModule`.
+- Modules live in `src/_modules/` and export a named `HtmlnanoModule`. Register it in `src/_modules/index.ts` under its option name.
+- The pipeline follows registry order within each phase. It first creates each enabled module and awaits its optional `run(tree)`. It then shares one pre-order element walk across synchronous `visit(element)` callbacks. Finally it awaits each `finalize(tree)`. A tree pass cannot rely on changes from an earlier module's visitor.
 - Presets live in `src/presets/` and list enabled module keys.
 - Add tests in `test/modules/` for new modules.
 - Update docs for new modules or preset changes. `docs/versioned_docs/` contains the docs for the released version, so don't update them unless it also applies for the currently released version.
+- Write docs for developers using htmlnano's built-in features. Assume familiarity with web development. Focus on practical examples, configuration choices and caveats that affect output. Skip implementation details unless they help users make a decision.
 - Each module should handle only its own related minifications. For example, `mergeScripts` shouldn't care about white spaces between `<script>` tags as they'll be handled by `collapseWhitespaces`.

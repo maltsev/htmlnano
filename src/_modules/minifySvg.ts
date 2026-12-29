@@ -1,8 +1,11 @@
-import { getTagName, optionalImport } from '../helpers';
+import type { ModuleSettings } from './index.js';
+import { asciiLowercase } from '../names.js';
+import { render } from '../render.js';
+import { walkElements } from '../tree.js';
+import { getTagName, optionalImport } from '../helpers.js';
 import { decodeHTMLStrict, decodeXML } from 'entities';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
+import type { HtmlnanoModule, HtmlNode } from '../types.js';
 import type { Config as SvgoConfig, PluginConfig } from 'svgo';
-import { serializedContentNodes } from './helpers/serializedContent.js';
 
 // Inline SVG IDs and definitions can be referenced by other SVGs, HTML, CSS, or JS.
 // Optimizing one SVG at a time cannot determine whether they are unused or hidden.
@@ -15,7 +18,7 @@ const inlineSvgOverrides = {
 } as const;
 
 // These HTML start tags make browsers leave foreign content, even when
-// PostHTML represents them as SVG descendants.
+// The parser represents them as SVG descendants.
 // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
 const htmlBreakoutTags = new Set([
     'b', 'big', 'blockquote', 'body', 'br', 'center', 'code', 'dd', 'div', 'dl',
@@ -25,32 +28,28 @@ const htmlBreakoutTags = new Set([
 ]);
 
 /** Minify SVG with SVGO */
-const mod: HtmlnanoModule<SvgoConfig> = {
-    async default(tree, options, svgoOptions) {
-        const svgo = await optionalImport<typeof import('svgo')>('svgo');
+export const minifySvgModule: HtmlnanoModule<ModuleSettings<'minifySvg'>> = (svgoOptions, { options }) => ({
+    async run(tree) {
+        const svgo = await optionalImport<typeof import('svgo')>('svgo', 'minifySvg', options.skipInternalWarnings);
 
-        if (!svgo) return tree;
+        if (!svgo) return;
 
         const resolvedSvgoOptions = resolveSvgoOptions(svgoOptions);
         const svgoOptionsWithDefaults = applySvgoDefaults(resolvedSvgoOptions);
 
-        tree.match({ tag: 'svg' }, (node) => {
+        walkElements(tree, (node) => {
+            if (getTagName(node) !== 'svg') return;
+
             // SVGO parses/serializes XML, which can corrupt embedded HTML and
             // turn escaped raw-text content into executable markup.
-            if (containsHtmlContent(node)) return node;
+            if (containsHtmlContent(node)) return;
 
-            const svgStr = tree.render(node, { closingSingleTag: 'slash', quoteAllAttributes: true });
-            if (hasUnsafeNumericReferences(svgStr)) return node;
+            const svgStr = render(node, { closingSingleTag: 'slash', quoteAllAttributes: true });
+            if (hasUnsafeNumericReferences(svgStr)) return;
 
             try {
                 const result = svgo.optimize(svgStr, svgoOptionsWithDefaults);
-                // @ts-expect-error -- remove this node
-                node.tag = false;
-                node.attrs = {};
-                // result.data is a string, we need to cast it to an array
-                node.content = [result.data];
-                serializedContentNodes.add(node);
-                return node;
+                return { type: 'raw', value: result.data };
             } catch (error) {
                 const isSvgoParserError = Boolean(
                     error
@@ -69,22 +68,14 @@ const mod: HtmlnanoModule<SvgoConfig> = {
                     } catch {
                         fallbackSvgStr = svgStr;
                     }
-                    // @ts-expect-error -- remove this node
-                    node.tag = false;
-                    node.attrs = {};
-                    node.content = [fallbackSvgStr];
-                    serializedContentNodes.add(node);
+                    return { type: 'raw', value: fallbackSvgStr };
                 }
                 // We return the node as-is
-                return node;
+                return;
             }
         });
-
-        return tree;
     }
-};
-
-export default mod;
+});
 
 function hasUnsafeNumericReferences(svg: string): boolean {
     for (const [reference] of svg.matchAll(/&#(?:[xX][\da-fA-F]+|\d+);/g)) {
@@ -96,26 +87,26 @@ function hasUnsafeNumericReferences(svg: string): boolean {
     return false;
 }
 
-function containsHtmlContent(node: PostHTMLNodeLike): boolean {
-    if (!node || typeof node !== 'object') return false;
+function containsHtmlContent(node: HtmlNode): boolean {
+    if (node.type === 'raw') return true;
+    if (node.type !== 'element') return false;
 
-    const tag = getTagName(node);
+    const tag = asciiLowercase(node.tag);
     if (tag === 'foreignobject' || tag && htmlBreakoutTags.has(tag)) return true;
-    if (tag === 'font' && Object.keys(node.attrs ?? {}).some(name => (
-        ['color', 'face', 'size'].includes(name.toLowerCase())
+    if (tag === 'font' && Object.keys(node.attrs).some(name => (
+        ['color', 'face', 'size'].includes(asciiLowercase(name))
     ))) return true;
 
-    const content = Array.isArray(node.content) ? node.content : [node.content];
-    // SVG title/desc are also HTML integration points. PostHTML parses title
-    // markup as a string, so checking only for child nodes would miss it.
+    const content = node.children;
+    // SVG title/desc are HTML integration points. The parser can emit title markup as text.
     if ((tag === 'title' || tag === 'desc') && content.some(child => (
-        typeof child === 'string' ? child.includes('<') : child && typeof child === 'object'
+        child.type !== 'text' || child.value.includes('<')
     ))) return true;
 
-    return content.some(child => child && containsHtmlContent(child));
+    return content.some(containsHtmlContent);
 }
 
-function resolveSvgoOptions(svgoOptions: SvgoConfig | true | null | undefined): SvgoConfig {
+function resolveSvgoOptions(svgoOptions: SvgoConfig | boolean | null | undefined): SvgoConfig {
     if (!svgoOptions || svgoOptions === true) {
         return {};
     }

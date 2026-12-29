@@ -1,18 +1,13 @@
-import type PostHTML from 'posthtml';
-import posthtml from 'posthtml';
-import { getTagName, hasOwn, normalizeMimeType } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
-import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
-
-type NormalizedRule = {
-    tag: string;
-    attrs?: Record<string, string | boolean>;
-};
-
-const textElements = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript', 'plaintext'
-]);
+import { textElements } from '../htmlElements.js';
+import { lookupAttributes, asciiLowercase } from '../names.js';
+import { render } from '../render.js';
+import { createChildContext } from '../context.js';
+import type { InternalModule } from './index.js';
+import { parse } from '../parser.js';
+import { collapseWhitespace } from './collapseWhitespace.js';
+import type { HtmlAttributes, HtmlElement, HtmlnanoTemplateRule, MinifyHtmlTemplateOptions, HtmlNode } from '../types.js';
+import { getTagName, hasOwn, normalizeMimeType } from '../helpers.js';
+import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
 
 export const defaultRules: HtmlnanoTemplateRule[] = [
     { tag: 'script', attrs: { type: 'text/html' } },
@@ -29,52 +24,57 @@ export const defaultRules: HtmlnanoTemplateRule[] = [
     { tag: 'template' }
 ];
 
-const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
-    async default(tree, options, moduleOptions) {
+export const minifyHtmlTemplateModule: InternalModule<MinifyHtmlTemplateOptions> = (moduleOptions, parent, runTree) => ({
+    async run(tree) {
         const rules = resolveTemplateRules(moduleOptions);
         if (!rules.length) {
-            return tree;
+            return;
         }
 
-        const { default: htmlnano, process: processHtml } = await import('../index.js');
-
-        const innerOptions: HtmlnanoOptions = {
-            ...options,
-            minifyHtmlTemplate: false,
-            skipConfigLoading: true
-        };
-        // The inner pass receives the template contents without the shadow root marker.
-        const shadowRootOptions = { ...innerOptions, removeUnusedCss: false };
+        async function minifyTextTemplate(node: HtmlElement, tag: string, inShadowRoot: boolean) {
+            const child = createChildContext(parent, {
+                minifyHtmlTemplate: false,
+                // The child tree no longer contains its shadow root marker.
+                ...(inShadowRoot && { removeUnusedCss: false })
+            });
+            const content = node.children;
+            const source = content.length === 1 && content[0].type === 'text'
+                ? content[0].value
+                : render(content, parent.renderOptions);
+            const tree = await runTree(parse(source, child.parserOptions), child);
+            const html = render(tree, child.renderOptions);
+            if (!hasUnsafeTextContent(tag, html)) node.children = [{ type: 'raw', value: html }];
+        }
 
         const promises: Promise<void>[] = [];
         let inPlaintext = false;
 
-        function visit(nodes: PostHTMLNodeLike[], minify = true, inShadowRoot = false): void {
+        function visit(nodes: HtmlNode[], minify = true, inShadowRoot = false): void {
             for (const node of nodes) {
                 if (inPlaintext) return;
-                if (!node || typeof node === 'string') continue;
+                if (node.type !== 'element') continue;
                 const tag = getTagName(node);
                 // Plaintext consumes the rest of the document, even beyond
-                // the closing tag that PostHTML may put in its tree.
+                // the closing tag that the parser may put in its tree.
                 if (tag === 'plaintext') {
                     inPlaintext = true;
                     return;
                 }
 
                 const nodeInShadowRoot = inShadowRoot || isDeclarativeShadowTemplate(node);
-                const attrs = normalizeNodeAttrs(node);
-                if (!minify || !matchesTemplateRule(node, attrs, rules)) {
-                    if (!textElements.has(tag) && node.content) {
-                        visit(typeof node.content === 'string' ? [node.content] : node.content, minify, nodeInShadowRoot);
+                const attrs = minify && lookupAttributes(node, true);
+                if (!attrs || !matchesTemplateRule(node, attrs, rules)) {
+                    if (!textElements.has(tag)) {
+                        visit(node.children, minify, nodeInShadowRoot);
                     }
                     continue;
                 }
 
-                const content = typeof node.content === 'string' ? [node.content] : node.content;
+                const content = node.children;
                 const isTextElement = textElements.has(tag);
-                // Scan native template subtrees for plaintext without scheduling
-                // their nested templates for a second, concurrent inner run.
-                if (!isTextElement && content) visit(content, false);
+                // Scan parsed children for plaintext without scheduling nested templates.
+                if (!isTextElement) visit(content, false);
+                if (isTextElement && content.some(child => child.type === 'raw')) continue;
 
                 if (hasOwn(attrs, 'integrity')) {
                     continue;
@@ -84,37 +84,25 @@ const mod: HtmlnanoModule<MinifyHtmlTemplateOptions> = {
                     continue;
                 }
 
-                if (!content?.some(child => typeof child !== 'string' || child.trim().length > 0)) {
+                if (!content.some(child => child.type !== 'text' || child.value.trim().length > 0)) {
                     continue;
                 }
 
-                const templateOptions = nodeInShadowRoot ? shadowRootOptions : innerOptions;
-                const promise = (isTextElement
-                    ? processHtml(collectNodeContent(tree, node), templateOptions, {}, { ...tree.options, skipParse: false })
-                    // @ts-expect-error -- PostHTML supports trees with skipParse, but its types accept only strings
-                    : posthtml([htmlnano(templateOptions, {})]).process(content, { ...tree.options, skipParse: true }))
-                    .then((result) => {
-                        if (isTextElement && hasUnsafeTextContent(tag, result.html)) {
-                            return;
-                        }
-                        // Keep parsed HTML as nodes so later content handlers do
-                        // not interpret serialized attribute values as text.
-                        node.content = isTextElement
-                            ? [result.html]
-                            : [...result.tree as unknown as PostHTMLNodeLike[]];
-                    });
-
-                promises.push(promise);
+                if (isTextElement) {
+                    promises.push(minifyTextTemplate(node, tag, nodeInShadowRoot));
+                } else if (parent.options.collapseWhitespace) {
+                    // Parsed children already participate in the document pipeline.
+                    // Whitespace alone needs to treat their content as a fragment.
+                    collapseWhitespace(content, parent.options.collapseWhitespace);
+                }
             }
         }
 
         visit(tree);
 
-        return Promise.all(promises).then(() => tree);
+        await Promise.all(promises);
     }
-};
-
-export default mod;
+});
 
 function hasUnsafeTextContent(tag: string, html: string): boolean {
     // Text-only elements ignore HTML attribute quotes. Decoding a reference
@@ -128,7 +116,7 @@ function hasUnsafeTextContent(tag: string, html: string): boolean {
     return tag === 'script' && /<!--[\s\S]*<script(?=[\t\n\f\r />])/i.test(html);
 }
 
-function resolveTemplateRules(moduleOptions: MinifyHtmlTemplateOptions | undefined): NormalizedRule[] {
+function resolveTemplateRules(moduleOptions: MinifyHtmlTemplateOptions | undefined): HtmlnanoTemplateRule[] {
     if (!moduleOptions || moduleOptions === true) {
         return normalizeRules(defaultRules);
     }
@@ -140,8 +128,8 @@ function resolveTemplateRules(moduleOptions: MinifyHtmlTemplateOptions | undefin
     return normalizeRules(defaultRules);
 }
 
-function normalizeRules(rules: HtmlnanoTemplateRule[]): NormalizedRule[] {
-    const normalized: NormalizedRule[] = [];
+function normalizeRules(rules: HtmlnanoTemplateRule[]): HtmlnanoTemplateRule[] {
+    const normalized: HtmlnanoTemplateRule[] = [];
 
     for (const rule of rules) {
         const resolved = normalizeRule(rule);
@@ -153,25 +141,26 @@ function normalizeRules(rules: HtmlnanoTemplateRule[]): NormalizedRule[] {
     return normalized;
 }
 
-function normalizeRule(rule: HtmlnanoTemplateRule): NormalizedRule | null {
+function normalizeRule(rule: HtmlnanoTemplateRule): HtmlnanoTemplateRule | null {
     if (rule && typeof rule === 'object') {
         if (typeof rule.tag !== 'string' || !rule.tag.trim()) {
             return null;
         }
 
-        const attrs: Record<string, string | boolean> = {};
+        const attrs = Object.create(null) as HtmlAttributes;
 
         if (rule.attrs && typeof rule.attrs === 'object') {
             for (const [name, value] of Object.entries(rule.attrs)) {
                 if (typeof name !== 'string' || !name.trim()) {
                     continue;
                 }
-                attrs[name.toLowerCase()] = value ?? true;
+                const key = asciiLowercase(name);
+                if (!hasOwn(attrs, key)) attrs[key] = value;
             }
         }
 
         return {
-            tag: rule.tag.toLowerCase(),
+            tag: asciiLowercase(rule.tag),
             attrs: Object.keys(attrs).length ? attrs : undefined
         };
     }
@@ -179,7 +168,7 @@ function normalizeRule(rule: HtmlnanoTemplateRule): NormalizedRule | null {
     return null;
 }
 
-function matchesTemplateRule(node: PostHTML.Node, attrs: Record<string, string | boolean | void>, rules: NormalizedRule[]): boolean {
+function matchesTemplateRule(node: HtmlElement, attrs: HtmlAttributes, rules: HtmlnanoTemplateRule[]): boolean {
     const tag = getTagName(node);
     if (!tag) {
         return false;
@@ -222,20 +211,7 @@ function matchesTemplateRule(node: PostHTML.Node, attrs: Record<string, string |
     return false;
 }
 
-function normalizeNodeAttrs(node: PostHTML.Node): Record<string, string | boolean | void> {
-    if (!node.attrs) {
-        return {};
-    }
-
-    const normalized: Record<string, string | boolean | void> = {};
-    for (const [key, value] of Object.entries(node.attrs)) {
-        normalized[key.toLowerCase()] = value;
-    }
-
-    return normalized;
-}
-
-function normalizeAttrValue(attrName: string, value: string | boolean | void): string | boolean | void {
+function normalizeAttrValue(attrName: string, value: HtmlAttributes[string]): HtmlAttributes[string] {
     if (typeof value !== 'string') {
         return value;
     }
@@ -245,23 +221,4 @@ function normalizeAttrValue(attrName: string, value: string | boolean | void): s
     }
 
     return value;
-}
-
-function collectNodeContent(tree: PostHTMLTreeLike, node: PostHTML.Node) {
-    if (!node.content) {
-        return '';
-    }
-
-    const content = typeof node.content === 'string' ? [node.content] : node.content;
-    let html = '';
-
-    for (const child of content) {
-        if (typeof child === 'string') {
-            html += child;
-        } else {
-            html += tree.render(child, tree.options);
-        }
-    }
-
-    return html;
 }

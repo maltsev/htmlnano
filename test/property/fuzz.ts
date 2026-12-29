@@ -1,12 +1,11 @@
 import { expect } from 'expect';
 import fc from 'fast-check';
-import { parser } from 'posthtml-parser';
-import { render } from 'posthtml-render';
-import htmlnano from '../../dist/index.mjs';
+import { parse, render } from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import type { HtmlnanoPreset } from '../../src';
+import type { HtmlnanoPreset, HtmlNode } from '../../src';
 import { assertSafeDomEquivalent } from '../dom-equivalence.ts';
 import type { DomParseOptions, SafePresetName } from '../dom-equivalence.ts';
 
@@ -15,7 +14,7 @@ import type { DomParseOptions, SafePresetName } from '../dom-equivalence.ts';
  *
  * Instead of feeding random strings (which mostly exercise the parser), we
  * generate a nested HTML *tree* from a fixed tag pool, render it to valid-ish
- * HTML with posthtml-render, and assert minifier invariants on the result.
+ * HTML with htmlnano, and assert minifier invariants on the result.
  *
  * Runs are bounded and seeded so CI is deterministic and fast.
  */
@@ -64,30 +63,26 @@ function attrsArb(): fc.Arbitrary<Record<string, string>> {
     return fc.dictionary(key, value, { maxKeys: 3 });
 }
 
-interface HtmlNode {
-    tag: string;
-    attrs: Record<string, string>;
-    content: Array<HtmlNode | string>;
-}
-
-function nodeArb(): fc.Arbitrary<HtmlNode | string> {
-    const leafText: fc.Arbitrary<HtmlNode | string> = textArb;
+function nodeArb(): fc.Arbitrary<HtmlNode> {
+    const leafText: fc.Arbitrary<HtmlNode> = textArb.map(value => ({ type: 'text', value }));
 
     const protectedNode: fc.Arbitrary<HtmlNode> = fc.record({
+        type: fc.constant('element' as const),
         tag: fc.constantFrom(...PROTECTED_TEXT_TAGS),
         attrs: attrsArb(),
-        content: protectedTextArb.map(t => [t])
+        children: protectedTextArb.map(value => [{ type: 'text' as const, value }])
     });
 
-    const treeArb: fc.Arbitrary<HtmlNode | string> = fc.letrec<{ node: HtmlNode | string }>(tie => ({
+    const treeArb: fc.Arbitrary<HtmlNode> = fc.letrec<{ node: HtmlNode }>(tie => ({
         node: fc.oneof(
             { depthSize: 'small', withCrossShrink: true },
             leafText,
             protectedNode,
             fc.record({
+                type: fc.constant('element' as const),
                 tag: fc.constantFrom(...CONTAINER_TAGS),
                 attrs: attrsArb(),
-                content: fc.array(tie('node'), { maxLength: 4 })
+                children: fc.array(tie('node'), { maxLength: 4 })
             })
         )
     })).node;
@@ -97,7 +92,7 @@ function nodeArb(): fc.Arbitrary<HtmlNode | string> {
 
 // Full document: an array of top-level nodes.
 function documentArb(): fc.Arbitrary<string> {
-    return fc.array(nodeArb(), { minLength: 1, maxLength: 5 }).map(nodes => render(nodes as never));
+    return fc.array(nodeArb(), { minLength: 1, maxLength: 5 }).map(nodes => render(nodes));
 }
 
 interface DomFuzzCase {
@@ -109,7 +104,7 @@ const wordArb = fc.constantFrom('alpha', 'beta', 'gamma', 'delta', 'café', '日
 const unquotedValueArb = fc.stringMatching(/^[a-z][a-z0-9-]{0,10}$/);
 
 /**
- * Browser-tree-sensitive markup, generated as source rather than a PostHTML
+ * Browser-tree-sensitive markup, generated as source rather than an htmlnano
  * tree so the HTML parser gets to exercise insertion modes and namespaces.
  */
 function domFuzzCaseArb(): fc.Arbitrary<DomFuzzCase> {
@@ -191,26 +186,24 @@ function domFuzzCaseArb(): fc.Arbitrary<DomFuzzCase> {
 // whitespace/entities inside protected regions.
 function protectedTextsOf(html: string): string[] {
     const out: string[] = [];
-    const tree = parser(html);
-    const walk = (nodes: unknown): void => {
-        if (!Array.isArray(nodes)) return;
+    const tree = parse(html);
+    function walk(nodes: HtmlNode[]): void {
         for (const node of nodes) {
-            if (node && typeof node === 'object') {
-                const n = node as { tag?: unknown; content?: unknown };
-                if (typeof n.tag === 'string' && PROTECTED_TEXT_TAGS.includes(n.tag)) {
-                    out.push(render(n.content as never));
-                } else if (n.content) {
-                    walk(n.content);
+            if (node.type === 'element') {
+                if (typeof node.tag === 'string' && PROTECTED_TEXT_TAGS.includes(node.tag)) {
+                    out.push(render(node.children));
+                } else {
+                    walk(node.children);
                 }
             }
         }
-    };
+    }
     walk(tree);
     return out;
 }
 
 function minify(html: string, preset: HtmlnanoPreset): Promise<string> {
-    return htmlnano.process(html, {}, preset).then(r => r.html);
+    return htmlnano.minify(html, { preset });
 }
 
 const PRESETS: Array<[string, HtmlnanoPreset]> = [
@@ -226,7 +219,7 @@ const DOM_PRESETS: Array<[SafePresetName, HtmlnanoPreset]> = [
 describe('[property] htmlnano fuzz', () => {
     for (const [name, preset] of PRESETS) {
         describe(`preset: ${name}`, () => {
-            it('process() resolves to a string and never throws', function () {
+            it('minify() resolves to a string and never throws', function () {
                 this.timeout(20000);
                 return fc.assert(
                     fc.asyncProperty(documentArb(), async (html) => {
@@ -237,8 +230,8 @@ describe('[property] htmlnano fuzz', () => {
             });
 
             // NOTE: The `max` preset is NOT strictly idempotent in a single
-            // pass. `removeEmptyAttributes` runs in the walk phase (onAttrs),
-            // which is AFTER `removeEmptyElements` (a `default` module) has
+            // pass. `removeEmptyAttributes` runs in the shared walk,
+            // which is AFTER `removeEmptyElements` has
             // already decided which elements to keep. So `<div class=""></div>`
             // only loses its (now-empty) attribute in pass 1, and is not
             // recognized as empty and removed until pass 2. This is a
@@ -273,10 +266,10 @@ describe('[property] htmlnano fuzz', () => {
                 return fc.assert(
                     fc.asyncProperty(documentArb(), async (html) => {
                         const output = await minify(html, preset);
-                        const roundTrip = render(parser(output));
+                        const roundTrip = render(parse(output));
                         // A second round-trip must be stable; the first parse may
                         // normalize serialization, so compare round-trip to itself.
-                        const roundTrip2 = render(parser(roundTrip));
+                        const roundTrip2 = render(parse(roundTrip));
                         expect(roundTrip2).toBe(roundTrip);
                     })
                 );

@@ -1,7 +1,6 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import { parseFragment } from 'parse5';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
 import { describe, it } from 'mocha';
 
@@ -24,11 +23,11 @@ describe('sortAttributesWithLists', () => {
 
         it(`${sortType} prevents attribute injection when sorting creates a JSON-like value`, async () => {
             const input = '<div class="onmouseover=\'alert(1)\'&quot;} {&quot;x&quot;:&quot;foo\'"></div>';
-            const expected = '<div class=\'{"x":"foo&#39; onmouseover=&#39;alert(1)&#39;"}\'></div>';
+            const expected = `<div class="{&quot;x&quot;:&quot;foo' onmouseover='alert(1)'&quot;}"></div>`;
             await initIdempotent(input, expected, { sortAttributesWithLists: sortType });
 
-            const result = await posthtml([htmlnano({ sortAttributesWithLists: sortType }, {})]).process(input);
-            const element = parseFragment(result.html).childNodes[0];
+            const result = await htmlnano.minify(input, { preset: {}, sortAttributesWithLists: sortType });
+            const element = parseFragment(result).childNodes[0];
             if (!('attrs' in element)) throw new Error('Expected an element');
             expect(element.attrs).toEqual([
                 { name: 'class', value: '{"x":"foo\' onmouseover=\'alert(1)\'"}' }

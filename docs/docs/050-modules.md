@@ -1,9 +1,27 @@
 # Modules
 
-By default the modules should only perform safe transforms, see the module documentation below for details.
-You can disable modules by passing `false` as option, and enable them by passing `true`.
+Each [preset](./presets) enables a set of modules and supplies their default options.
+To customize a module, use its name as a key in your [config file](./config) or in the options passed to `minify()`.
 
-The order in which the modules are documented is also the order in which they are applied.
+Most modules accept `true` to enable their default behavior and `false` to disable them.
+Others take a mode or an options object. For example, this configuration keeps HTML comments,
+removes optional tags and protects the `is-active` class from unused CSS removal.
+
+```json
+{
+    "removeComments": false,
+    "removeOptionalTags": true,
+    "removeUnusedCss": {
+        "tool": "purgeCSS",
+        "safelist": ["is-active"]
+    }
+}
+```
+
+htmlnano runs modules in a fixed order, regardless of how you order the options.
+Some optimizations interact. For example, removing whitespace between elements can allow [removeOptionalTags](./modules#removeoptionaltags) to omit more tags.
+
+Most examples isolate a single module so you can see its effect. A full preset may make additional changes. The JavaScript examples below use `import * as htmlnano from 'htmlnano'`.
 
 ## Attributes
 

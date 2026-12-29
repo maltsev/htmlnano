@@ -2,20 +2,19 @@
 
 import { expect } from 'expect';
 import { parse, parseFragment } from 'parse5';
-import posthtml from 'posthtml';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import safePreset from '../../dist/presets/safe.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import { init, initIdempotent, initWithPostHtmlOptions } from '../htmlnano.ts';
-import type { HtmlnanoOptions, PostHTMLTreeLike } from '../../src/types.js';
+import { init, initIdempotent } from '../htmlnano.ts';
+import type { HtmlnanoOptions } from '../../src/types.js';
 
 describe('removeOptionalTags', () => {
     for (const preset of [safePreset, maxPreset]) {
         for (const scriptingEnabled of [true, false]) {
             it(`preserves the head boundary before noscript with scripting ${scriptingEnabled}`, async () => {
                 const input = '<!doctype html><html><head><title>Test</title></head><noscript><iframe></iframe></noscript><body>Content</body></html>';
-                const { html } = await htmlnano.process(input, { skipConfigLoading: true }, preset);
+                const html = await htmlnano.minify(input, { preset, skipConfigLoading: true });
                 const errors: string[] = [];
                 parse(html, { scriptingEnabled, onParseError: error => errors.push(error.code) });
                 expect(errors).toEqual([]);
@@ -28,7 +27,7 @@ describe('removeOptionalTags', () => {
     for (const tag of ['script', 'style', 'title', 'template', 'meta', 'link']) {
         it(`keeps a following ${tag} outside the head`, async () => {
             const input = `<head><title>Test</title></head><${tag}></${tag}><body>Content</body>`;
-            const { html } = await htmlnano.process(input, { removeOptionalTags: true, skipConfigLoading: true }, {});
+            const html = await htmlnano.minify(input, { preset: {}, removeOptionalTags: true, skipConfigLoading: true });
             expect(parse(html)).toEqual(parse(input));
             expect(html).toContain('</head>');
         });
@@ -88,10 +87,10 @@ describe('removeOptionalTags', () => {
     it('preserves apparent optional tags in literal text content', async () => {
         for (const tag of ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'noscript', 'IFRAME']) {
             const input = `<${tag}><ul><li>one</li><li>two</li></ul><body>text</body></${tag}>`;
-            const result = await htmlnano.process(input, options, {});
+            const result = await htmlnano.minify(input, { ...options, preset: {} });
 
-            expect(result.html).toBe(input);
-            expect(parseFragment(result.html)).toEqual(parseFragment(input));
+            expect(result).toBe(input);
+            expect(parseFragment(result)).toEqual(parseFragment(input));
         }
     });
 
@@ -99,10 +98,10 @@ describe('removeOptionalTags', () => {
         const input = '<ul><li>before</li></ul><html><body><div><plaintext></plaintext>'
             + '<ul><li>literal</li></ul></div></body></html><ul><li>after</li></ul>';
         const expected = input.replace('<li>before</li>', '<li>before');
-        const result = await htmlnano.process(input, options, {});
+        const result = await htmlnano.minify(input, { ...options, preset: {} });
 
-        expect(result.html).toBe(expected);
-        expect(parse(result.html)).toEqual(parse(input));
+        expect(result).toBe(expected);
+        expect(parse(result)).toEqual(parse(input));
     });
 
     it('does not treat plaintext inside literal or foreign content as a parsing boundary', () => {
@@ -185,14 +184,12 @@ describe('removeOptionalTags', () => {
         it('respects a non-default closingSingleTag renderer option', () => {
             const input = '<html><head><title>Title</title></head><body><p>Hi</p></body></html>';
 
-            return initIdempotent(input, input, conservativeOptions, { closingSingleTag: 'slash' });
+            return initIdempotent(input, '<html><head><title>Title</title><body><p>Hi', conservativeOptions, { closingSingleTag: 'slash' });
         });
 
         it('is idempotent', () => {
             const input = '<html><head><title>Title</title></head><body><table><tbody><tr><td>Cell</td></tr></tbody></table></body></html>';
-            const process = (html: string) => posthtml([htmlnano(conservativeOptions, {})])
-                .process(html)
-                .then(result => String(result.html));
+            const process = (html: string) => htmlnano.minify(html, { ...conservativeOptions, preset: {} });
 
             return process(input).then(async (first) => {
                 expect(await process(first)).toBe(first);
@@ -230,25 +227,43 @@ describe('removeOptionalTags', () => {
         });
     });
 
-    it('omits the tags below a node without a tag', () => {
-        // posthtml-include and friends splice a parsed document in as such a node
-        function wrapContentInATaglessNode(tree: PostHTMLTreeLike) {
-            tree.walk((node) => {
-                if (typeof node !== 'string' && node.tag === 'div') {
-                    // @ts-expect-error -- a node without a tag renders as its content only
-                    node.content = [{ tag: false, content: node.content }];
-                }
+    it('preserves element names when both tags or only the end tag are omitted', async () => {
+        const input = '<html><head></head><body><ul><li>one</li></ul></body></html>';
+        const tree = htmlnano.parse(input);
+        await htmlnano.minifyTree(tree, { ...options, preset: {} });
+        const html = htmlnano.render(tree);
+        expect(html).toBe('<ul><li>one</ul>');
+        expect(parse(html)).toEqual(parse(input));
+        const tags: string[] = [];
+        htmlnano.walk(tree, (node) => {
+            if (node.type === 'element') tags.push(node.tag);
+            return node;
+        });
+        expect(tags).toEqual(['html', 'head', 'body', 'ul', 'li']);
+        expect(tree[0]).toMatchObject({ serialization: { omitStartTag: true, omitEndTag: true } });
+        expect(htmlnano.render(tree)).toBe(html);
+    });
 
-                return node;
-            });
+    it('recomputes tag omissions and self-closing syntax after tree edits', async () => {
+        const tree = htmlnano.parse('<div><p>x</p></div><svg><g></g></svg>');
+        const config = { ...options, preset: {} };
+        await htmlnano.minifyTree(tree, config);
+        expect(htmlnano.render(tree)).toBe('<div><p>x</div><svg><g /></svg>');
+        htmlnano.walkElements(tree, (node) => {
+            if (node.tag === 'div') node.children.push(...htmlnano.parse('<span>y</span>'));
+            if (node.tag === 'g') node.children.push({ type: 'text', value: 'z' });
+        });
+        await htmlnano.minifyTree(tree, config);
+        expect(htmlnano.render(tree)).toBe('<div><p>x</p><span>y</span></div><svg><g>z</g></svg>');
+    });
 
-            return tree;
-        }
-
-        const input = '<div><ul><li>one</li><li>two</li></ul></div>';
-        const expected = '<div><ul><li>one<li>two</ul></div>';
-
-        return init(input, expected, { ...options, custom: wrapContentInATaglessNode });
+    it('clears prior omissions on supplied and custom replacement trees when disabled', async () => {
+        const input = '<html><head></head><body><p>x</p></body></html>';
+        const tree = await htmlnano.minifyTree(htmlnano.parse(input), { ...options, preset: {} });
+        expect(htmlnano.render(tree)).toBe('<p>x');
+        expect(await htmlnano.minify('', { preset: {}, custom: () => structuredClone(tree) })).toBe(input);
+        await htmlnano.minifyTree(tree, { preset: {} });
+        expect(htmlnano.render(tree)).toBe(input);
     });
 
     context('omit optional <html>', () => {
@@ -435,15 +450,15 @@ describe('removeOptionalTags', () => {
         it('keeps whitespace-only document sections in their original DOM location', async () => {
             const input = '<html><head> \n</head><body> \t</body></html>';
             const expected = '<head> \n<body> \t';
-            const result = await htmlnano.process(input, options, {});
+            const result = await htmlnano.minify(input, { ...options, preset: {} });
 
-            expect(result.html).toBe(expected);
-            expect(parse(result.html)).toEqual(parse(input));
+            expect(result).toBe(expected);
+            expect(parse(result)).toEqual(parse(input));
         });
 
         it('keeps body content that would otherwise be parsed in the head', async () => {
             const contents = [
-                '<base href="x">', '<basefont></basefont>', '<bgsound></bgsound>',
+                '<base href="x">', '<basefont>', '<bgsound>',
                 '<title>body title</title>', '<noframes><p>fallback</p></noframes>',
                 '<noscript><p>fallback</p></noscript>'
             ];
@@ -458,22 +473,15 @@ describe('removeOptionalTags', () => {
             }
         });
 
-        it('keeps structural tags when tagless wrappers hide boundary comments', () => {
-            function wrapComments(tree: PostHTMLTreeLike) {
-                tree.forEach((node, index) => {
-                    if (typeof node === 'string') {
-                        // @ts-expect-error -- plugins can insert tagless wrappers
-                        tree[index] = { tag: false, content: [node] };
-                    } else if (node.tag === 'body') {
-                        // @ts-expect-error -- plugins can insert tagless wrappers
-                        node.content = [{ tag: false, content: node.content }];
-                    }
-                });
-                return tree;
-            }
-
-            const input = '<body><!-- inside --></body><!-- outside -->';
-            return init(input, input, { ...options, custom: wrapComments });
+        it('keeps structural tags when unwrapping exposes boundary comments', () => {
+            const input = '<body><span><!-- inside --></span></body><span><!-- outside --></span>';
+            return init(input, '<body><!-- inside --></body><!-- outside -->', {
+                ...options,
+                custom(tree) {
+                    htmlnano.walk(tree, node => node.type === 'element' && node.tag === 'span' ? node.children : node);
+                    return tree;
+                }
+            });
         });
 
         it('first child meta keeps the <body> start tag', () => {
@@ -854,10 +862,10 @@ describe('removeOptionalTags', () => {
             return init(input, input, options);
         });
 
-        it('does not omit end tags when the renderer closes void elements itself', () => {
+        it('omits end tags when the renderer closes void elements itself', () => {
             const input = '<ul><li>one</li><li>two</li></ul>';
 
-            return initWithPostHtmlOptions(input, input, options, { closingSingleTag: 'slash' });
+            return init(input, '<ul><li>one<li>two</ul>', options, { closingSingleTag: 'slash' });
         });
     });
 
@@ -968,7 +976,7 @@ describe('removeOptionalTags', () => {
 
         it('honors closingSingleTag without creating unstable end-tag omissions', () => {
             const input = '<ul><li>one</li><li>two</li></ul><img src="x">';
-            const expected = '<ul><li>one</li><li>two</li></ul><img src=x />';
+            const expected = '<ul><li>one<li>two</ul><img src=x />';
 
             return initIdempotent(input, expected, safeOptions, { closingSingleTag: 'slash' });
         });
@@ -1058,25 +1066,15 @@ describe('removeOptionalTags', () => {
 
         return init(input, expected, options);
     });
-    it('renders a reused options object correctly after setting closingSingleTag', () => {
-        const postHtmlOptions: Record<string, unknown> = {};
-        const process = (html: string) => posthtml([htmlnano(options, {})])
-            .process(html, postHtmlOptions)
-            .then(result => String(result.html));
+    it('keeps closingSingleTag local to the tree when reusing options', async () => {
+        const settings = Object.freeze({});
+        const first = await htmlnano.minifyTree(htmlnano.parse('<ul><li>one</li><li>two</li></ul>'), { ...options, preset: {}, processOptions: settings });
+        expect(htmlnano.render(first)).toBe('<ul><li>one<li>two</ul>');
+        expect(first).not.toHaveProperty('options');
+        expect(settings).not.toHaveProperty('closingSingleTag');
 
-        // The first run omits an end tag on its own, which needs
-        // `closingSingleTag: 'closeAs'` at render time. posthtml copies its own
-        // options back onto the tree after every plugin, so the module can only
-        // set that by mutating the object the caller owns.
-        return process('<ul><li>one</li><li>two</li></ul>').then((first) => {
-            expect(first).toBe('<ul><li>one<li>two</ul>');
-            expect(postHtmlOptions.closingSingleTag).toBe('closeAs');
-
-            // The setting that stays behind must not change how a later run
-            // reusing the same object renders void and paired tags.
-            return process('<div><p>hi</p><img src="x.png"><br></div>').then((second) => {
-                expect(second).toBe('<div><p>hi</p><img src="x.png"><br></div>');
-            });
-        });
+        const input = '<div><p>hi</p><img src="x.png"><br></div>';
+        const second = await htmlnano.minify(input, { ...options, preset: {}, processOptions: settings });
+        expect(second).toBe(input);
     });
 });

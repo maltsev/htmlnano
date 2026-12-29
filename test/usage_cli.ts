@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 describe('[cli]', () => {
-    const distDir = path.resolve(__dirname, '../dist');
-    const bin = path.resolve(distDir, 'bin.js');
+    const { bin: executable } = require('../package.json') as { bin: string };
+    const bin = path.resolve(__dirname, '..', executable);
+    const distDir = path.dirname(bin);
 
     const inputHtml = ' <div><!-- foo --><i>Hello</i> <i>world!</i></div> \n';
     const minifiedHtml = '<div><i>Hello</i> <i>world!</i></div>';
@@ -36,6 +37,16 @@ describe('[cli]', () => {
             encoding: 'utf8'
         });
         expect(stdout.trim()).toBe(html);
+    });
+
+    it('uses the configured preset unless --preset overrides it', () => {
+        const config = path.resolve(__dirname, 'fixtures/config.cjs');
+        const input = '<script>var a = 1;</script>';
+        function run(...args: string[]) {
+            return execFileSync(process.execPath, [bin, '--config', config, ...args], { input, encoding: 'utf8' }).trim();
+        }
+        expect(run()).toBe(input);
+        expect(run('--preset', 'safe')).toBe('<script>var a=1;</script>');
     });
 
     it('--preset invalid', () => {

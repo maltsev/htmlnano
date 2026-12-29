@@ -1,22 +1,15 @@
-import { getTagName } from '../helpers';
+import type { ModuleSettings } from './index.js';
+import { attributeKey, attributeName, lookupAttributes } from '../names.js';
+import { getTagName } from '../helpers.js';
 import { decodeHTMLAttribute } from 'entities';
-import type { HtmlnanoModule } from '../types';
-import { collapseAttributeWhitespace } from './collapseAttributeWhitespace';
+import type { HtmlAttributes, HtmlnanoModule } from '../types.js';
+import { collapseAttributeWhitespace } from './collapseAttributeWhitespace.js';
 
 const asciiWhitespace = new Set(['\t', '\n', '\f', '\r', ' ']);
 
-type RedundantWhitespaceMode = 'safe' | 'aggressive' | false;
-
-type MinifyAttributesOptions = {
-    metaContent?: boolean;
-    /** `'agressive'` is a deprecated alias for `'aggressive'`. */
-    redundantWhitespaces?: RedundantWhitespaceMode | 'agressive';
-};
-
-type NormalizedOptions = {
-    metaContent: boolean;
-    redundantWhitespaces: RedundantWhitespaceMode;
-};
+type MinifyAttributesOptions = ModuleSettings<'minifyAttributes'>;
+type NormalizedOptions = Required<Exclude<MinifyAttributesOptions, boolean>>;
+type RedundantWhitespaceMode = NormalizedOptions['redundantWhitespaces'];
 
 const defaultOptions: NormalizedOptions = {
     metaContent: true,
@@ -160,8 +153,8 @@ function trimViewportWhitespace(value: string): string {
     return value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, '');
 }
 
-function isMetaViewport(attrs: Record<string, string | boolean | void>, tagName?: string): boolean {
-    if (!tagName || tagName.toLowerCase() !== 'meta') return false;
+function isMetaViewport(attrs: HtmlAttributes, tagName?: string): boolean {
+    if (tagName !== 'meta') return false;
 
     const name = attrs.name;
     if (typeof name !== 'string') return false;
@@ -169,8 +162,8 @@ function isMetaViewport(attrs: Record<string, string | boolean | void>, tagName?
     return name.toLowerCase() === 'viewport';
 }
 
-function isMetaRefresh(attrs: Record<string, string | boolean | void>, tagName?: string): boolean {
-    if (!tagName || tagName.toLowerCase() !== 'meta') return false;
+function isMetaRefresh(attrs: HtmlAttributes, tagName?: string): boolean {
+    if (tagName !== 'meta') return false;
 
     const httpEquiv = attrs['http-equiv'];
     if (typeof httpEquiv !== 'string') return false;
@@ -178,14 +171,11 @@ function isMetaRefresh(attrs: Record<string, string | boolean | void>, tagName?:
     return httpEquiv.toLowerCase() === 'refresh';
 }
 
-function normalizeOptions(moduleOptions: Partial<MinifyAttributesOptions> | boolean): NormalizedOptions {
+function normalizeOptions(moduleOptions: MinifyAttributesOptions): NormalizedOptions {
     if (moduleOptions && typeof moduleOptions === 'object') {
         let redundantWhitespaces: RedundantWhitespaceMode = defaultOptions.redundantWhitespaces;
 
-        if (moduleOptions.redundantWhitespaces === 'agressive') {
-            // Deprecated alias for 'aggressive'.
-            redundantWhitespaces = 'aggressive';
-        } else if (
+        if (
             moduleOptions.redundantWhitespaces === 'safe'
             || moduleOptions.redundantWhitespaces === 'aggressive'
             || moduleOptions.redundantWhitespaces === false
@@ -225,13 +215,14 @@ function minifyAttributeWhitespace(
     return null;
 }
 
-const mod: HtmlnanoModule<MinifyAttributesOptions> = {
-    onAttrs(options, moduleOptions) {
-        const normalizedOptions = normalizeOptions(moduleOptions);
-        const collapseOptions = options.collapseAttributeWhitespace;
-        const collapseStyle = typeof collapseOptions === 'object' && collapseOptions.style;
+export const minifyAttributesModule: HtmlnanoModule<MinifyAttributesOptions> = function minifyAttributes(moduleOptions, { options }) {
+    const normalizedOptions = normalizeOptions(moduleOptions);
+    const collapseOptions = options.collapseAttributeWhitespace;
+    const collapseStyle = typeof collapseOptions === 'object' && collapseOptions.style;
 
-        return (attrs, node) => {
+    return {
+        visit(node) {
+            const attrs = lookupAttributes(node);
             const tagName = getTagName(node) || undefined;
 
             if (normalizedOptions.metaContent && isMetaRefresh(attrs, tagName)) {
@@ -239,7 +230,7 @@ const mod: HtmlnanoModule<MinifyAttributesOptions> = {
                 if (typeof content === 'string') {
                     const minified = minifyMetaRefreshValue(content);
                     if (minified !== null && minified !== content) {
-                        attrs.content = minified;
+                        node.attrs[attributeKey(node, 'content')] = minified;
                     }
                 }
             } else if (normalizedOptions.metaContent && isMetaViewport(attrs, tagName)) {
@@ -247,13 +238,14 @@ const mod: HtmlnanoModule<MinifyAttributesOptions> = {
                 if (typeof content === 'string') {
                     const minified = minifyMetaViewportValue(content);
                     if (minified !== content) {
-                        attrs.content = minified;
+                        node.attrs[attributeKey(node, 'content')] = minified;
                     }
                 }
             }
 
             if (normalizedOptions.redundantWhitespaces) {
-                Object.entries(attrs).forEach(([attrName, attrValue]) => {
+                Object.entries(node.attrs).forEach(([key, attrValue]) => {
+                    const attrName = attributeName(node, key);
                     if (typeof attrValue !== 'string') return;
                     if (collapseStyle && attrName === 'style') return;
 
@@ -264,14 +256,10 @@ const mod: HtmlnanoModule<MinifyAttributesOptions> = {
                         tagName
                     );
                     if (minified !== null) {
-                        attrs[attrName] = minified;
+                        node.attrs[key] = minified;
                     }
                 });
             }
-
-            return attrs;
-        };
-    }
+        }
+    };
 };
-
-export default mod;

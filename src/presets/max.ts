@@ -1,5 +1,5 @@
 import type { HtmlnanoPreset } from '../types.js';
-import safePreset from './safe';
+import safePreset from './safe.js';
 
 /**
  * Maximal minification (might break some pages)
@@ -35,9 +35,7 @@ export default {
     removeUnusedCss: {
         tool: 'purgeCSS'
     },
-    minifyCss: {
-        preset: 'default'
-    },
+    minifyCss: {},
     // Terser keeps `@license`/`@preserve`/`/*!` comments by default. Dropping them
     // is a legal decision, not a technical one, so it only happens in `max`.
     minifyJs: {

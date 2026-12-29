@@ -2,7 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { minify } from 'html-minifier';
-import htmlnano from 'htmlnano';
+import * as htmlnano from 'htmlnano';
 
 const checkout = resolve(process.argv[2] ?? '.');
 const { createMinifiers } = await import(pathToFileURL(resolve(checkout, 'src/minifiers.js')).href);
@@ -47,9 +47,9 @@ const profiles = {
     'HTML Minifier also keeps elements': input => minify(input, { ...keepElements }),
     'HTML Minifier also keeps attributes': input => minify(input, { ...preserve }),
     'HTML Minifier syntax only': input => minify(input, { ...syntaxOnly }),
-    'htmlnano benchmark': async input => (await htmlnano.process(input, nanoHtmlOnly, htmlnano.presets.max)).html,
-    'htmlnano preservation': async input => (await htmlnano.process(input, nanoPreserve, htmlnano.presets.max)).html,
-    'htmlnano syntax only': async input => (await htmlnano.process(input, {}, syntax)).html,
+    'htmlnano benchmark': input => htmlnano.minify(input, { ...nanoHtmlOnly, preset: htmlnano.presets.max }),
+    'htmlnano preservation': input => htmlnano.minify(input, { ...nanoPreserve, preset: htmlnano.presets.max }),
+    'htmlnano syntax only': input => htmlnano.minify(input, { preset: syntax }),
     '@swc/html': input => swchtml.minify(input),
     'minify-html': (_input, buffer) => minifyhtml.minify(buffer),
     minimize: input => minimize.minify(input)

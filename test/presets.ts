@@ -1,9 +1,9 @@
 import { expect } from 'expect';
-import posthtml from 'posthtml';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import htmlnano from '../dist/index.mjs';
+import { parse, render } from '../dist/index.mjs';
+import * as htmlnano from '../dist/index.mjs';
 import safePreset from '../dist/presets/safe.mjs';
 import ampSafePreset from '../dist/presets/ampSafe.mjs';
 import maxPreset from '../dist/presets/max.mjs';
@@ -15,9 +15,6 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const pagesDir = path.join(dirname, 'fixtures', 'pages');
 const snapshotsDir = path.join(pagesDir, '__snapshots__');
 
-// PostHTML options shared by every pass so idempotency compares like with like.
-const postHtmlOptions = {};
-
 const presets: Array<{ name: string; preset: HtmlnanoPreset }> = [
     { name: 'safe', preset: safePreset },
     { name: 'ampSafe', preset: ampSafePreset },
@@ -26,29 +23,15 @@ const presets: Array<{ name: string; preset: HtmlnanoPreset }> = [
 
 describe('safe preset exclusions', () => {
     it('keeps lossy and context-dependent modules disabled by default', () => {
-        expect({
-            sortAttributes: safePreset.sortAttributes,
-            removeRedundantAttributes: safePreset.removeRedundantAttributes,
-            removeXmlLeftovers: safePreset.removeXmlLeftovers,
-            mergeScripts: safePreset.mergeScripts,
-            mergeStyles: safePreset.mergeStyles,
-            removeEmptyElements: safePreset.removeEmptyElements,
-            removeUnusedCss: safePreset.removeUnusedCss,
-            minifyUrls: safePreset.minifyUrls,
-            minifyConditionalComments: safePreset.minifyConditionalComments
-        }).toStrictEqual({
-            sortAttributes: false,
-            removeRedundantAttributes: false,
-            removeXmlLeftovers: false,
-            mergeScripts: false,
-            mergeStyles: false,
-            removeEmptyElements: false,
-            removeUnusedCss: false,
-            minifyUrls: false,
-            minifyConditionalComments: false
-        });
-
-        expect(ampSafePreset.minifyConditionalComments).toBe(false);
+        for (const name of [
+            'sortAttributes', 'removeRedundantAttributes', 'removeXmlLeftovers',
+            'mergeScripts', 'mergeStyles', 'removeEmptyElements', 'removeUnusedCss',
+            'minifyUrls', 'minifyConditionalComments', 'custom'
+        ]) {
+            expect(safePreset).not.toHaveProperty(name);
+        }
+        expect(ampSafePreset).not.toHaveProperty('minifyConditionalComments');
+        expect(ampSafePreset.minifyJs).toBe(false);
     });
 });
 
@@ -189,8 +172,7 @@ function readFixture(name: string): string {
 }
 
 function minify(html: string, preset: HtmlnanoPreset, options?: HtmlnanoOptions): Promise<string> {
-    return htmlnano.process(html, options ?? {}, preset, postHtmlOptions)
-        .then(result => String(result.html));
+    return htmlnano.minify(html, { ...options, preset });
 }
 
 /**
@@ -226,12 +208,7 @@ describe('[fixture corpus]', () => {
 
                 // Snapshot cross-module output for review-able diffs.
                 it(`snapshot ${fixture}`, () => {
-                    // Disable declaration sorting to keep snapshot output stable
-                    // across supported cssnano versions.
-                    const options: HtmlnanoOptions = {
-                        minifyCss: { preset: ['default', { cssDeclarationSorter: false }] }
-                    };
-                    return minify(readFixture(fixture), preset, options).then((output) => {
+                    return minify(readFixture(fixture), preset).then((output) => {
                         assertSnapshot(snapshotName, output);
                     });
                 });
@@ -245,21 +222,9 @@ describe('[fixture corpus]', () => {
                     });
                 }
 
-                // Minification must reach a fixed point.
-                //
-                // For `safe`/`ampSafe` this happens in a single extra pass. The
-                // `max` preset is NOT strictly idempotent in one pass, because
-                // some modules run in the walk phase (`onAttrs`) AFTER the
-                // `default`-module chain has already made its decisions. For
-                // example `removeXmlLeftovers` (onAttrs) strips
-                // `xmlns="…/xhtml"` from `<html>` only after `removeOptionalTags`
-                // (a `default` module) has already looked at the still-attributed
-                // `<html>` and kept it; the now-bare `<html>` is not dropped until
-                // the next pass. This is a bounded-convergence quirk (the same
-                // class as removeEmptyAttributes-after-removeEmptyElements, see
-                // test/property/fuzz.ts), not an oscillation. We assert a fixed
-                // point is reached within a small bounded number of passes, which
-                // still catches genuine non-terminating / oscillating bugs.
+                // In max, the shared walk can remove attributes after the
+                // empty-element pass. Allow a bounded number of extra passes
+                // to reach a fixed point while still catching oscillation.
                 it(`idempotent ${fixture}`, () => {
                     if (presetName === 'max') {
                         const MAX_PASSES = 5;
@@ -289,7 +254,7 @@ describe('[fixture corpus]', () => {
     // Minifying already-minified markup must never make it bigger.
     //
     // The idempotency tests above only compare htmlnano against itself, so they
-    // say nothing about markup minified by someone else: posthtml re-renders the
+    // say nothing about markup minified by someone else: htmlnano re-renders the
     // whole tree, and anything the renderer normalizes (optional end tags being
     // the classic case, see removeOptionalTags) is re-added unless a module
     // knows how to leave it out. `preminified.html` is such an input — an
@@ -339,28 +304,13 @@ describe('[fixture corpus]', () => {
             });
         });
 
-        // Safe-preset output must also survive a parse/render round-trip.
-        //
-        // We cannot compare a bare `posthtml([])` re-render directly against
-        // htmlnano's output, because htmlnano renders with different options than
-        // posthtml's defaults (e.g. collapsed boolean attributes, and inline SVG
-        // subtrees pre-rendered with quoteAllAttributes + slash-closed void tags).
-        // Those are renderer-config differences, not parser round-trip failures.
-        //
-        // The meaningful invariant is that `render(parse(x))` reaches a fixed point:
-        // once the output has passed through one parse/render cycle, a second cycle
-        // must not change it. That guards against emitting markup the parser cannot
-        // faithfully reproduce.
+        // The default renderer may normalize minified attributes or SVG on
+        // the first pass. A second parse/render cycle must be stable.
         for (const fixture of names) {
-            it(`round-trips ${fixture}`, () => {
-                return minify(readFixture(fixture), safePreset).then((output) => {
-                    return posthtml([]).process(output, postHtmlOptions).then((once) => {
-                        const onceHtml = String(once.html);
-                        return posthtml([]).process(onceHtml, postHtmlOptions).then((twice) => {
-                            expect(String(twice.html)).toBe(onceHtml);
-                        });
-                    });
-                });
+            it(`round-trips ${fixture}`, async () => {
+                const output = await minify(readFixture(fixture), safePreset);
+                const once = render(parse(output));
+                expect(render(parse(once))).toBe(once);
             });
         }
     });

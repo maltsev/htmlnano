@@ -41,8 +41,7 @@ describe('removeRedundantAttributes', () => {
     it('should preserve submit type on buttons with command attributes, even empty ones', () => {
         return Promise.all(['command="show-modal"', 'commandfor="dialog"', 'command=""', 'commandfor', 'commandfor=""'].map((attr) => {
             const html = `<form><button type="submit" ${attr}>Submit</button></form>`;
-            const renderedAttr = attr.includes('=') ? attr : `${attr}=""`;
-            return initIdempotent(html, `<form><button type="submit" ${renderedAttr}>Submit</button></form>`, options);
+            return initIdempotent(html, html, options);
         }));
     });
 

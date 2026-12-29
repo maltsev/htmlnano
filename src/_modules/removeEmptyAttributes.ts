@@ -1,6 +1,7 @@
-import { decodeHTMLAttribute } from 'entities';
-import { getTagName, hasOwn, isEventHandler } from '../helpers';
-import type { HtmlnanoModule } from '../types';
+import { attributeName, attributeKey } from '../names.js';
+import { decodeAttribute } from '../entities.js';
+import { getTagName, hasOwn, isEventHandlerName } from '../helpers.js';
+import type { HtmlnanoModule } from '../types.js';
 
 // Empty title/lang override inheritance; form/formaction/headers/pattern and
 // resource URLs also have different behavior when present but empty. In
@@ -79,57 +80,49 @@ const whitespaceOnlyAttrs = new Set([
 // Checkbox/radio default to "on"; submit/reset buttons have default labels.
 const inputTypesWithValueDefaults = new Set(['checkbox', 'radio', 'submit', 'reset']);
 
-const mod: HtmlnanoModule = {
-    onAttrs() {
-        return (attrs, node) => {
-            const newAttrs = { ...attrs };
-            const tagName = getTagName(node);
-            Object.entries(attrs).forEach(([attrName, attrValue]) => {
-                const normalizedAttrName = attrName.toLowerCase();
-                // <bdi> defaults to auto only when dir is absent. A script's
-                // empty type overrides legacy language; whitespace-only type
-                // disables script/style processing and must always be kept.
-                if (
-                    (normalizedAttrName === 'dir' && tagName === 'bdi')
-                    || (normalizedAttrName === 'type' && tagName === 'script' && hasOwn(attrs, 'language'))
-                    || (normalizedAttrName === 'dropzone' && tagName.includes('-'))
-                ) return;
+export const removeEmptyAttributesModule: HtmlnanoModule = () => ({
+    visit(node) {
+        const { attrs } = node;
+        const tagName = getTagName(node);
+        const type = attrs[attributeKey(node, 'type')];
+        Object.entries(attrs).forEach(([attrName, attrValue]) => {
+            const normalizedAttrName = attributeName(node, attrName);
+            // <bdi> defaults to auto only when dir is absent. A script's
+            // empty type overrides legacy language; whitespace-only type
+            // disables script/style processing and must always be kept.
+            if (
+                (normalizedAttrName === 'dir' && tagName === 'bdi')
+                || (normalizedAttrName === 'type' && tagName === 'script' && hasOwn(attrs, attributeKey(node, 'language')))
+                || (normalizedAttrName === 'dropzone' && tagName.includes('-'))
+            ) return;
 
-                if (
-                    normalizedAttrName === 'value'
-                    && tagName === 'input'
-                    && typeof attrs.type === 'string'
-                    && inputTypesWithValueDefaults.has(decodeHTMLAttribute(attrs.type).toLowerCase())
-                ) return;
+            if (
+                normalizedAttrName === 'value'
+                && tagName === 'input'
+                && typeof type === 'string'
+                && inputTypesWithValueDefaults.has(decodeAttribute(type).toLowerCase())
+            ) return;
 
-                const safeAttr = hasOwn(safeToRemoveAttrs, normalizedAttrName)
-                    ? safeToRemoveAttrs[normalizedAttrName]
-                    : undefined;
-                const eventHandler = isEventHandler(attrName, tagName);
+            const safeAttr = hasOwn(safeToRemoveAttrs, normalizedAttrName)
+                ? safeToRemoveAttrs[normalizedAttrName]
+                : undefined;
+            const eventHandler = isEventHandlerName(normalizedAttrName, tagName);
+            if (
+                eventHandler
+                || (
+                    safeAttr !== undefined
+                    && (safeAttr === null || (tagName && safeAttr.includes(tagName)))
+                )
+            ) {
                 if (
-                    eventHandler
-                    || (
-                        safeAttr !== undefined
-                        && (safeAttr === null || (tagName && safeAttr.includes(tagName)))
-                    )
+                    attrValue === true
+                    || attrValue === ''
+                    || (eventHandler && attrValue.trim() === '')
+                    || (whitespaceOnlyAttrs.has(normalizedAttrName) && /^[\t\n\f\r ]*$/.test(attrValue))
                 ) {
-                    if (attrValue === null || attrValue === undefined) {
-                        delete newAttrs[attrName];
-                    } else if (
-                        typeof attrValue === 'string'
-                        && (
-                            attrValue === ''
-                            || (eventHandler && attrValue.trim() === '')
-                            || (whitespaceOnlyAttrs.has(normalizedAttrName) && /^[\t\n\f\r ]*$/.test(attrValue))
-                        )
-                    ) {
-                        delete newAttrs[attrName];
-                    }
+                    delete attrs[attrName];
                 }
-            });
-
-            return newAttrs;
-        };
+            }
+        });
     }
-};
-export default mod;
+});

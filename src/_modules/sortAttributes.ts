@@ -1,4 +1,7 @@
-import type { HtmlnanoModule, PostHTMLTreeLike, SortAttributesOption } from '../types.js';
+import type { ModuleSettings } from './index.js';
+import { asciiLowercase } from '../names.js';
+import { walkElements } from '../tree.js';
+import type { HtmlAttributes, HtmlnanoModule, HtmlTree } from '../types.js';
 import { resolveSortType } from './helpers/sortAttributesShared.js';
 
 class AttributeTokenChain {
@@ -6,9 +9,9 @@ class AttributeTokenChain {
     freqData = new Map<string, number>();
     sortOrder: Map<string, number> | null = null;
 
-    addFromNodeAttrs(nodeAttrs: Record<string, string | void>) {
+    addFromNodeAttrs(nodeAttrs: HtmlAttributes) {
         Object.keys(nodeAttrs).forEach((attrName) => {
-            const attrNameLower = attrName.toLowerCase();
+            const attrNameLower = asciiLowercase(attrName);
 
             if (this.freqData.has(attrNameLower)) {
                 this.freqData.set(attrNameLower, this.freqData.get(attrNameLower)! + 1);
@@ -30,7 +33,7 @@ class AttributeTokenChain {
         this.sortOrder = new Map(_sortOrder.map(([attrName], index) => [attrName, index]));
     }
 
-    sortFromNodeAttrs(nodeAttrs: Record<string, string | void>) {
+    sortFromNodeAttrs(nodeAttrs: HtmlAttributes) {
         if (!this.sortOrder) {
             this.createSortOrder();
         }
@@ -40,15 +43,15 @@ class AttributeTokenChain {
         // Object.fromEntries also safely creates own properties such as __proto__.
         return Object.fromEntries(
             Object.entries(nodeAttrs).sort(([attrA], [attrB]) =>
-                sortOrder.get(attrA.toLowerCase())! - sortOrder.get(attrB.toLowerCase())!
+                sortOrder.get(asciiLowercase(attrA))! - sortOrder.get(asciiLowercase(attrB))!
             )
         );
     }
 }
 
 /** Sort attributes */
-const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
-    default(tree, options, moduleOptions) {
+export const sortAttributesModule: HtmlnanoModule<ModuleSettings<'sortAttributes'>> = moduleOptions => ({
+    run(tree) {
         const sortType = resolveSortType(moduleOptions);
 
         if (sortType === 'alphabetical') {
@@ -58,57 +61,30 @@ const mod: HtmlnanoModule<boolean | SortAttributesOption> = {
         if (sortType === 'frequency') {
             return sortAttributesByFrequency(tree);
         }
-
-        // Invalid configuration
-        return tree;
     }
-};
+});
 
-export default mod;
-
-function sortAttributesInAlphabeticalOrder(tree: PostHTMLTreeLike) {
-    tree.walk((node) => {
-        if (!node.attrs) {
-            return node;
-        }
-
+function sortAttributesInAlphabeticalOrder(tree: HtmlTree) {
+    walkElements(tree, (node) => {
         // Case variants must compare equally: HTML keeps the first duplicate.
         node.attrs = Object.fromEntries(
             Object.entries(node.attrs).sort(([attrA], [attrB]) =>
-                attrA.toLowerCase().localeCompare(attrB.toLowerCase())
+                asciiLowercase(attrA).localeCompare(asciiLowercase(attrB))
             )
         );
-
-        return node;
     });
-
-    return tree;
 }
 
-function sortAttributesByFrequency(tree: PostHTMLTreeLike) {
+function sortAttributesByFrequency(tree: HtmlTree) {
     const tokenchain = new AttributeTokenChain();
 
     // Traverse through tree to get frequency
-    tree.walk((node) => {
-        if (!node.attrs) {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         tokenchain.addFromNodeAttrs(node.attrs);
-
-        return node;
     });
 
     // Traverse through tree again, this time sort the attributes
-    tree.walk((node) => {
-        if (!node.attrs) {
-            return node;
-        }
-
+    walkElements(tree, (node) => {
         node.attrs = tokenchain.sortFromNodeAttrs(node.attrs);
-
-        return node;
     });
-
-    return tree;
 }

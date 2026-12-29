@@ -1,15 +1,11 @@
-import type PostHTML from 'posthtml';
-import { getTagName, isComment, isConditionalComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
-import { escapeTextBoundary } from './helpers/escapeTextBoundary';
+import { textElements, voidElements } from '../htmlElements.js';
+import type { ModuleSettings } from './index.js';
+import { attributeName, asciiLowercase } from '../names.js';
+import type { HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
+import { getTagName, isComment, isConditionalComment } from '../helpers.js';
+import { escapeTextBoundary } from './helpers/escapeTextBoundary.js';
 
-export type RemoveWithAttributesOption = boolean | 'presentational' | string[];
-
-export interface RemoveEmptyElementsOptions {
-    removeWithAttributes?: RemoveWithAttributesOption;
-}
-
-type RemoveEmptyElementsConfig = boolean | RemoveEmptyElementsOptions;
+type RemoveEmptyElementsConfig = ModuleSettings<'removeEmptyElements'>;
 
 /**
  * `removeWithAttributes` after `presentational` has been expanded into the
@@ -20,30 +16,6 @@ type RemoveEmptyElementsConfig = boolean | RemoveEmptyElementsOptions;
 interface NormalizedOptions {
     removeWithAttributes: boolean | string[];
 }
-
-const voidElements = new Set([
-    'area',
-    'base',
-    'br',
-    'col',
-    'embed',
-    'hr',
-    'img',
-    'input',
-    'link',
-    'meta',
-    'param',
-    'source',
-    'track',
-    'wbr'
-]);
-
-// PostHTML can parse apparent child elements inside browser text-only content.
-// Noscript must preserve its literal content when scripting is enabled, too.
-const textElements = new Set([
-    'script', 'style', 'textarea', 'title', 'xmp', 'iframe',
-    'noembed', 'noframes', 'noscript'
-]);
 
 // Empty SVG and MathML nodes can draw shapes or hold an operand position.
 // Their content does not follow HTML's rules for removable empty elements.
@@ -107,7 +79,7 @@ const interactiveElements = new Set([
     'summary'
 ]);
 
-function normalizeOptions(moduleOptions: Partial<RemoveEmptyElementsConfig>): NormalizedOptions {
+function normalizeOptions(moduleOptions: RemoveEmptyElementsConfig): NormalizedOptions {
     if (typeof moduleOptions === 'object' && moduleOptions) {
         const { removeWithAttributes } = moduleOptions;
         if (removeWithAttributes === 'presentational') {
@@ -115,7 +87,7 @@ function normalizeOptions(moduleOptions: Partial<RemoveEmptyElementsConfig>): No
         }
 
         if (Array.isArray(removeWithAttributes)) {
-            return { removeWithAttributes: removeWithAttributes.map(attribute => attribute.toLowerCase()) };
+            return { removeWithAttributes: removeWithAttributes.map(asciiLowercase) };
         }
 
         return {
@@ -128,34 +100,25 @@ function normalizeOptions(moduleOptions: Partial<RemoveEmptyElementsConfig>): No
     };
 }
 
-function hasAttributes(node: PostHTML.Node) {
-    return !!node.attrs && Object.keys(node.attrs).length > 0;
+function hasAttributes(node: HtmlElement) {
+    return Object.keys(node.attrs).length > 0;
 }
 
-function hasOnlyAllowedAttributes(node: PostHTML.Node, allowedAttributes: string[]) {
-    return Object.keys(node.attrs || {})
-        .every(attribute => allowedAttributes.includes(attribute.toLowerCase()));
+function hasOnlyAllowedAttributes(node: HtmlElement, allowedAttributes: string[]) {
+    return Object.keys(node.attrs)
+        .every(attribute => allowedAttributes.includes(attributeName(node, attribute)));
 }
 
 function isCustomElement(tag: string) {
     return tag.includes('-');
 }
 
-function isEmptyContent(content: PostHTML.Node['content'], ignoreComments: boolean) {
-    if (!content) {
-        return true;
-    }
-
-    const contentArray = Array.isArray(content) ? content : [content];
-    if (contentArray.length === 0) {
-        return true;
-    }
-
-    return contentArray.every(child => typeof child === 'string'
-        && (child === '' || ignoreComments && isComment(child) && !isConditionalComment(child.toLowerCase())));
+function isEmptyContent(content: HtmlElement['children'], ignoreComments: boolean) {
+    return content.every(child => child.type === 'text' && child.value === ''
+        || ignoreComments && isComment(child) && !isConditionalComment(child.value.toLowerCase()));
 }
 
-function shouldRemoveNode(node: PostHTML.Node, options: NormalizedOptions) {
+function shouldRemoveNode(node: HtmlElement, options: NormalizedOptions) {
     const tag = getTagName(node);
     if (!tag) {
         return false;
@@ -166,7 +129,7 @@ function shouldRemoveNode(node: PostHTML.Node, options: NormalizedOptions) {
     }
 
     // External scripts execute even with no inline content, in every mode.
-    if (tag === 'script' && Object.keys(node.attrs || {}).some(attribute => attribute.toLowerCase() === 'src')) {
+    if (tag === 'script' && Object.keys(node.attrs).some(attribute => attributeName(node, attribute) === 'src')) {
         return false;
     }
 
@@ -183,11 +146,11 @@ function shouldRemoveNode(node: PostHTML.Node, options: NormalizedOptions) {
         return false;
     }
 
-    return isEmptyContent(node.content, !textElements.has(tag));
+    return isEmptyContent(node.children, !textElements.has(tag));
 }
 
-function pruneNodes(nodes: PostHTMLNodeLike[], options: NormalizedOptions, state: { inPlaintext: boolean }) {
-    const result: PostHTMLNodeLike[] = [];
+function pruneNodes(nodes: HtmlNode[], options: NormalizedOptions, state: { inPlaintext: boolean }) {
+    const result: HtmlNode[] = [];
     let removedElement = false;
 
     for (const node of nodes) {
@@ -196,10 +159,10 @@ function pruneNodes(nodes: PostHTMLNodeLike[], options: NormalizedOptions, state
             continue;
         }
 
-        if (typeof node === 'string') {
+        if (node.type !== 'element') {
             const previous = result[result.length - 1];
-            if (removedElement && typeof previous === 'string') {
-                result[result.length - 1] = escapeTextBoundary(previous);
+            if (removedElement && previous?.type === 'text' && node.type === 'text') {
+                previous.value = escapeTextBoundary(previous.value);
             }
             removedElement = false;
             result.push(node);
@@ -209,16 +172,15 @@ function pruneNodes(nodes: PostHTMLNodeLike[], options: NormalizedOptions, state
         const tag = getTagName(node);
         if (tag === 'plaintext' || foreignContentElements.has(tag)) {
             // Plaintext consumes everything to EOF, including apparent closing
-            // tags and ancestor siblings in PostHTML's tree.
+            // tags and ancestor siblings in the parsed tree.
             if (tag === 'plaintext') state.inPlaintext = true;
             removedElement = false;
             result.push(node);
             continue;
         }
 
-        if (node.content && !textElements.has(tag)) {
-            const contentArray = Array.isArray(node.content) ? node.content : [node.content];
-            node.content = pruneNodes(contentArray, options, state);
+        if (!textElements.has(tag)) {
+            node.children = pruneNodes(node.children, options, state);
         }
 
         if (shouldRemoveNode(node, options)) {
@@ -233,13 +195,10 @@ function pruneNodes(nodes: PostHTMLNodeLike[], options: NormalizedOptions, state
     return result;
 }
 
-const mod: HtmlnanoModule<RemoveEmptyElementsConfig> = {
-    default(tree, _options, moduleOptions) {
+export const removeEmptyElementsModule: HtmlnanoModule<RemoveEmptyElementsConfig> = moduleOptions => ({
+    run(tree) {
         const normalizedOptions = normalizeOptions(moduleOptions);
         const pruned = pruneNodes(tree, normalizedOptions, { inPlaintext: false });
         tree.splice(0, tree.length, ...pruned);
-        return tree;
     }
-};
-
-export default mod;
+});

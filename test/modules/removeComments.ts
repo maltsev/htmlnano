@@ -272,13 +272,13 @@ describe('removeComments', () => {
                     }
                 }
             );
-            expect(comments).toEqual(['<!-- root -->', '<!-- remove -->', '<!-- keep -->']);
+            expect(comments).toEqual([' root ', ' remove ', ' keep ']);
         });
 
         for (const flags of ['g', 'y', 'gy']) {
             for (const asString of [false, true]) {
                 it(`matches each comment independently with ${flags} flags (${asString ? 'string' : 'RegExp'})`, async () => {
-                    const matcher = new RegExp('<!--remove-->', flags);
+                    const matcher = new RegExp('^remove$', flags);
                     matcher.lastIndex = 5;
                     const options = { removeComments: asString ? matcher.toString() : matcher };
                     const input = '<!--remove--><!--keep--><!--remove--><div><!--remove--><!--keep--><!--remove--></div>';
@@ -296,7 +296,7 @@ describe('removeComments', () => {
                 '<!--noindex-->this text will not be indexed<!--/noindex-->Lorem ipsum dolor sit amet<!--more-->Lorem ipsum dolor sit amet',
                 'this text will not be indexedLorem ipsum dolor sit amet<!--more-->Lorem ipsum dolor sit amet',
                 {
-                    removeComments: /<!--(\/)?noindex-->/
+                    removeComments: /^(\/)?noindex$/
                 }
             );
         });
@@ -306,7 +306,7 @@ describe('removeComments', () => {
                 '<!--noindex-->this text will not be indexed<!--/noindex-->Lorem ipsum dolor sit amet<!--more-->Lorem ipsum dolor sit amet',
                 'this text will not be indexedLorem ipsum dolor sit amet<!--more-->Lorem ipsum dolor sit amet',
                 {
-                    removeComments: '/<!--(\\/)?noindex-->/'
+                    removeComments: '/^(\\/)?noindex$/'
                 }
             );
         });

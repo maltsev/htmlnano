@@ -1,45 +1,28 @@
 ### minifyHtmlTemplate
 
-Minifies HTML inside template containers (for example `<script type="text/x-handlebars-template">` or `<template>`).
-It runs htmlnano on the inner HTML using the current minification and PostHTML parsing/rendering options.
+Minifies HTML in `<template>` and common script templates such as `<script type="text/x-handlebars-template">` using your current settings.
 
 #### Options
 
-`minifyHtmlTemplate: true` enables the default template rules.
+Use `true` for the built-in rules, which include `<template>` and common Handlebars, Mustache and AngularJS script types.
+Each rule matches a tag and, optionally, a set of attributes. Matching a `type` ignores case and MIME parameters.
 
-You can pass an array of object rules:
+An array replaces those rules. To keep them and add another template type, include `defaultTemplateRules`.
 
 ```js
-htmlnano.process(html, {
+import { defaultTemplateRules, minify } from 'htmlnano';
+
+await minify(html, {
     minifyHtmlTemplate: [
-        { tag: 'template', attrs: { id: 'my-template' } },
-        { tag: 'script', attrs: { type: 'text/x-handlebars-template' } },
+        ...defaultTemplateRules,
+        { tag: 'script', attrs: { type: 'text/x-my-template' } }
     ]
 });
 ```
 
-Passing any array replaces the built-in rules. To keep defaults and add more, spread them in:
+For native `<template>` elements, the regular HTML modules already process the contents. This module applies your `collapseWhitespace` setting inside the template. For script templates, it minifies the embedded HTML with your current module settings.
 
-```js
-import { modules } from 'htmlnano';
-
-htmlnano.process(html, {
-    minifyHtmlTemplate: [
-        ...modules.minifyHtmlTemplate.defaultRules,
-        { tag: 'script', attrs: { id: 'my-template' } }
-    ]
-});
-```
-
-#### Notes
-
-- The built-in rules include common script template MIME types and the `<template>` tag.
-- Rules are objects: `{ tag, attrs? }`.
-- Attribute name matching is case-insensitive. For `type`, matching ignores MIME parameters and casing.
-- Any tag with an `integrity` attribute is skipped, and `<script src="...">` is not processed.
-- Text-only template content is preserved if minification would introduce a closing container tag. Script templates also preserve content that would introduce a double-escaped script sequence.
-- Apparent templates inside text-only elements (such as `<textarea>`) or after `<plaintext>` are not processed. Nested templates are left to the inner run, where `minifyHtmlTemplate` is disabled.
-- The actual changes depend on the enabled modules (for example `collapseWhitespace`).
+htmlnano skips external scripts and templates with an `integrity` attribute.
 
 #### Example
 
@@ -47,14 +30,12 @@ Source:
 
 ```html
 <script type="text/x-handlebars-template">
-    <div class="entry">
-        <h1>{{title}}</h1>
-    </div>
+    <h1>{{title}}</h1>
 </script>
 ```
 
 Minified:
 
 ```html
-<script type="text/x-handlebars-template"><div class="entry"><h1>{{title}}</h1></div></script>
+<script type=text/x-handlebars-template><h1>{{title}}</h1></script>
 ```

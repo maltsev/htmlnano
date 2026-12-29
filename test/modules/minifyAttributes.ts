@@ -254,18 +254,6 @@ describe('minifyAttributes', () => {
                 }
             );
         });
-
-        it('should support the deprecated "agressive" alias', () => {
-            return init(
-                '<div id="  foo  bar  " data-value="  keep  "></div>',
-                '<div id="foo  bar" data-value="keep"></div>',
-                {
-                    minifyAttributes: {
-                        redundantWhitespaces: 'agressive'
-                    }
-                }
-            );
-        });
     });
 
     it('should allow disabling meta content minification', () => {

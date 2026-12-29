@@ -1,33 +1,8 @@
-import type PostHTML from 'posthtml';
-import { decodeHTMLAttribute } from 'entities';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
-import { extractTextContentFromNode, getTagName } from '../helpers';
-import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey';
+import { lookupAttributes, attributeKey } from '../names.js';
+import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
+import { extractTextContentFromNode, getTagName, hasOpaqueChildren } from '../helpers.js';
+import { normalizeAttrsForKey } from './helpers/normalizeAttrsForKey.js';
 import { getScriptType } from './helpers/getScriptType.js';
-
-function normalizeAsyncAttr(attrs: PostHTML.NodeAttributes) {
-    if (attrs.async === '') {
-        (attrs as Record<string, string | boolean>).async = true;
-    }
-
-    if (attrs.nomodule === '') {
-        (attrs as Record<string, string | boolean>).nomodule = true;
-    }
-}
-
-function normalizeScriptAttrs(attrs: PostHTML.NodeAttributes) {
-    const normalized = Object.create(null) as PostHTML.NodeAttributes;
-
-    for (const [name, value] of Object.entries(attrs)) {
-        const normalizedName = name.replace(/[A-Z]/g, letter => letter.toLowerCase());
-        // HTML keeps the first attribute when names differ only in ASCII case.
-        if (!(normalizedName in normalized)) {
-            normalized[normalizedName] = typeof value === 'string' ? decodeHTMLAttribute(value) : value;
-        }
-    }
-
-    return normalized;
-}
 
 function isMergeableScriptType(type: string) {
     return type === 'text/javascript' || type === 'application/javascript';
@@ -37,7 +12,7 @@ const booleanAttrs = new Set(['async', 'defer', 'nomodule']);
 const skippedAttrs = new Set(['src', 'integrity', 'type']);
 const untouchedTags = new Set(['noscript', 'template', 'svg', 'math']);
 
-function normalizeScriptAttrsForKey(attrs: PostHTML.NodeAttributes, scriptType: string) {
+function normalizeScriptAttrsForKey(attrs: HtmlAttributes, scriptType: string) {
     return normalizeAttrsForKey(attrs, {
         baseAttrs: { type: scriptType },
         booleanAttrs,
@@ -45,7 +20,7 @@ function normalizeScriptAttrsForKey(attrs: PostHTML.NodeAttributes, scriptType: 
     });
 }
 
-function buildScriptKey(attrs: PostHTML.NodeAttributes, scriptType: string) {
+function buildScriptKey(attrs: HtmlAttributes, scriptType: string) {
     const normalizedAttrs = normalizeScriptAttrsForKey(attrs, scriptType);
     const keyObject: Record<string, string | boolean | number> = {
         ...normalizedAttrs
@@ -69,40 +44,42 @@ function needsScriptBoundary(scriptContent: string) {
 // Only sibling scripts separated by whitespace can share a merge group.
 // Moving code across another script or markup changes execution order or the
 // DOM available when it runs (including a meta CSP's position).
-function mergeScriptsInScope(nodes: PostHTMLNodeLike[]) {
-    let previousScript: PostHTML.Node | null = null;
+function mergeScriptsInScope(nodes: HtmlNode[]) {
+    let previousScript: HtmlElement | null = null;
     let previousIndex = -1;
     let previousKey: string | null = null;
 
-    nodes.forEach((node, index) => {
-        if (typeof node === 'string' && /^[\t\n\f\r ]*$/.test(node)) {
-            return;
+    for (let index = 0; index < nodes.length; index++) {
+        const node = nodes[index];
+        if (node.type === 'text' && /^[\t\n\f\r ]*$/.test(node.value)) {
+            continue;
         }
 
-        if (typeof node !== 'object' || getTagName(node) !== 'script') {
+        if (node.type !== 'element' || getTagName(node) !== 'script') {
             previousScript = null;
             previousKey = null;
 
             // Inert and foreign content does not follow HTML script execution
             // rules. Leave its scripts untouched, including nested descendants.
-            if (typeof node === 'object'
-                && !untouchedTags.has(getTagName(node))
-                && Array.isArray(node.content)) {
-                mergeScriptsInScope(node.content);
+            if (node.type === 'element' && !untouchedTags.has(getTagName(node))) {
+                mergeScriptsInScope(node.children);
             }
 
-            return;
+            continue;
         }
 
-        normalizeAsyncAttr(node.attrs || {});
-        const nodeAttrs = normalizeScriptAttrs(node.attrs || {});
+        for (const name of ['async', 'nomodule']) {
+            const key = attributeKey(node, name);
+            if (node.attrs[key] === '') node.attrs[key] = true;
+        }
+        const nodeAttrs = lookupAttributes(node, true);
         const scriptType = getScriptType(nodeAttrs);
         if ('src' in nodeAttrs || 'integrity' in nodeAttrs
-            || !isMergeableScriptType(scriptType)
+            || hasOpaqueChildren(node) || !isMergeableScriptType(scriptType)
             || needsScriptBoundary(extractTextContentFromNode(node))) {
             previousScript = null;
             previousKey = null;
-            return;
+            continue;
         }
 
         const scriptKey = buildScriptKey(nodeAttrs, scriptType);
@@ -114,25 +91,22 @@ function mergeScriptsInScope(nodes: PostHTMLNodeLike[]) {
                 // HTML close comments in the next script. No lexer is needed.
                 scriptContent += '\n;\n';
 
-                node.content = node.content || [];
-                node.content.unshift(scriptContent);
+                node.children.unshift({ type: 'text', value: scriptContent });
             }
 
-            nodes[previousIndex] = '';
+            nodes.splice(previousIndex, 1);
+            index--;
         }
 
         previousScript = node;
         previousIndex = index;
         previousKey = scriptKey;
-    });
+    }
 }
 
 /* Merge multiple <script> into one */
-const mod: HtmlnanoModule = {
-    default(tree) {
+export const mergeScriptsModule: HtmlnanoModule = () => ({
+    run(tree) {
         mergeScriptsInScope(tree);
-        return tree;
     }
-};
-
-export default mod;
+});

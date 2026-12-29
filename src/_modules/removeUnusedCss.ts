@@ -1,11 +1,14 @@
-import type PostHTML from 'posthtml';
-import { decodeHTMLAttribute } from 'entities';
-import { extractCssFromStyleNode, getTagName, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLNodeLike, PostHTMLTreeLike } from '../types';
-import type { ExtractorResultDetailed, Options as PurgeCSSOptions } from 'purgecss';
-import { isCssSelectorParseError } from './helpers/isCssSelectorParseError';
-import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes';
-import { recoveredStyles } from './helpers/recoverCss';
+import type { ModuleSettings } from './index.js';
+import { attributeName } from '../names.js';
+import { render } from '../render.js';
+import { walkElements } from '../tree.js';
+import type { HtmlElement, HtmlnanoModule, HtmlnanoOptions, HtmlNode, HtmlTree } from '../types.js';
+import { decodeAttribute } from '../entities.js';
+import { extractCssFromStyleNode, getTagName, hasOwn, isCssStyleType, isStyleNode, optionalImport, stripCssCdata, wrapCssCdata } from '../helpers.js';
+import type { ExtractorResultDetailed, UserDefinedOptions as PurgeCSSOptions } from 'purgecss';
+import { isCssSelectorParseError } from './helpers/isCssSelectorParseError.js';
+import { isDeclarativeShadowTemplate } from './helpers/isolatedScopes.js';
+import type { ParserOptions } from '../parser.js';
 
 // These options must be set and shouldn't be overriden to ensure uncss doesn't look at linked stylesheets.
 const uncssOptions = {
@@ -17,7 +20,7 @@ const uncssOptions = {
 // so the scripts of the minified HTML are executed inside the build process.
 let hasWarnedAboutUncss = false;
 
-function warnAboutUncss(options: Partial<HtmlnanoOptions>) {
+function warnAboutUncss(options: HtmlnanoOptions) {
     // Warn only once per process, otherwise a document with many <style> tags would flood the output.
     if (hasWarnedAboutUncss || options.skipInternalWarnings) {
         return;
@@ -27,30 +30,9 @@ function warnAboutUncss(options: Partial<HtmlnanoOptions>) {
     console.warn('htmlnano\'s "removeUnusedCss" module with `tool: "uncss"` renders the HTML in jsdom with script execution enabled: every <script> of the minified HTML runs inside your build process, and it may read local files and send network requests. Use `tool: "purgeCSS"` for HTML you don\'t fully trust.');
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss has no types
-function processStyleNodeUnCSS(html: string, styleNode: PostHTML.Node, uncssOptions: object, uncss: any) {
-    const css = extractCssFromStyleNode(styleNode)!;
-    const { strippedCss, isCdataWrapped } = stripCssCdata(css);
+type Uncss = (html: string, options: object, callback: (error: Error | null, output: string) => void) => void;
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- uncss no types
-    return runUncss(html, strippedCss, uncssOptions, uncss).then((css) => {
-        updateStyleNode(styleNode, css, isCdataWrapped);
-    });
-}
-
-function updateStyleNode(styleNode: PostHTML.Node, css: string, isCdataWrapped: boolean): void {
-    // Removing unused rules may have left the style tag empty.
-    if (css.trim().length === 0) {
-        // @ts-expect-error -- explicitly remove the tag
-        styleNode.tag = false;
-        styleNode.content = [];
-        return;
-    }
-    styleNode.content = [wrapCssCdata(css, isCdataWrapped)];
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- uncss callback uses untyped args
-function runUncss(html: string, css: string, userOptions: object, uncss: (...args: any[]) => void) {
+function runUncss(html: string, css: string, userOptions: object, uncss: Uncss) {
     // An empty CDATA wrapper yields an empty raw string, which uncss rejects.
     if (css.trim().length === 0) {
         return Promise.resolve('');
@@ -59,12 +41,10 @@ function runUncss(html: string, css: string, userOptions: object, uncss: (...arg
         userOptions = {};
     }
 
-    const options: object = { ...userOptions, ...uncssOptions };
+    const options = { ...userOptions, ...uncssOptions, raw: css };
 
     return new Promise<string>((resolve, reject) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access -- we dont have uncss types
-        (options as any).raw = css;
-        uncss(html, options, (error: Error, output: string) => {
+        uncss(html, options, (error, output) => {
             if (error) {
                 reject(error);
                 return;
@@ -74,41 +54,38 @@ function runUncss(html: string, css: string, userOptions: object, uncss: (...arg
     });
 }
 
-function purgeFromHtml(tree: PostHTMLTreeLike): ExtractorResultDetailed {
+function purgeFromHtml(tree: HtmlTree, parserOptions: ParserOptions): ExtractorResultDetailed {
     const classes = new Set<string>();
     const ids = new Set<string>();
     const tags = new Set<string>();
     const attributeNames = new Set<string>();
 
-    if (!tree.options?.xmlMode) {
+    if (!parserOptions.xmlMode) {
         // Browsers create these elements even when their tags are omitted.
         for (const tag of ['html', 'head', 'body']) {
             tags.add(tag);
         }
     }
 
-    tree.walk((node) => {
-        for (const [name, rawValue] of Object.entries(node.attrs ?? {})) {
-            const attributeName = tree.options?.xmlMode ? name : name.toLowerCase();
-            attributeNames.add(attributeName);
+    walkElements(tree, (node) => {
+        for (const [name, rawValue] of Object.entries(node.attrs)) {
+            const key = attributeName(node, name);
+            attributeNames.add(key);
             if (typeof rawValue !== 'string') {
                 continue;
             }
-            const value = tree.options?.decodeEntities ? rawValue : decodeHTMLAttribute(rawValue);
-            if (attributeName === 'class') {
+            const value = decodeAttribute(rawValue);
+            if (key === 'class') {
                 // HTML class tokens use ASCII whitespace, not JavaScript's broader \s.
                 for (const className of value.split(/[\t\n\f\r ]+/).filter(Boolean)) {
                     classes.add(className);
                 }
-            } else if (attributeName === 'id') {
+            } else if (key === 'id') {
                 // An ID is one value, including any whitespace in it.
                 ids.add(value);
             }
         }
-        if (node.tag) {
-            tags.add(node.tag);
-        }
-        return node;
+        tags.add(getTagName(node));
     });
 
     return {
@@ -120,16 +97,7 @@ function purgeFromHtml(tree: PostHTMLTreeLike): ExtractorResultDetailed {
     };
 }
 
-function processStyleNodePurgeCSS(tree: PostHTMLTreeLike, styleNode: PostHTML.Node, purgecssOptions: object, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
-    const css = extractCssFromStyleNode(styleNode)!;
-    const { strippedCss, isCdataWrapped } = stripCssCdata(css);
-    return runPurgecss(tree, strippedCss, purgecssOptions, purgecss, selectors)
-        .then((css) => {
-            updateStyleNode(styleNode, css, isCdataWrapped);
-        });
-}
-
-function runPurgecss(tree: PostHTMLTreeLike, css: string, userOptions: Partial<PurgeCSSOptions>, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
+function runPurgecss(html: string, css: string, userOptions: Partial<PurgeCSSOptions>, purgecss: typeof import('purgecss'), selectors: ExtractorResultDetailed) {
     if (typeof userOptions !== 'object') {
         userOptions = {};
     }
@@ -140,14 +108,10 @@ function runPurgecss(tree: PostHTMLTreeLike, css: string, userOptions: Partial<P
         // Keep selectors for attributes present in the HTML, regardless of value.
         dynamicAttributes: [...(userOptions.dynamicAttributes ?? []), ...selectors.attributes.names],
         content: [{
-            raw: tree.render(),
+            raw: html,
             extension: 'html'
         }],
-        css: [{
-            raw: css,
-            // @ts-expect-error -- old purgecss options
-            extension: 'css'
-        }],
+        css: [{ raw: css }],
         extractors: [{
             extractor: () => selectors,
             extensions: ['html']
@@ -161,22 +125,21 @@ function runPurgecss(tree: PostHTMLTreeLike, css: string, userOptions: Partial<P
         });
 }
 
-function resolvePurgecssOptions(tree: PostHTMLTreeLike, userOptions: Partial<PurgeCSSOptions>): Partial<PurgeCSSOptions> {
+function resolvePurgecssOptions(tree: HtmlTree, userOptions: Partial<PurgeCSSOptions>): Partial<PurgeCSSOptions> {
     if (!userOptions.keyframes && !userOptions.fontFace && !userOptions.variables) {
         return userOptions;
     }
 
     let styleCount = 0;
     let hasInlineStyles = false;
-    tree.walk((node) => {
+    walkElements(tree, (node) => {
         // Include protected styles too: they can refer to definitions in another block.
         if (getTagName(node) === 'style' && isCssStyleType(node)) {
             styleCount += 1;
         }
-        if (Object.entries(node.attrs ?? {}).some(([name, value]) => name.toLowerCase() === 'style' && typeof value === 'string' && value.trim())) {
+        if (Object.entries(node.attrs).some(([name, value]) => attributeName(node, name) === 'style' && typeof value === 'string' && value.trim())) {
             hasInlineStyles = true;
         }
-        return node;
     });
 
     // Each style block is purged separately. Resource usage in another block or
@@ -187,59 +150,67 @@ function resolvePurgecssOptions(tree: PostHTMLTreeLike, userOptions: Partial<Pur
     return userOptions;
 }
 
-export interface RemoveUnusedCssOptions {
-    tool?: 'purgeCSS' | 'uncss';
-    [key: string]: unknown;
+export function cssRemovalBackend(settings: HtmlnanoOptions['removeUnusedCss']): 'purgecss' | 'uncss' {
+    const tool = settings && typeof settings === 'object' && hasOwn(settings, 'tool') ? settings.tool : undefined;
+    if (tool === 'uncss') return 'uncss';
+    if (tool === undefined || tool === 'purgeCSS') return 'purgecss';
+    throw new TypeError('Unknown removeUnusedCss tool');
 }
 
 /** Remove unused CSS */
-const mod: HtmlnanoModule<RemoveUnusedCssOptions> = {
-    async default(tree, options, userOptions) {
-        const promises: Promise<unknown>[] = [];
+export const removeUnusedCssModule: HtmlnanoModule<ModuleSettings<'removeUnusedCss'>> = (userOptions, { options, state, parserOptions, renderOptions }) => ({
+    async run(tree) {
+        const promises: Promise<void>[] = [];
+        const emptyStyles = new Set<HtmlNode>();
 
         let html: string;
         let selectors: ExtractorResultDetailed;
 
-        const purgecss = await optionalImport<typeof import('purgecss')>('purgecss');
-        const uncss = await optionalImport('uncss');
+        const settings = typeof userOptions === 'object' ? userOptions : {};
+        const tool = cssRemovalBackend(settings);
+        const purgecss = tool === 'purgecss' && await optionalImport<typeof import('purgecss')>(tool, 'removeUnusedCss', options.skipInternalWarnings);
+        const uncss = tool === 'uncss' && await optionalImport<Uncss>(tool, 'removeUnusedCss', options.skipInternalWarnings);
 
-        const resolvedOptions = resolveUserOptions(userOptions);
-        const tool = resolvedOptions.tool ?? 'purgeCSS';
-        const toolOptions = tool === 'purgeCSS'
-            ? resolvePurgecssOptions(tree, stripToolOption(resolvedOptions))
-            : stripToolOption(resolvedOptions);
-        const recoveredNodes = recoveredStyles.get(options);
+        if (!purgecss && !uncss) return;
 
-        function visit(nodes: PostHTMLNodeLike[]): void {
-            for (const node of nodes) {
-                // The document-level extractors lack the shadow root's selector context.
-                if (!node || typeof node === 'string' || isDeclarativeShadowTemplate(node)) {
-                    continue;
-                }
-                if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
-                    if (tool === 'purgeCSS' && purgecss) {
-                        selectors ??= purgeFromHtml(tree);
-                        promises.push(processStyleNodePurgeCSS(tree, node, toolOptions, purgecss, selectors)
-                            .catch(preserveInvalidCss));
-                    } else if (tool === 'uncss' && uncss) {
-                        warnAboutUncss(options);
-                        html ??= tree.render(tree);
-                        promises.push(processStyleNodeUnCSS(html, node, toolOptions, uncss)
-                            .catch(preserveInvalidCss));
-                    }
-                }
-                if (Array.isArray(node.content)) {
-                    visit(node.content);
-                }
+        const purgeOptions = settings.tool === 'purgeCSS'
+            ? resolvePurgecssOptions(tree, stripToolOption(settings))
+            : {};
+        const uncssSettings = uncss ? stripToolOption(settings) : {};
+        const recoveredNodes = state.recoveredStyles;
+
+        function processStyle(node: HtmlElement) {
+            const { strippedCss, isCdataWrapped } = stripCssCdata(extractCssFromStyleNode(node));
+            html ??= render(tree, renderOptions);
+            let result: Promise<string>;
+            if (purgecss) {
+                selectors ??= purgeFromHtml(tree, parserOptions);
+                result = runPurgecss(html, strippedCss, purgeOptions, purgecss, selectors);
+            } else if (uncss) {
+                warnAboutUncss(options);
+                result = runUncss(html, strippedCss, uncssSettings, uncss);
+            } else {
+                return;
             }
+
+            promises.push(result.then((css) => {
+                if (!css.trim()) emptyStyles.add(node);
+                else node.children = [{ type: 'text', value: wrapCssCdata(css, isCdataWrapped) }];
+            }).catch(preserveInvalidCss));
         }
 
-        visit(tree);
-        return Promise.all(promises).then(() => tree);
+        walkElements(tree, (node) => {
+            // The document-level extractors lack the shadow root's selector context.
+            if (isDeclarativeShadowTemplate(node)) return 'skip';
+            if (isStyleNode(node) && isCssStyleType(node) && !recoveredNodes?.has(node)) {
+                processStyle(node);
+            }
+            return;
+        });
+        await Promise.all(promises);
+        if (emptyStyles.size) walkElements(tree, node => emptyStyles.has(node) ? null : undefined);
     }
-};
-
-export default mod;
+});
 
 function preserveInvalidCss(error: unknown): void {
     // Both tools report malformed stylesheets as CssSyntaxError.
@@ -251,14 +222,7 @@ function preserveInvalidCss(error: unknown): void {
     throw error;
 }
 
-function resolveUserOptions(userOptions: RemoveUnusedCssOptions | true | null | undefined) {
-    if (userOptions && typeof userOptions === 'object') {
-        return userOptions;
-    }
-    return {};
-}
-
-function stripToolOption(options: RemoveUnusedCssOptions) {
+function stripToolOption<T extends { tool?: string }>(options: T) {
     const { tool: _tool, ...rest } = options;
     return rest;
 }

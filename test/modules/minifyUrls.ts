@@ -1,11 +1,10 @@
 import { expect } from 'expect';
 import { runInNewContext } from 'node:vm';
-import type { Node } from 'posthtml';
-import posthtml from 'posthtml';
+import type { HtmlElement } from '../../src/types.js';
 import { decodeHTMLAttribute } from 'entities';
 import { parseSrcset } from 'srcset';
-import htmlnano from '../../dist/index.mjs';
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
+import * as htmlnano from '../../dist/index.mjs';
+import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 import ampSafePreset from '../../dist/presets/ampSafe.mjs';
@@ -13,7 +12,7 @@ import ampSafePreset from '../../dist/presets/ampSafe.mjs';
 describe('minifyUrls', () => {
     it('shouldn\'t be enabled with safe preset', () => {
         const html = '<a href="https://example.com/foo/bar/baz">bar</a>';
-        expect(safePreset.minifyUrls).toBe(false);
+        expect(safePreset.minifyUrls).toBeUndefined();
         return init(html, html, {
             minifyUrls: false
         });
@@ -21,13 +20,13 @@ describe('minifyUrls', () => {
 
     it('shouldn\'t be enabled with max preset', () => {
         const html = '<a href="https://example.com/foo/bar/baz">bar</a>';
-        expect(maxPreset.minifyUrls).toBe(false);
+        expect(maxPreset.minifyUrls).toBeUndefined();
         return init(html, html, { minifyUrls: false });
     });
 
     it('shouldn\'t be enabled with ampSafe preset', () => {
         const html = '<a href="https://example.com/foo/bar/baz">bar</a>';
-        expect(ampSafePreset.minifyUrls).toBe(false);
+        expect(ampSafePreset.minifyUrls).toBeUndefined();
         return init(html, html, { minifyUrls: false });
     });
 
@@ -168,25 +167,24 @@ describe('minifyUrls', () => {
         const html = '<img src="https://user:pass@cdn.example:8443/image.png?size=1,2&mode=&format=png"'
             + ' srcset="https://hell.meiert.org/core/html/local.png 1x, https://cdn.example/image.png?size=2,4 2x, data:image/png;base64,AAAA 3x">'
             + '<link rel="preload" as="image" imagesrcset="https://cdn.example/small.png?size=4,8 400w, https://cdn.example/large.png?size=8,16 800w">';
-        const { html: minified } = await htmlnano.process(html, { minifyUrls: base }, maxPreset);
+        const minified = await htmlnano.minify(html, { preset: maxPreset, minifyUrls: base });
         expect(minified).toContain('src="//user:pass@cdn.example:8443/image.png?size=1,2&mode=&format=png"');
         expect(minified).toContain('srcset="local.png 1x,//cdn.example/image.png?size=2,4 2x,data:image/png;base64,AAAA 3x"');
         expect(minified).toContain('imagesrcset="//cdn.example/small.png?size=4,8 400w,//cdn.example/large.png?size=8,16 800w"');
         expect(Buffer.byteLength(minified)).toBeLessThan(Buffer.byteLength(html));
 
-        async function resolveResources(source: string) {
-            const { tree } = await posthtml().process(source);
-            const [img, link] = tree as Node[];
+        function resolveResources(source: string) {
+            const [img, link] = htmlnano.parse(source) as HtmlElement[];
             const resolveSet = (value: string) => parseSrcset(decodeHTMLAttribute(value), { strict: true })
                 .map(item => ({ ...item, url: new URL(item.url, base).href }));
             return {
-                src: new URL(decodeHTMLAttribute(img.attrs!.src as string), base).href,
-                srcset: resolveSet(img.attrs!.srcset as string),
-                imagesrcset: resolveSet(link.attrs!.imagesrcset as string)
+                src: new URL(decodeHTMLAttribute(img.attrs.src as string), base).href,
+                srcset: resolveSet(img.attrs.srcset as string),
+                imagesrcset: resolveSet(link.attrs.imagesrcset as string)
             };
         }
 
-        expect(await resolveResources(minified)).toEqual(await resolveResources(html));
+        expect(resolveResources(minified)).toEqual(resolveResources(html));
     });
 
     it('should keep resource schemes when the base uses a different scheme', () => {
@@ -210,6 +208,14 @@ describe('minifyUrls', () => {
                 { minifyUrls: 'https://example.com/' }
             )
         ]);
+    });
+
+    it('counts reference savings before comparing resource URL sizes', () => {
+        return init(
+            '<img src="https://cdn.example/é?a=1&b=2&c=3">',
+            '<img src="//cdn.example/é?a=1&b=2&c=3">',
+            { minifyUrls: 'https://example.com/', minifyCharacterReferences: true }
+        );
     });
 
     it('should keep srcset URL tokens from becoming candidate separators', () => {
@@ -366,10 +372,9 @@ describe('minifyUrls', () => {
             '"&" + "quot;"'
         ]) {
             const html = `<a href="javascript:${encodeURIComponent(source)}">link</a>`;
-            const result = await posthtml([htmlnano({ minifyUrls: 'https://example.com/' }, {})]).process(html);
-            const parsed = await posthtml().process(result.html);
-            const node = parsed.tree[0] as Node;
-            const attr = node.attrs!.href as string;
+            const result = await htmlnano.minify(html, { preset: {}, minifyUrls: 'https://example.com/' });
+            const node = htmlnano.parse(result)[0] as HtmlElement;
+            const attr = node.attrs.href as string;
             const code = decodeURIComponent(decodeHTMLAttribute(attr).slice('javascript:'.length));
             const originalContext: Record<string, unknown> = {};
             const minifiedContext: Record<string, unknown> = {};
@@ -382,11 +387,11 @@ describe('minifyUrls', () => {
 
     it('should decode HTML character references in JavaScript URLs', () => {
         const html = '<a href="javascript:alert(&quot;hello&quot;)">link</a>';
-        const expected = '<a href="javascript:alert(&quot;hello&quot;);">link</a>';
+        const expected = `<a href='javascript:alert("hello");'>link</a>`;
         const options = { minifyUrls: 'https://example.com/' };
         return Promise.all([
             init(html, expected, options),
-            initWithPostHtmlOptions(html, expected, options, { decodeEntities: true })
+            init(html, expected, options, { decodeEntities: true })
         ]);
     });
 
@@ -400,8 +405,7 @@ describe('minifyUrls', () => {
             '\u00a0javascript:alert(true)'
         ].map((value) => {
             const html = `<a href='${value}'>link</a>`;
-            // PostHTML uses double quotes and escapes quotes when re-rendering.
-            const expected = `<a href="${value.replace(/"/g, '&quot;')}">link</a>`;
+            const expected = value.includes('"') ? html : `<a href="${value}">link</a>`;
             return init(html, expected, { minifyUrls: 'https://example.com/' });
         }));
     });

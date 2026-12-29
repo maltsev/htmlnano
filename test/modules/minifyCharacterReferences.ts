@@ -1,32 +1,37 @@
-import { init, initWithPostHtmlOptions } from '../htmlnano.ts';
+import { init } from '../htmlnano.ts';
 import safePreset from '../../dist/presets/safe.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
-import posthtml from 'posthtml';
 
 describe('minifyCharacterReferences', () => {
     for (const preset of [{}, safePreset]) {
-        it(`should preserve raw-text descendants during concurrent plugin reuse with ${preset === safePreset ? 'the safe preset' : 'only character reference minification'}`, async () => {
-            const processor = posthtml([htmlnano({
+        it(`should preserve raw-text descendants during concurrent runs with ${preset === safePreset ? 'the safe preset' : 'only character reference minification'}`, async () => {
+            const options = {
+                preset,
                 skipConfigLoading: true,
                 minifyCharacterReferences: true
-            }, preset)]);
+            };
+            async function run(html: string) {
+                const tree = htmlnano.parse(html);
+                const result = await htmlnano.minifyTree(tree, options);
+                return htmlnano.render(result);
+            }
             const source = '<iframe><b title="&lt;/iframe&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></b></iframe>';
 
             for (let batch = 0; batch < 10; batch++) {
                 const results = await Promise.all([
-                    processor.process(source),
-                    processor.process('<p>&copy;</p>'),
-                    processor.process(source)
+                    run(source),
+                    run('<p>&copy;</p>'),
+                    run(source)
                 ]);
 
                 for (const result of [results[0], results[2]]) {
-                    expect(result.html).toContain('&lt;/iframe&gt;&lt;script&gt;');
-                    expect(parseFragment(result.html).childNodes.map(node => node.nodeName)).toEqual(['iframe']);
+                    expect(result).toContain('&lt;/iframe&gt;&lt;script&gt;');
+                    expect(parseFragment(result).childNodes.map(node => node.nodeName)).toEqual(['iframe']);
                 }
-                expect(results[1].html).toBe('<p>©</p>');
+                expect(results[1]).toBe('<p>©</p>');
             }
         });
     }
@@ -36,7 +41,7 @@ describe('minifyCharacterReferences', () => {
             for (const reference of ['&amp;', '&#38;', '&#x26;']) {
                 it(`should preserve URL values without numeric-reference errors before ${suffix}`, async () => {
                     const input = `<a href="https://example.com/?hl=en${reference}${suffix}">Content</a>`;
-                    const { html } = await htmlnano.process(input, { skipConfigLoading: true }, preset);
+                    const html = await htmlnano.minify(input, { preset, skipConfigLoading: true });
                     const errors: string[] = [];
                     parseFragment(html, { onParseError: error => errors.push(error.code) });
                     expect(errors).toEqual([]);
@@ -59,6 +64,15 @@ describe('minifyCharacterReferences', () => {
     const maxOptions = {
         minifyCharacterReferences: maxPreset.minifyCharacterReferences
     };
+
+    it('decodes references in fragment text alongside elements', () => {
+        return init('&copy;<b>&copy;</b>&#8212;&lt;', '©<b>©</b>—&lt;', options);
+    });
+
+    it('preserves root text after a nested plaintext element', () => {
+        const tail = '<div><plaintext>&copy;</plaintext></div>&copy;';
+        return init('&copy;' + tail, '©' + tail, options);
+    });
 
     it('should decode named references in text', () => {
         return init(
@@ -116,7 +130,7 @@ describe('minifyCharacterReferences', () => {
         );
     });
 
-    it('should decode apostrophe references but NOT &quot; in attribute values', () => {
+    it('keeps short numeric references when escaping would expand them', () => {
         return init(
             '<a title="&#39;&apos;&#x27;&quot;&#34;">x</a>',
             '<a title="\'\'\'&quot;&#34;">x</a>',
@@ -304,8 +318,7 @@ describe('minifyCharacterReferences', () => {
         );
     });
 
-    it('should keep apostrophe references in JSON-ish attribute values', () => {
-        // posthtml-render renders JSON-ish attribute values single-quoted
+    it('escapes apostrophes when single quotes save more bytes', () => {
         return init(
             '<div data-config="{&quot;a&quot;:&#39;b&#39;}">x</div>',
             '<div data-config=\'{"a":&#39;b&#39;}\'>x</div>',
@@ -322,7 +335,7 @@ describe('minifyCharacterReferences', () => {
     });
 
     it('should keep apostrophe references when attributes are single-quoted', () => {
-        return initWithPostHtmlOptions(
+        return init(
             '<a title="it&#39;s &mdash; here">x</a>',
             '<a title=\'it&#39;s — here\'>x</a>',
             options,
@@ -373,7 +386,7 @@ describe('minifyCharacterReferences', () => {
     it('should still protect syntax characters with decodeAll', () => {
         return init(
             '<a title="&amp;quot;&quot;">&lt;&amp;lt;</a>',
-            '<a title="&amp;quot;&quot;">&lt;&amp;lt;</a>',
+            `<a title='&amp;quot;"'>&lt;&amp;lt;</a>`,
             maxOptions
         );
     });

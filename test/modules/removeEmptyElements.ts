@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect } from 'expect';
 import type { HtmlnanoOptions } from '../../src/types';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import { init, initIdempotent } from '../htmlnano.ts';
 
 describe('removeEmptyElements', () => {
@@ -101,9 +101,8 @@ describe('removeEmptyElements', () => {
     it('should keep machine-readable timestamps in the default and presentational modes', async () => {
         const url = new URL('../fixtures/benchmark-correctness/empty-element.html', import.meta.url);
         const html = readFileSync(url, 'utf8').trimEnd();
-        const expected = html.replace(' itemscope>', ' itemscope="">');
-        await init(html, expected, { removeEmptyElements: true });
-        await init(html, expected, { removeEmptyElements: { removeWithAttributes: 'presentational' } });
+        await init(html, html, { removeEmptyElements: true });
+        await init(html, html, { removeEmptyElements: { removeWithAttributes: 'presentational' } });
     });
 
     it('should remove empty elements with attributes when enabled', () => {
@@ -241,8 +240,8 @@ describe('removeEmptyElements', () => {
 
     it('should keep whitespace-only content in preformatted text with the max preset', () => {
         const html = '<pre><code>a<span>    </span>b</code><span>\n</span>x</pre>';
-        return htmlnano.process(html, {}, htmlnano.presets.max)
-            .then(result => expect(result.html).toBe(html));
+        return htmlnano.minify(html, { preset: htmlnano.presets.max })
+            .then(result => expect(result).toBe(html));
     });
 
     it('should keep whitespace alongside comments', () => {
@@ -265,14 +264,14 @@ describe('removeEmptyElements', () => {
     // Regression for a convergence quirk found by the property-based fuzz tests
     // (test/property/fuzz.ts). When both removeEmptyAttributes and
     // removeEmptyElements are enabled (as in the `max` preset),
-    // `removeEmptyAttributes` runs in the walk phase (onAttrs), i.e. AFTER
-    // `removeEmptyElements` (a `default` module) has already run. So an element
+    // `removeEmptyAttributes` runs in the shared walk, i.e. AFTER
+    // `removeEmptyElements` has already run. So an element
     // that only becomes "empty" once its empty attribute is stripped is not
     // removed until a second minification pass. The result still converges to a
     // fixed point within two passes; it is simply not idempotent in one pass.
     it('needs a second pass to remove an element emptied by removeEmptyAttributes', () => {
         const options = { removeEmptyAttributes: true, removeEmptyElements: true };
-        const minify = (html: string) => htmlnano.process(html, options).then(r => r.html);
+        const minify = (html: string) => htmlnano.minify(html, options);
         return minify('<div><div class=""></div></div>hello world')
             .then((once) => {
                 // Pass 1: class="" is stripped but the (now empty) divs remain.

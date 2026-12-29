@@ -1,0 +1,200 @@
+import { literalContent, voidElements } from './htmlElements.js';
+import { decodeAttribute } from './entities.js';
+import { asciiLowercase, namespaceOf, setNames } from './names.js';
+import { walkElements } from './tree.js';
+import { Parser } from 'htmlparser2';
+import type { Handler, ParserOptions as HtmlParserOptions } from 'htmlparser2';
+import type { HtmlElement, HtmlNode, Namespace, SourcePosition } from './types.js';
+
+export interface ParserOptions extends HtmlParserOptions {
+    /** @deprecated Ignored. The tree always stores source-encoded values. */
+    decodeEntities?: boolean;
+    directives?: { name: string | RegExp; start: string; end: string }[];
+    sourceLocations?: boolean;
+}
+
+const svgIntegration = new Set(['foreignobject', 'desc', 'title']);
+const mathText = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
+
+function elementNamespace(name: string, parent: HtmlElement | null, options: ParserOptions): Namespace {
+    if (options.xmlMode) return 'xml';
+    const tag = asciiLowercase(name);
+    if (parent) {
+        const namespace = namespaceOf(parent);
+        const parentTag = asciiLowercase(parent.tag);
+        if (namespace === 'svg' && !svgIntegration.has(parentTag)) return 'svg';
+        if (namespace === 'math') {
+            if (parentTag === 'annotation-xml') {
+                if (tag === 'svg') return 'svg';
+                const encoding = Object.entries(parent.attrs).find(([key]) => asciiLowercase(key) === 'encoding')?.[1];
+                if (typeof encoding !== 'string'
+                    || !/^(?:text\/html|application\/xhtml\+xml)$/i.test(decodeAttribute(encoding))) return 'math';
+            } else if (!mathText.has(parentTag) || tag === 'mglyph' || tag === 'malignmark') {
+                return 'math';
+            }
+        }
+    }
+    return tag === 'svg' || tag === 'math' ? tag : 'html';
+}
+
+// Both entry points preserve source spelling by default. HTML comparisons
+// fold ASCII only, and later duplicates must disappear before any edits.
+function prepareElement(node: HtmlElement, parent: HtmlElement | null, options: ParserOptions) {
+    setNames(node, elementNamespace(node.tag, parent, options), options.lowerCaseTags, options.lowerCaseAttributeNames);
+}
+
+export function prepareTree(tree: HtmlNode[], options: ParserOptions): HtmlNode[] {
+    walkElements(tree, (node, parent) => {
+        // Tag omissions and self-closing syntax depend on the previous tree shape.
+        if (node.serialization) delete node.serialization;
+        prepareElement(node, parent, options);
+    });
+    return tree;
+}
+
+// Events arrive in source order. Only scan for line breaks when locations are requested.
+function trackPositions(html: string) {
+    let offset = 0;
+    let line = 1;
+    let lineStart = 0;
+    return function position(index: number): SourcePosition {
+        while (offset < index) {
+            const char = html[offset++];
+            if (char === '\n' || (char === '\r' && html[offset] !== '\n')) {
+                line++;
+                lineStart = offset;
+            }
+        }
+        return { line, column: index - lineStart + 1 };
+    };
+}
+
+// htmlparser2 checks the context of the children for a slash. An SVG
+// <title/> itself is foreign even though it accepts HTML children.
+class NamespaceParser extends Parser {
+    constructor(handler: Partial<Handler>, private readonly settings: ParserOptions, private readonly acceptsSlash: () => boolean) {
+        super(handler, {
+            ...settings,
+            recognizeCDATA: true,
+            recognizeSelfClosing: true,
+            decodeEntities: false,
+            lowerCaseTags: !settings.xmlMode,
+            lowerCaseAttributeNames: false
+        });
+    }
+
+    protected override isVoidElement(name: string) {
+        return !this.settings.xmlMode && voidElements.has(name);
+    }
+
+    override onselfclosingtag(endIndex: number) {
+        if (this.acceptsSlash()) super.onselfclosingtag(endIndex);
+        else super.onopentagend(endIndex);
+    }
+}
+
+/** Build the minifier's tree directly, preserving source spelling by default. */
+export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
+    const root: HtmlNode[] = [];
+    const stack: HtmlElement[] = [];
+    const attributes = new Map<string, string | true>();
+    const position = options.sourceLocations ? trackPositions(html) : undefined;
+    let lastOpenEnd = 0;
+    let sourceTag = '';
+    let inCdata = false;
+    let literal: { node: HtmlElement; start: number } | undefined;
+    const directives = options.directives?.map(({ name, start, end }) => ({
+        name: typeof name === 'string' ? name.toLowerCase() : new RegExp(name.source, 'i'),
+        start,
+        end
+    }));
+
+    function children(): HtmlNode[] {
+        const parent = stack[stack.length - 1];
+        if (!parent) return root;
+        return parent.children;
+    }
+
+    const reader = new NamespaceParser({
+        onopentagname() {
+            // Let htmlparser2 match end tags, implied closes and voids without
+            // regard to HTML case. Keep the token itself for serialization.
+            if (!options.xmlMode) sourceTag = html.slice(reader.startIndex + 1, reader.endIndex);
+        },
+        onattribute(name, value, quote) {
+            // First occurrence wins, including for attributes without a value.
+            if (attributes.has(name)) return;
+            attributes.set(name, quote === undefined ? true : value);
+        },
+        onopentag(tag, _attrs, implied) {
+            if (!implied && !options.xmlMode) tag = sourceTag;
+            const attrs = attributes.size ? Object.fromEntries(attributes) : {};
+            attributes.clear();
+            const node: HtmlElement = { type: 'element', tag, attrs, children: [] };
+            prepareElement(node, stack[stack.length - 1] ?? null, options);
+            if (position) {
+                lastOpenEnd = reader.endIndex;
+                node.location = { start: position(reader.startIndex), end: position(reader.endIndex) };
+            }
+            if (!literal && !node.namespace && literalContent.has(asciiLowercase(tag))) {
+                literal = { node, start: reader.endIndex + 1 };
+            }
+            children().push(node);
+            stack.push(node);
+        },
+        onclosetag(_tag, implied) {
+            const node = stack.pop();
+            if (literal && node === literal.node) {
+                // Discard any apparent markup before modules can rewrite it.
+                const value = html.slice(literal.start, reader.startIndex);
+                node.children = value ? [{ type: 'text', value }] : [];
+                literal = undefined;
+            }
+            if (!position || !node?.location) return;
+            // Void and self-closing tags close at their own opening token.
+            // Other implied closes end just before the next token or at EOF.
+            if (!implied) node.location.end = position(reader.endIndex);
+            else if (reader.startIndex > lastOpenEnd) node.location.end = position(reader.startIndex - 1);
+        },
+        oncdatastart() {
+            inCdata = true;
+        },
+        oncdataend() {
+            inCdata = false;
+        },
+        ontext(text) {
+            const nodes = children();
+            if (inCdata) {
+                // CDATA is a bogus comment in HTML, but carries text in SVG and MathML.
+                const parent = stack[stack.length - 1];
+                if (options.xmlMode || options.recognizeCDATA || (parent && namespaceOf(parent) !== 'html')) {
+                    nodes.push({ type: 'cdata', value: `<![CDATA[${text}]]>` });
+                } else {
+                    nodes.push({ type: 'comment', value: `[CDATA[${text}]]` });
+                }
+                return;
+            }
+            const last = nodes[nodes.length - 1];
+            if (last?.type === 'text') {
+                last.value += text;
+            } else {
+                nodes.push({ type: 'text', value: text });
+            }
+        },
+        oncomment(text) {
+            children().push({ type: 'comment', value: text });
+        },
+        onprocessinginstruction(name, data) {
+            const key = name.toLowerCase();
+            if (key === '!doctype') {
+                children().push({ type: 'doctype', value: `<${data}>` });
+                return;
+            }
+            const directive = directives?.find(({ name }) => typeof name === 'string' ? name === key : name.test(key));
+            if (directive) children().push({ type: 'raw', value: directive.start + data + directive.end });
+        }
+    }, options, () => options.recognizeSelfClosing
+        || elementNamespace(sourceTag, stack[stack.length - 1], options) !== 'html');
+    reader.end(html);
+    return root;
+}

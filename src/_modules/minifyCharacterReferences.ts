@@ -1,16 +1,14 @@
-import { decodeHTML, decodeHTMLAttribute, decodeHTMLStrict } from 'entities';
-import { getTagName, isComment } from '../helpers';
-import type { HtmlnanoModule, PostHTMLNodeLike } from '../types';
-import { canRenderApostrophe, isJsonLikeValue } from './helpers/attributeQuoting.js';
-import type { RenderQuotingOptions } from './helpers/attributeQuoting.js';
+import { literalContent } from '../htmlElements.js';
+import type { ModuleSettings } from './index.js';
+import { decodeAttribute } from '../entities.js';
+import type { RenderOptions } from '../render.js';
+import { renderAttribute } from '../render.js';
+import { Buffer } from 'node:buffer';
+import { decodeHTML, decodeHTMLStrict } from 'entities';
+import { getTagName } from '../helpers.js';
+import type { HtmlElement, HtmlnanoModule, HtmlNode, ProcessingContext } from '../types.js';
 
-export interface MinifyCharacterReferencesOptions {
-    /**
-     * Decode any named/numeric reference (except the syntactically required ones),
-     * instead of restricting to the conservative typographic allowlist.
-     */
-    decodeAll?: boolean;
-}
+type MinifyCharacterReferencesOptions = ModuleSettings<'minifyCharacterReferences'>;
 
 /**
  * Raw-text elements do not decode character references. Keep textarea content
@@ -20,10 +18,7 @@ export interface MinifyCharacterReferencesOptions {
 const rawTextElements = new Set([
     'script',
     'style',
-    'xmp',
-    'iframe',
-    'noembed',
-    'noframes',
+    ...literalContent,
     'noscript',
     'plaintext',
     'textarea'
@@ -145,21 +140,6 @@ const namedReferences: Record<string, string> = {
     mu: 'μ'
 };
 
-/**
- * Characters that must never appear as the decoded output, because
- * posthtml-render does NOT re-escape text.
- *
- * In a text node "<" would open a tag. ">" and quotes are harmless there.
- * In an attribute value "<" and ">" are safe because posthtml-render always
- * quotes values containing them, but a double quote is not: it is either
- * re-encoded (making the decoding pointless) or it terminates the value.
- * A bare "&" is handled separately by isUnambiguousAmpersand(), and an
- * apostrophe by canRenderApostrophe().
- */
-const forbiddenInText = new Set(['<']);
-const forbiddenInAttribute = new Set(['"']);
-const forbiddenInAttributeWithApostrophe = new Set(['"', '\'']);
-
 // A single named, decimal, or hexadecimal character reference.
 const referencePattern = /&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);/g;
 
@@ -171,24 +151,14 @@ const referencePattern = /&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]*);/g
  */
 const ampersandLookaheadLimit = 64;
 
-/**
- * Hooks have no access to the tree or its render options. Both receive the
- * same options object, so the tree pass uses it as a per-run key to share
- * quoting options and protection for content parsed differently by browsers.
- */
-const runContexts = new WeakMap<object, {
-    quoting: RenderQuotingOptions;
-    protectedNodes: WeakMap<object, 'content' | 'all'>;
-}>();
-
-/** PostHTML may parse raw-text content as elements that the browser never sees. */
-export function collectProtectedNodes(content: PostHTMLNodeLike[]): WeakMap<object, 'content' | 'all'> {
-    const protectedNodes = new WeakMap<object, 'content' | 'all'>();
+/** The parsed tree may contain elements where browsers see only raw text. */
+function collectProtectedNodes(content: HtmlNode[]): WeakMap<HtmlElement, 'content' | 'all'> {
+    const protectedNodes = new WeakMap<HtmlElement, 'content' | 'all'>();
     let inPlaintext = false;
 
-    function visit(nodes: PostHTMLNodeLike[], protectedContent: boolean): void {
+    function visit(nodes: HtmlNode[], protectedContent: boolean): void {
         for (const node of nodes) {
-            if (!node || typeof node !== 'object') continue;
+            if (node.type !== 'element') continue;
 
             if (protectedContent || inPlaintext) protectedNodes.set(node, 'all');
             const tag = getTagName(node);
@@ -196,9 +166,9 @@ export function collectProtectedNodes(content: PostHTMLNodeLike[]): WeakMap<obje
             // A spelling inside another raw-text element is just literal text.
             if (!protectedContent && tag === 'plaintext') inPlaintext = true;
 
-            if (node.content) {
+            if (node.children.length) {
                 visit(
-                    Array.isArray(node.content) ? node.content : [node.content],
+                    node.children,
                     protectedContent || inPlaintext || rawTextElements.has(tag)
                 );
             }
@@ -215,7 +185,7 @@ export function collectProtectedNodes(content: PostHTMLNodeLike[]): WeakMap<obje
 type DecodeContext = {
     decodeAll: boolean;
     inAttribute: boolean;
-    forbidden: Set<string>;
+    keepNumericQuote?: boolean;
 };
 
 function isDecodableCodePoint(codePoint: number): boolean {
@@ -254,8 +224,7 @@ function isDecodableText(text: string): boolean {
 function decodeLikeParser(text: string, inAttribute: boolean): string {
     // Input-stream normalization happens before character reference decoding.
     // A newly decoded LF must not combine with a preceding literal CR.
-    const normalized = text.replace(/\r\n?/g, '\n');
-    return inAttribute ? decodeHTMLAttribute(normalized) : decodeHTML(normalized);
+    return inAttribute ? decodeAttribute(text) : decodeHTML(text.replace(/\r\n?/g, '\n'));
 }
 
 function resolveReference(reference: string, decodeAll: boolean): string | null {
@@ -344,17 +313,12 @@ function decodeReferences(text: string, context: DecodeContext): string {
             return match;
         }
 
-        // Never emit a character that would need re-escaping in this context.
-        // This also blocks references that map to "<" (e.g. &lt; in text) and,
-        // inside attributes, to a double quote (e.g. &quot;/&#34;).
-        for (const character of decoded) {
-            if (context.forbidden.has(character)) {
-                return match;
-            }
-        }
+        // Text is emitted verbatim. The renderer escapes attribute delimiters.
+        if (!context.inAttribute && decoded.includes('<')) return match;
+        if (context.keepNumericQuote && match === '&#34;') return match;
 
         // The decoded output must be shorter than the reference to be worth it.
-        if (decoded.length >= match.length) {
+        if (Buffer.byteLength(decoded) >= match.length) {
             return match;
         }
 
@@ -377,93 +341,62 @@ function decodeReferences(text: string, context: DecodeContext): string {
     return result;
 }
 
-function decodeAttributeValue(
-    value: string,
-    quoting: RenderQuotingOptions,
-    withApostrophe: DecodeContext,
-    withoutApostrophe: DecodeContext
-): string {
-    // Nothing to decode, so skip the quoting checks below, which compact the
-    // whole value with a regex.
-    if (value.indexOf('&') === -1) {
-        return value;
-    }
-
-    if (!canRenderApostrophe(value, quoting)) {
-        return decodeReferences(value, withoutApostrophe);
-    }
-
-    const decoded = decodeReferences(value, withApostrophe);
-
-    // Decoding may have turned the value into a JSON-ish one, which
-    // posthtml-render would then single-quote.
-    if (decoded !== value && decoded.indexOf('\'') !== -1 && isJsonLikeValue(decoded)) {
-        return decodeReferences(value, withoutApostrophe);
-    }
-
-    return decoded;
-}
-
-export function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterReferencesOptions | boolean) {
+function createAttributeReferenceMinifier(moduleOptions: MinifyCharacterReferencesOptions, options: RenderOptions) {
     const decodeAll = typeof moduleOptions === 'object' && moduleOptions.decodeAll === true;
-    const withApostrophe: DecodeContext = { decodeAll, inAttribute: true, forbidden: forbiddenInAttribute };
-    const withoutApostrophe: DecodeContext = { decodeAll, inAttribute: true, forbidden: forbiddenInAttributeWithApostrophe };
-    return (value: string, quoting: RenderQuotingOptions) =>
-        decodeAttributeValue(value, quoting, withApostrophe, withoutApostrophe);
+    const context: DecodeContext = { decodeAll, inAttribute: true };
+    return (name: string, value: string) => {
+        const decoded = decodeReferences(value, context);
+        // A five-byte numeric quote can expand to six bytes as &quot;.
+        if (decoded !== value && value.includes('&#34;')) {
+            const kept = decodeReferences(value, { ...context, keepNumericQuote: true });
+            if (Buffer.byteLength(renderAttribute(name, kept, options)) < Buffer.byteLength(renderAttribute(name, decoded, options))) return kept;
+        }
+        return decoded;
+    };
 }
 
-const mod: HtmlnanoModule<MinifyCharacterReferencesOptions> = {
-    default: function minifyCharacterReferences(tree, options) {
-        runContexts.set(options, {
-            quoting: tree.options ?? {},
-            protectedNodes: collectProtectedNodes(tree)
-        });
-        return tree;
-    },
+/** Include the reference pass that runs after URL and JSON transformations. */
+export function createAttributeSizer(tree: HtmlNode[], { options, renderOptions }: ProcessingContext) {
+    const minify = options.minifyCharacterReferences && !renderOptions.xmlMode
+        ? createAttributeReferenceMinifier(options.minifyCharacterReferences, renderOptions)
+        : undefined;
+    const protectedNodes = minify && collectProtectedNodes(tree);
+    return (node: HtmlElement, name: string, value: string) => {
+        if (minify && protectedNodes?.get(node) !== 'all') value = minify(name, value);
+        return Buffer.byteLength(renderAttribute(name, value, renderOptions));
+    };
+}
 
-    onContent(options, moduleOptions) {
-        const context: DecodeContext = {
-            decodeAll: moduleOptions?.decodeAll === true,
-            inAttribute: false,
-            forbidden: forbiddenInText
-        };
+export const minifyCharacterReferencesModule: HtmlnanoModule<MinifyCharacterReferencesOptions> = function minifyCharacterReferences(moduleOptions, { parserOptions, renderOptions }) {
+    if (parserOptions.xmlMode) return {};
+    let protectedNodes: ReturnType<typeof collectProtectedNodes>;
+    const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions, renderOptions);
+    const context: DecodeContext = {
+        decodeAll: typeof moduleOptions === 'object' && moduleOptions.decodeAll === true,
+        inAttribute: false
+    };
 
-        return (content, node) => {
-            if (runContexts.get(options)?.protectedNodes.has(node)
-                || rawTextElements.has(getTagName(node))) {
-                return content;
+    return {
+        run(tree) {
+            protectedNodes = collectProtectedNodes(tree);
+            // Root text has no element visitor. A protected root element
+            // contains <plaintext>, which consumes all following siblings.
+            for (const node of tree) {
+                if (node.type === 'element' && protectedNodes.has(node)) break;
+                if (node.type === 'text') node.value = decodeReferences(node.value, context);
+            }
+        },
+        visit(node) {
+            const protection = protectedNodes.get(node);
+            if (protection === 'all') return;
+            for (const [name, value] of Object.entries(node.attrs)) {
+                if (typeof value === 'string') node.attrs[name] = minifyAttributeReferences(name, value);
             }
 
-            return content.map((child: PostHTMLNodeLike) => {
-                if (typeof child === 'string') {
-                    // Browsers do not entity-decode comment data, and decoding
-                    // `--&gt;` there would terminate the comment early.
-                    if (isComment(child)) {
-                        return child;
-                    }
-                    return decodeReferences(child, context);
-                }
-                return child;
-            });
-        };
-    },
-
-    onAttrs(options, moduleOptions) {
-        const minifyAttributeReferences = createAttributeReferenceMinifier(moduleOptions);
-
-        return (attrs, node) => {
-            const runContext = runContexts.get(options);
-            if (runContext?.protectedNodes.get(node) === 'all') return attrs;
-            const quoting = runContext?.quoting ?? {};
-            const newAttrs: Record<string, string | boolean | void> = {};
-            for (const [name, value] of Object.entries(attrs)) {
-                newAttrs[name] = typeof value === 'string'
-                    ? minifyAttributeReferences(value, quoting)
-                    : value;
+            if (protection || !node.children.length || rawTextElements.has(getTagName(node))) return;
+            for (const child of node.children) {
+                if (child.type === 'text') child.value = decodeReferences(child.value, context);
             }
-            return newAttrs;
-        };
-    }
+        }
+    };
 };
-
-export default mod;

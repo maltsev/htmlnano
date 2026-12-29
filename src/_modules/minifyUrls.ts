@@ -1,12 +1,12 @@
+import type { ModuleSettings } from './index.js';
+import { attributeName } from '../names.js';
+import { createAttributeSizer } from './minifyCharacterReferences.js';
+import { walkElements } from '../tree.js';
+import type { HtmlElement, HtmlnanoModule } from '../types.js';
 import type RelateUrl from 'relateurl';
-import type PostHTML from 'posthtml';
-import { decodeHTMLAttribute } from 'entities';
-import { Buffer } from 'node:buffer';
-import { getTagName, optionalImport } from '../helpers';
-import type { HtmlnanoModule, HtmlnanoOptions } from '../types';
+import { decodeAttribute, encodeAttribute } from '../entities.js';
+import { getTagName, optionalImport } from '../helpers.js';
 import { isSrcsetAttribute, parseSrcset } from './collapseAttributeWhitespace.js';
-import { escapeAttributeQuotes } from './helpers/attributeQuoting.js';
-import { collectProtectedNodes, createAttributeReferenceMinifier } from './minifyCharacterReferences.js';
 
 const tagsHasHrefAttributes = new Set([
     'a',
@@ -63,7 +63,7 @@ const isUriTypeAttribute = (tag: string, attr: string) => {
     );
 };
 
-type MinifyUrlsOptions = HtmlnanoOptions['minifyUrls'] | Partial<URL> | undefined;
+type MinifyUrlsOptions = ModuleSettings<'minifyUrls'>;
 
 const processModuleOptions = (options: MinifyUrlsOptions) => {
     // The stable relateurl (0.2.7) works with string base URLs, so normalize a
@@ -75,13 +75,13 @@ const processModuleOptions = (options: MinifyUrlsOptions) => {
     return false;
 };
 
-const isLinkRelCanonical = (node: PostHTML.Node) => {
+const isLinkRelCanonical = (node: HtmlElement) => {
     const { attrs } = node;
-    if (getTagName(node) !== 'link' || !attrs) return false;
+    if (getTagName(node) !== 'link') return false;
 
     for (const [attrName, attrValue] of Object.entries(attrs)) {
-        if (attrName.toLowerCase() === 'rel' && typeof attrValue === 'string'
-            && decodeHTMLAttribute(attrValue).toLowerCase().split(/[\t\n\f\r ]+/).includes('canonical')) return true;
+        if (attributeName(node, attrName) === 'rel' && typeof attrValue === 'string'
+            && decodeAttribute(attrValue).toLowerCase().split(/[\t\n\f\r ]+/).includes('canonical')) return true;
     }
 
     return false;
@@ -90,81 +90,55 @@ const isLinkRelCanonical = (node: PostHTML.Node) => {
 const JAVASCRIPT_URL_PROTOCOL = 'javascript:';
 
 /** Convert absolute url into relative url */
-const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
-    async default(tree, options, moduleOptions) {
-        const RelateUrl = await optionalImport<typeof import('relateurl')>('relateurl');
-        const srcset = await optionalImport<typeof import('srcset')>('srcset');
-        const terser = await optionalImport<typeof import('terser')>('terser');
-
+export const minifyUrlsModule: HtmlnanoModule<MinifyUrlsOptions> = (moduleOptions, context) => ({
+    async run(tree) {
+        const { options } = context;
         const promises: Promise<unknown>[] = [];
 
         const urlBase = processModuleOptions(moduleOptions);
 
-        // Invalid configuration, return tree directly
-        if (!urlBase) return tree;
+        if (!urlBase) return;
+
+        const RelateUrl = await optionalImport<typeof import('relateurl')>('relateurl', 'minifyUrls', options.skipInternalWarnings);
+        const srcset = await optionalImport<typeof import('srcset')>('srcset', 'minifyUrls', options.skipInternalWarnings);
+        const terser = await optionalImport<typeof import('terser')>('terser', 'minifyUrls', options.skipInternalWarnings);
 
         // Keep the instance local to this run and retain explicit index resources.
         const relateUrlInstance = RelateUrl ? new RelateUrl(urlBase, { removeDirectoryIndexes: false }) : null;
         const base = URL.parse(urlBase);
-        const decoded = tree.options?.decodeEntities === true;
-        const unquote = !tree.options?.xmlMode && options.removeAttributeQuotes;
-        const quoting = { ...tree.options };
-        const minifyAttributeReferences = options.minifyCharacterReferences
-            ? createAttributeReferenceMinifier(options.minifyCharacterReferences)
-            : undefined;
-        if (unquote) {
-            if (typeof unquote === 'object' && unquote.force) quoting.quoteAllAttributes = false;
-            quoting.quoteAllAttributes ??= false;
-        }
-
-        function encodeUrlAttribute(value: string) {
-            return escapeAttributeQuotes(value.replace(/&/g, '&amp;'), quoting);
-        }
-
         let hasBaseHref = false;
-        tree.walk((node) => {
-            if (getTagName(node) === 'base' && node.attrs
-                && Object.keys(node.attrs).some(name => name.toLowerCase() === 'href')) {
+        walkElements(tree, (node) => {
+            if (getTagName(node) === 'base'
+                && Object.keys(node.attrs).some(name => attributeName(node, name) === 'href')) {
                 hasBaseHref = true;
             }
-            return node;
         });
 
-        const protectedNodes = minifyAttributeReferences && !hasBaseHref ? collectProtectedNodes(tree) : undefined;
-        tree.walk((node) => {
-            if (!node.attrs) return node;
-
+        // A document's <base> can override the configured URL.
+        if (hasBaseHref) return;
+        const size = createAttributeSizer(tree, context);
+        walkElements(tree, (node) => {
             const tag = getTagName(node);
-            if (!tag) return node;
-            // A document's <base> can override the configured URL. Preserve its
-            // URLs rather than resolving against the wrong base (including <base> itself).
-            if (hasBaseHref) return node;
-
+            if (!tag) return;
             // Prevent link[rel=canonical] being processed
             // Can't be excluded by isUriTypeAttribute()
-            if (isLinkRelCanonical(node)) return node;
-
-            function attributeSize(value: string) {
-                // Measure the attribute after character reference and quote handling.
-                if (minifyAttributeReferences && protectedNodes?.get(node) !== 'all') {
-                    value = minifyAttributeReferences(value, quoting);
-                }
-                const escaped = unquote ? escapeAttributeQuotes(value, quoting) : value;
-                const probe = { ...node, tag: 'div', attrs: { value: escaped }, content: [] };
-                return Buffer.byteLength(tree.render(probe, quoting));
-            }
-
-            function urlSize(value: string) {
-                return attributeSize(encodeUrlAttribute(value));
-            }
+            if (isLinkRelCanonical(node)) return;
 
             for (const [attrName, attrValue] of Object.entries(node.attrs)) {
-                const attrNameLower = attrName.toLowerCase();
+                function attributeSize(value: string) {
+                    return size(node, attrName, value);
+                }
+
+                function urlSize(value: string) {
+                    return attributeSize(encodeAttribute(value));
+                }
+
+                const attrNameLower = attributeName(node, attrName);
 
                 if (isUriTypeAttribute(tag, attrNameLower)) {
                     if (typeof attrValue !== 'string') continue;
 
-                    const value = decoded ? attrValue : decodeHTMLAttribute(attrValue);
+                    const value = decodeAttribute(attrValue);
                     const javascriptMatch = getJavaScriptUrlMatch(value);
                     if (javascriptMatch) {
                         promises.push(minifyJavaScriptUrl(node, attrName, javascriptMatch, terser));
@@ -175,7 +149,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                         const resource = attrNameLower === 'src';
                         const related = relateUrlValue(relateUrlInstance, value, base, resource ? urlSize : undefined);
                         if (related !== value) {
-                            const encoded = resource ? encodeUrlAttribute(related) : related.replace(/&/g, '&amp;');
+                            const encoded = encodeAttribute(related);
                             if (!resource || attributeSize(encoded) < attributeSize(attrValue)) {
                                 node.attrs[attrName] = encoded;
                             }
@@ -188,7 +162,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                 if (isSrcsetAttribute(attrNameLower, tag)) {
                     if (srcset && typeof attrValue === 'string') {
                         try {
-                            const value = decoded ? attrValue : decodeHTMLAttribute(attrValue);
+                            const value = decodeAttribute(attrValue);
                             const candidates = parseSrcset(value);
                             const parsedSrcset = srcset.parseSrcset(value, { strict: true });
                             const roundTripped = parseSrcset(srcset.stringifySrcset(parsedSrcset));
@@ -213,7 +187,7 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                                     : item.url
                             })));
                             if (related !== value) {
-                                const encoded = encodeUrlAttribute(related);
+                                const encoded = encodeAttribute(related);
                                 if (attributeSize(encoded) < attributeSize(attrValue)) node.attrs[attrName] = encoded;
                             }
                         } catch {
@@ -224,16 +198,11 @@ const mod: HtmlnanoModule<HtmlnanoOptions['minifyUrls']> = {
                     continue;
                 }
             }
-
-            return node;
         });
 
-        if (promises.length > 0) return Promise.all(promises).then(() => tree);
-        return Promise.resolve(tree);
+        await Promise.all(promises);
     }
-};
-
-export default mod;
+});
 
 type JavaScriptUrlMatch = {
     leadingWhitespace: string;
@@ -298,7 +267,7 @@ function relateUrlValue(relateUrl: RelateUrl, value: string, base: URL, getSize?
 }
 
 function minifyJavaScriptUrl(
-    node: PostHTML.Node,
+    node: HtmlElement,
     attrName: string,
     match: JavaScriptUrlMatch,
     terser: typeof import('terser') | null
@@ -328,7 +297,7 @@ function minifyJavaScriptUrl(
             const encoded = code.replace(/%/g, '%25')
                 .replace(/\t/g, '%09').replace(/\n/g, '%0A').replace(/\r/g, '%0D')
                 .replace(/&/g, '%26');
-            node.attrs![attrName] = match.leadingWhitespace + JAVASCRIPT_URL_PROTOCOL + encoded;
+            node.attrs[attrName] = match.leadingWhitespace + JAVASCRIPT_URL_PROTOCOL + encoded;
         })
         .catch(() => undefined);
 }

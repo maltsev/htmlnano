@@ -1,5 +1,6 @@
-import { decodeHTMLAttribute } from 'entities';
-import type { HtmlnanoModule } from '../types';
+import { asciiLowercase, attributeName, getTagName } from '../names.js';
+import { decodeAttribute } from '../entities.js';
+import type { HtmlnanoModule } from '../types.js';
 
 const caseInsensitiveAttributes: Record<string, null | string[]> = {
     autocomplete: ['form'],
@@ -116,10 +117,6 @@ const invalidValueDefault: Record<string, { tag: null | string[]; default: strin
     }
 };
 
-function asciiLowercase(value: string): string {
-    return value.replace(/[A-Z]/g, char => char.toLowerCase());
-}
-
 function normalizeCase(attrName: string, attrValue: string, tagName?: string): string {
     // Character reference names and MIME parameter values can be case-sensitive.
     if (attrValue.includes('&') || (attrName === 'type' && attrValue.includes(';'))) {
@@ -138,40 +135,35 @@ function normalizeCase(attrName: string, attrValue: string, tagName?: string): s
     return value;
 }
 
-const mod: HtmlnanoModule = {
-    onAttrs() {
-        return (attrs, node) => {
-            const newAttrs = attrs;
-
-            Object.entries(attrs).forEach(([attrName, attrValue]) => {
-                let newAttrValue = attrValue;
-                const hasCaseInsensitive = Object.hasOwnProperty.call(caseInsensitiveAttributes, attrName)
-                    && (
-                        caseInsensitiveAttributes[attrName] === null
-                        || (node.tag && caseInsensitiveAttributes[attrName].includes(node.tag))
-                    );
-                const hasInvalidValueDefault = Object.hasOwnProperty.call(invalidValueDefault, attrName);
-                const invalidMeta = hasInvalidValueDefault ? invalidValueDefault[attrName] : undefined;
-                const appliesInvalidValueDefault = Boolean(
-                    invalidMeta
-                    && (invalidMeta.tag === null || (node && node.tag && invalidMeta.tag.includes(node.tag)))
+export const normalizeAttributeValuesModule: HtmlnanoModule = () => ({
+    visit(node) {
+        const { attrs } = node;
+        const tag = getTagName(node);
+        Object.entries(attrs).forEach(([key, attrValue]) => {
+            const attrName = attributeName(node, key);
+            let newAttrValue = attrValue;
+            const hasCaseInsensitive = Object.hasOwnProperty.call(caseInsensitiveAttributes, attrName)
+                && (
+                    caseInsensitiveAttributes[attrName] === null
+                    || caseInsensitiveAttributes[attrName].includes(tag)
                 );
+            const hasInvalidValueDefault = Object.hasOwnProperty.call(invalidValueDefault, attrName);
+            const invalidMeta = hasInvalidValueDefault ? invalidValueDefault[attrName] : undefined;
+            const appliesInvalidValueDefault = Boolean(
+                invalidMeta
+                && (invalidMeta.tag === null || invalidMeta.tag.includes(tag))
+            );
 
-                if (appliesInvalidValueDefault && invalidMeta) {
-                    // Enumerated keywords match the decoded value exactly, with
-                    // ASCII case folding. Whitespace must not make invalid values valid.
-                    const value = asciiLowercase(typeof attrValue === 'string' ? decodeHTMLAttribute(attrValue) : '');
-                    newAttrValue = invalidMeta.valid.includes(value) ? value : invalidMeta.default;
-                } else if (typeof attrValue === 'string' && hasCaseInsensitive) {
-                    newAttrValue = normalizeCase(attrName, attrValue, node.tag || undefined);
-                }
+            if (appliesInvalidValueDefault && invalidMeta) {
+                // Enumerated keywords match the decoded value exactly, with
+                // ASCII case folding. Whitespace must not make invalid values valid.
+                const value = asciiLowercase(typeof attrValue === 'string' ? decodeAttribute(attrValue) : '');
+                newAttrValue = invalidMeta.valid.includes(value) ? value : invalidMeta.default;
+            } else if (typeof attrValue === 'string' && hasCaseInsensitive) {
+                newAttrValue = normalizeCase(attrName, attrValue, tag);
+            }
 
-                newAttrs[attrName] = newAttrValue;
-            });
-
-            return newAttrs;
-        };
+            attrs[key] = newAttrValue;
+        });
     }
-};
-
-export default mod;
+});

@@ -1,4 +1,5 @@
-import type { HtmlnanoModule, HtmlnanoOptions, PostHTMLTreeLike } from '../types';
+import type { ModuleSettings } from './index.js';
+import type { HtmlnanoModule, HtmlTree } from '../types.js';
 
 // In HTML, the first `>` ends a doctype even inside a quoted identifier.
 // Match the whole node so trailing content is never discarded.
@@ -10,35 +11,25 @@ const shortDoctype = '<!doctype html>';
 /**
  * Normalize doctypes to the short HTML5 form `<!doctype html>`.
  *
- * posthtml-parser emits the doctype as a raw string node at the top level of
- * the tree, so we only need to inspect top-level string nodes.
- *
  * The `html5` mode only canonicalizes doctypes that are already the short
  * HTML5 form. The boolean mode also rewrites legacy doctypes for backward
  * compatibility.
  */
 function normalizeDoctype(
-    tree: PostHTMLTreeLike,
-    _options: Partial<HtmlnanoOptions>,
-    moduleOptions: NonNullable<HtmlnanoOptions['normalizeDoctype']>
-): PostHTMLTreeLike {
+    tree: HtmlTree,
+    moduleOptions: ModuleSettings<'normalizeDoctype'>
+): void {
     const doctypePattern = moduleOptions === 'html5' ? rHtml5Doctype : rDoctype;
 
-    tree.forEach((node, index) => {
-        if (typeof node !== 'string') {
-            return;
+    for (const node of tree) {
+        if (node.type === 'doctype' && doctypePattern.test(node.value)) {
+            node.value = shortDoctype;
         }
-
-        if (doctypePattern.test(node) && node !== shortDoctype) {
-            tree[index] = shortDoctype;
-        }
-    });
-
-    return tree;
+    }
 }
 
-const mod: HtmlnanoModule<NonNullable<HtmlnanoOptions['normalizeDoctype']>> = {
-    default: normalizeDoctype
-};
-
-export default mod;
+export const normalizeDoctypeModule: HtmlnanoModule<ModuleSettings<'normalizeDoctype'>> = moduleOptions => ({
+    run(tree) {
+        return normalizeDoctype(tree, moduleOptions);
+    }
+});

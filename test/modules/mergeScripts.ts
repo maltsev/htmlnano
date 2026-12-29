@@ -2,7 +2,7 @@ import { createContext, runInContext } from 'node:vm';
 import { expect } from 'expect';
 import { parseFragment } from 'parse5';
 import { init } from '../htmlnano.ts';
-import htmlnano from '../../dist/index.mjs';
+import * as htmlnano from '../../dist/index.mjs';
 import maxPreset from '../../dist/presets/max.mjs';
 
 function executeScripts(html: string) {
@@ -23,7 +23,7 @@ describe('mergeScripts', () => {
         it(`should keep conflicting ${declaration} scripts separate and merge other scripts`, async () => {
             const input = `<script>${declaration} values.push(1);</script><script>${declaration} values.push(2);</script>`
                 + '<script>values.push(3);</script><script>values.push(4);</script>';
-            const { html } = await htmlnano.process(input, { skipConfigLoading: true }, maxPreset);
+            const html = await htmlnano.minify(input, { preset: maxPreset, skipConfigLoading: true });
             const scripts = parseFragment(html).childNodes.filter(node => node.nodeName === 'script');
             expect(scripts).toHaveLength(3);
 
@@ -213,13 +213,21 @@ describe('mergeScripts', () => {
     for (const attrs of [
         'SRC="external.js"', 'SrC=""', 'INTEGRITY="hash"',
         'TYPE="module"', 'TYPE="application/json"', 'language="vbscript"',
-        'TYPE="module" type="text/javascript"', 'type="&#32;" language="javascript"'
+        'type="&#32;" language="javascript"'
     ]) {
         it(`should preserve scripts with ${attrs}`, () => {
             const html = `<script ${attrs}>foo()</script><script ${attrs}>bar()</script>`;
             return init(html, html, options);
         });
     }
+
+    it('uses the first script type before processing scripts', () => {
+        return init(
+            '<script TYPE="module" type="text/javascript">foo()</script><script TYPE="module" type="text/javascript">bar()</script>',
+            '<script TYPE="module">foo()</script><script TYPE="module">bar()</script>',
+            options
+        );
+    });
 
     it('should match attribute names regardless of ASCII case', () => {
         return init(
@@ -233,7 +241,7 @@ describe('mergeScripts', () => {
     it('should preserve the first of case-insensitive duplicate nonce attributes', () => {
         const html = '<script NONCE="untrusted" nonce="trusted">foo()</script>'
             + '<script nonce="trusted">bar()</script>';
-        return init(html, html, options);
+        return init(html, '<script NONCE="untrusted">foo()</script><script nonce="trusted">bar()</script>', options);
     });
 
     it('should keep nonce-bearing scripts separate from scripts without a nonce', () => {
@@ -285,7 +293,7 @@ describe('mergeScripts', () => {
     ]) {
         it(`should preserve execution across the boundary after ${JSON.stringify(first)}`, async () => {
             const input = `<script>${first}</script><script>${second}</script>`;
-            const { html } = await htmlnano.process(input, options, {});
+            const html = await htmlnano.minify(input, { ...options, preset: {} });
             expect(parseFragment(html).childNodes).toHaveLength(1);
             expect(executeScripts(input)).toEqual([1, 2]);
             expect(executeScripts(html)).toEqual([1, 2]);
@@ -309,7 +317,7 @@ describe('mergeScripts', () => {
     it('should not combine HTML tokenizer states across scripts', async () => {
         const input = '<script>var comment = "<!--";</script>'
             + '<script>var tag = "<script>";</script><p>Visible</p>';
-        const { html } = await htmlnano.process(input, options, {});
+        const html = await htmlnano.minify(input, { ...options, preset: {} });
         expect(html).toBe(input);
         expect(parseFragment(html).childNodes.map(node => node.nodeName)).toEqual(['script', 'script', 'p']);
     });
@@ -319,7 +327,7 @@ describe('mergeScripts', () => {
             const strict = '<script>"use strict"; values.push((function () { return this === undefined; })() ? 1 : 0)</script>';
             const sloppy = '<script>values.push((function () { return this === undefined; })() ? 0 : 2)</script>';
             const input = strictFirst ? strict + sloppy : sloppy + strict;
-            const { html } = await htmlnano.process(input, options, {});
+            const html = await htmlnano.minify(input, { ...options, preset: {} });
             expect(executeScripts(input)).toEqual(strictFirst ? [1, 2] : [2, 1]);
             expect(executeScripts(html)).toEqual(executeScripts(input));
         });
