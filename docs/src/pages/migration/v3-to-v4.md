@@ -8,8 +8,10 @@ If you use the CLI, your commands stay the same. Check your optional dependencie
 
 ## Optional dependencies
 
+If you pass custom options to cssnano through `minifyCss` or to PurgeCSS through `removeUnusedCss`, check the option names and value formats against the versions below.
+
 - **CSS** — Upgrade to `cssnano@10` and `postcss@^8.5.35`. Remove `preset: 'default'` from `minifyCss`. If you used a preset array, move plugin settings to `options` and list disabled plugins in `disable`. See [minifyCss](/next/modules#minifycss).
-- **Unused CSS** — If you use PurgeCSS, upgrade to `purgecss@9`.
+- **Unused CSS** — If you use PurgeCSS, upgrade to `purgecss@9`. See [removeUnusedCss](/next/modules#removeunusedcss) for an example and the options htmlnano ignores.
 
 ## JavaScript API
 
