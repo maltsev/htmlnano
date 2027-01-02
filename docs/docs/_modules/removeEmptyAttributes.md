@@ -6,7 +6,7 @@ The removal rules are a fixed [allowlist](https://github.com/maltsev/htmlnano/bl
 #### Notes
 
 - Allowlisted attributes are removed when empty. Whitespace-only values are also removed for token lists, styles and numeric attributes, using HTML's ASCII whitespace rules. Meaningful whitespace in text, identifiers and URLs is preserved.
-- Known event handler attributes (for example `onclick`, `onfocus`) are removed when empty or whitespace-only. Unknown `on*` attributes are preserved, and window handlers such as `onmessage` are only removed on `<body>` and `<frameset>`.
+- Known event handler attributes (for example `onclick`, `onfocus`) are removed when empty or whitespace-only. On `<html>` and `<body>`, empty handlers are kept because they can prevent a later tag from supplying a different handler. Unknown `on*` attributes are preserved.
 - Some attributes are only removed on specific tags, such as `cols` on `<textarea>` or `minlength`/`maxlength` on `<input>` and `<textarea>`.
 - Empty attributes with distinct browser behavior are preserved, including `alt`, `title`, `lang`, `form`, `formaction`, `headers`, `pattern`, checkbox/radio/submit/reset input `value`, resource `src`/`href`, and `<meta charset>`.
 - Empty `dir` is preserved on `<bdi>`, where removing it enables automatic direction detection.

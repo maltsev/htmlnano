@@ -101,9 +101,14 @@ describe('removeEmptyAttributes', () => {
         return init(
             '<button OnClick="" onfocus="   " onblur="\u00a0" onstate=""></button>'
             + '<div onmessage=""></div><body onmessage=" "></body><my-widget dropzone=""></my-widget>',
-            '<button onstate=""></button><div onmessage=""></div><body></body><my-widget dropzone=""></my-widget>',
+            '<button onstate=""></button><div onmessage=""></div><body onmessage=" "></body><my-widget dropzone=""></my-widget>',
             options
         );
+    });
+
+    it('keeps the first handler when browsers merge html and body attributes', () => {
+        const html = '<HTML OnClick=""><body onload><html onclick="later()"><body onload="later()"></body></html></body></HTML>';
+        return initIdempotent(html, html, options);
     });
 
     it('should remove empty tag-specific attributes on matching tags', () => {

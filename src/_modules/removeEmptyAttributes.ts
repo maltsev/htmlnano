@@ -107,6 +107,9 @@ export const removeEmptyAttributesModule: HtmlnanoModule = () => ({
                 ? safeToRemoveAttrs[normalizedAttrName]
                 : undefined;
             const eventHandler = isEventHandlerName(normalizedAttrName, tagName);
+            // Browsers merge missing attributes from later html/body tags.
+            // An empty handler blocks a later handler with the same name.
+            if (eventHandler && (tagName === 'html' || tagName === 'body')) return;
             if (
                 eventHandler
                 || (
