@@ -132,6 +132,9 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
 
     const reader = new NamespaceParser({
         onopentagname() {
+            // An ignored nested form emits attributes without an onopentag.
+            // Start each accepted tag with its own attributes.
+            attributes.clear();
             // Let htmlparser2 match end tags, implied closes and voids without
             // regard to HTML case. Keep the token itself for serialization.
             if (!options.xmlMode) sourceTag = html.slice(reader.startIndex + 1, reader.endIndex);
@@ -145,7 +148,6 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
             if (!implied && !options.xmlMode) tag = sourceTag;
             sourceTag = '';
             const attrs = attributes.size ? Object.fromEntries(attributes) : {};
-            attributes.clear();
             const node: HtmlElement = { type: 'element', tag, attrs, children: [] };
             prepareElement(node, stack[stack.length - 1] ?? null, options);
             if (position) {

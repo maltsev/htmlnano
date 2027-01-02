@@ -3,6 +3,11 @@ import { parse } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano parser', () => {
+    it('discards attributes of ignored nested forms', () => {
+        const nodes = parse('<form><form title="ignored" hidden><input title="kept"></form>');
+        expect(htmlnano.render(nodes)).toBe('<form><input title="kept"></form>');
+    });
+
     it('preserves the next tag name after whitespace in an end tag', () => {
         for (const space of [' ', '\n', '\r\n  ']) {
             const nodes = parse(`<label>x</label${space}><TextArea>y</TextArea>`);
