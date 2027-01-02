@@ -195,6 +195,12 @@ describe('minifyJson attributes', () => {
     const options: HtmlnanoOptions = { minifyJson: { attributes: ['data-json'] } };
     const autoOptions: HtmlnanoOptions = { minifyJson: { autoDetect: true } };
 
+    it('keeps noscript end tags escaped when rewriting attributes', async () => {
+        const html = `<noscript><div data-json='[ "&lt;/NoScript>", "&lt;/noscript >" ]'></div></noscript>`;
+        const result = await minify(html, { ...options, preset: {}, skipConfigLoading: true });
+        expect(result).toBe(`<noscript><div data-json='["&lt;/NoScript>","&lt;/noscript >"]'></div></noscript>`);
+    });
+
     function readAttributes(html: string): Record<string, string> {
         const element = parseFragment(html).childNodes[0];
         if (!element || !('attrs' in element)) throw new Error('Expected an element');
