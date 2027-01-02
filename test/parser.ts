@@ -3,6 +3,15 @@ import { parse } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano parser', () => {
+    it('preserves an implicit head boundary before a later head', async () => {
+        for (const prefix of ['</head>', '<html></HeAd >']) {
+            const html = `${prefix}<head title="ignored">x`;
+            expect(htmlnano.render(parse(html))).toBe(html);
+            expect(await htmlnano.minify(html, { skipConfigLoading: true })).toBe(html);
+        }
+        expect(parse('<head></head><body></body>')[0].type).toBe('element');
+    });
+
     it('keeps discarded markup from joining text into tags or character references', () => {
         for (const gap of ['<?x>', '<!x>', '</>', '</b>']) {
             expect(htmlnano.render(parse(`<${gap}em>`))).toBe('&lt;em>');

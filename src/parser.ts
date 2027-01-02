@@ -92,6 +92,8 @@ function htmlTokenizer(elements: HtmlElement[]) {
 // htmlparser2 checks the context of the children for a slash. An SVG
 // <title/> itself is foreign even though it accepts HTML children.
 class NamespaceParser extends Parser {
+    sawHeadEnd = false;
+
     constructor(
         handler: Partial<Handler>,
         private readonly settings: ParserOptions,
@@ -122,8 +124,9 @@ class NamespaceParser extends Parser {
         // An HTML child at an integration point can keep a foreign end
         // tag out of scope. Do not pop the HTML subtree in that case.
         const stack = this.elements;
-        if (stack.length && !stack[stack.length - 1].namespace) {
+        if (!this.settings.xmlMode && !stack[stack.length - 1]?.namespace) {
             const name = asciiLowercase(this.html.slice(start, endIndex));
+            if (name === 'head') this.sawHeadEnd = true;
             if (
                 svgIntegration.has(name)
                 || mathText.has(name)
@@ -166,6 +169,7 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
     let inCdata = false;
     let noscriptStart = -1;
     let ambiguousNoscript = false;
+    let ambiguousHead = false;
     const directives = options.directives?.map(({ name, start, end }) => ({
         name: typeof name === 'string' ? name.toLowerCase() : new RegExp(name.source, 'i'),
         start,
@@ -208,6 +212,9 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
             const attrs = attributes.size ? Object.fromEntries(attributes) : {};
             const node: HtmlElement = { type: 'element', tag, attrs, children: [] };
             prepareElement(node, stack[stack.length - 1] ?? null, options);
+            // A stray </head> can close an implicit head. Dropping it would
+            // make a subsequent head (including its handlers) take effect.
+            if (reader.sawHeadEnd && !node.namespace && asciiLowercase(tag) === 'head') ambiguousHead = true;
             if (!node.namespace && asciiLowercase(tag) === 'noscript') {
                 if (noscriptStart !== -1) ambiguousNoscript = true;
                 noscriptStart = reader.endIndex + 1;
@@ -294,6 +301,6 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
     reader.end(html);
     // A different closing boundary can change the interpretation of
     // everything that follows. Preserve the input in that case.
-    if (ambiguousNoscript) return [{ type: 'raw', value: html }];
+    if (ambiguousNoscript || ambiguousHead) return [{ type: 'raw', value: html }];
     return root;
 }
