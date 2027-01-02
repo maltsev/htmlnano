@@ -23,6 +23,10 @@ Even with `safe`, the source markup can change. For example, an empty `class` at
 may disappear and optional attribute quotes may be omitted. If your application relies
 on the presence of an attribute or compares serialized HTML, review those module settings.
 
+No preset sanitizes HTML. If you accept untrusted markup, use a dedicated HTML
+sanitizer on the final output before serving it. For untrusted inputs, consider
+disabling `minifyJs` to avoid expensive JavaScript compression.
+
 ## Selecting a preset
 
 Use the preset name in a config file (`"preset": "ampSafe"`) or on the command line
