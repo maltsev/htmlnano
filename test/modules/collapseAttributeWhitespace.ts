@@ -8,6 +8,11 @@ describe('collapseAttributeWhitespace', () => {
         collapseAttributeWhitespace: safePreset.collapseAttributeWhitespace
     };
 
+    it('only strips trailing commas from long srcset URLs', () => {
+        const url = `image${','.repeat(65536)}name.png`;
+        return initIdempotent(`<img srcset="${url},,, next.png">`, `<img srcset="${url}, next.png">`, options);
+    });
+
     it('should collapse whitespaces inside list-like attributes', () => {
         return init(
             '<a class=" foo  bar baz ">click</a>',

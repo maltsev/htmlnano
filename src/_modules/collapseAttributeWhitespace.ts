@@ -159,7 +159,9 @@ export function parseSrcset(srcset: string): SrcsetCandidate[] | null {
 
         // An URL ending with a comma has no descriptors: the comma is the separator
         if (url.endsWith(',')) {
-            candidates.push({ url: url.replace(/,+$/, ''), descriptors: [] });
+            let end = url.length;
+            while (url[end - 1] === ',') end--;
+            candidates.push({ url: url.slice(0, end), descriptors: [] });
             continue;
         }
 
