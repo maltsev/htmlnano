@@ -1,3 +1,4 @@
+import { noscriptEnd, noscriptSource } from './noscript.js';
 import { voidElements } from './htmlElements.js';
 import { asciiLowercase, namespaceOf } from './names.js';
 import type { HtmlAttributes, HtmlNode, HtmlElement } from './types.js';
@@ -99,7 +100,12 @@ export function render(
             }
         }
         onContentStart?.(current, html.length);
+        const start = html.length;
         emitNodes(children, atEnd);
+        const original = noscriptSource.get(current);
+        if (original !== undefined && noscriptEnd.test(html.slice(start))) {
+            html = html.slice(0, start) + original;
+        }
         // HTML plaintext consumes all remaining source, including apparent
         // end tags for itself and its ancestors. Never synthesize them again.
         if (atEnd && !options.xmlMode && namespaceOf(current) === 'html' && asciiLowercase(tag) === 'plaintext') {

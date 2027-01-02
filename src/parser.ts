@@ -1,3 +1,4 @@
+import { noscriptEnd, noscriptSource } from './noscript.js';
 import { voidElements } from './htmlElements.js';
 import { decodeAttribute } from './entities.js';
 import { escapeTextBoundary } from './_modules/helpers/escapeTextBoundary.js';
@@ -163,6 +164,8 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
     let textEnd = 0;
     let sourceTag = '';
     let inCdata = false;
+    let noscriptStart = -1;
+    let ambiguousNoscript = false;
     const directives = options.directives?.map(({ name, start, end }) => ({
         name: typeof name === 'string' ? name.toLowerCase() : new RegExp(name.source, 'i'),
         start,
@@ -205,6 +208,10 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
             const attrs = attributes.size ? Object.fromEntries(attributes) : {};
             const node: HtmlElement = { type: 'element', tag, attrs, children: [] };
             prepareElement(node, stack[stack.length - 1] ?? null, options);
+            if (!node.namespace && asciiLowercase(tag) === 'noscript') {
+                if (noscriptStart !== -1) ambiguousNoscript = true;
+                noscriptStart = reader.endIndex + 1;
+            }
             if (position) {
                 lastOpenEnd = reader.endIndex;
                 node.location = { start: position(reader.startIndex), end: position(reader.endIndex) };
@@ -214,6 +221,18 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
         },
         onclosetag(_tag, implied) {
             const node = stack.pop();
+            if (noscriptStart !== -1 && node && !node.namespace && asciiLowercase(node.tag) === 'noscript') {
+                // htmlparser2 reports the delimiter immediately after the name.
+                const end = reader.endIndex - '</noscript'.length;
+                const content = html.slice(noscriptStart, end);
+                if (implied || end < noscriptStart || asciiLowercase(html.slice(end, reader.endIndex)) !== '</noscript'
+                    || noscriptEnd.test(content)) {
+                    ambiguousNoscript = true;
+                } else {
+                    noscriptSource.set(node, content);
+                }
+                noscriptStart = -1;
+            }
             if (!position || !node?.location) return;
             // Void and self-closing tags close at their own opening token.
             // Other implied closes end just before the next token or at EOF.
@@ -273,5 +292,8 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
         onprocessinginstruction: processInstruction
     }, options, html, stack, () => sourceTag ? elementNamespace(sourceTag, stack[stack.length - 1], options) : undefined);
     reader.end(html);
+    // A different closing boundary can change the interpretation of
+    // everything that follows. Preserve the input in that case.
+    if (ambiguousNoscript) return [{ type: 'raw', value: html }];
     return root;
 }

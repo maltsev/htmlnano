@@ -104,6 +104,19 @@ describe('htmlnano parser', () => {
         expect(htmlnano.render(parse(svg + script + '<![CDATA[x>y'))).toBe(svg + script + '<!--[CDATA[x-->y');
     });
 
+    it('preserves the scripting-enabled noscript boundary across parsing and minification', async () => {
+        const early = '<p><noscript></p><b>fallback</b></noscript>';
+        expect(await htmlnano.minify(early)).toBe(early);
+        const escaped = String.raw`<noscript><script>f("\x3c/noscript>")</script></noscript>`;
+        expect(await htmlnano.minify(escaped)).toBe(escaped);
+        for (const tag of ['script', 'style']) {
+            const input = `<noscript><${tag}>/* </NoScript > */</${tag}><p title="</noscript>">x</p></noscript>`;
+            expect(await htmlnano.minify(input)).toBe(input);
+        }
+        const normal = '<NoScript><div class=" a   b "></div></NoScript>';
+        expect(await htmlnano.minify(normal)).toBe('<NoScript><div class="a b"></div></NoScript>');
+    });
+
     it('preserves CDATA in foreign content while keeping HTML comment semantics', async () => {
         const section = '<![CDATA[A & B]]>';
         const svg = `<svg><text>${section}</text></svg>`;
