@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [4.0.1] - 2027-01-02
+
+### Fixed
+* Preserve required child elements in `removeEmptyElements` [#488].
+* Preserve opening tag names when end tags contain whitespace ([GHSA-h466-r33p-f5vh](https://github.com/maltsev/htmlnano/security/advisories/GHSA-h466-r33p-f5vh)).
+* Discard attributes from ignored nested forms ([GHSA-7w7w-8g2x-5q2p](https://github.com/maltsev/htmlnano/security/advisories/GHSA-7w7w-8g2x-5q2p)).
+* Escape text at boundaries where markup is discarded ([GHSA-vmqh-7rp3-m28g](https://github.com/maltsev/htmlnano/security/advisories/GHSA-vmqh-7rp3-m28g)).
+* Keep `</noscript>` escaped in rewritten attribute values ([GHSA-672g-8436-4q23](https://github.com/maltsev/htmlnano/security/advisories/GHSA-672g-8436-4q23)).
+* Preserve HTML scope in inline foreign content and retain the first occurrence of duplicate attributes ([GHSA-q87c-q65r-5f2w](https://github.com/maltsev/htmlnano/security/advisories/GHSA-q87c-q65r-5f2w)).
+* End HTML CDATA declarations at the first `>` ([GHSA-pfxf-qjwv-xhmq](https://github.com/maltsev/htmlnano/security/advisories/GHSA-pfxf-qjwv-xhmq)).
+* Preserve `noscript` boundaries during parsing and minification ([GHSA-x82j-45hf-559h](https://github.com/maltsev/htmlnano/security/advisories/GHSA-x82j-45hf-559h)).
+
 ## [4.0.0] - 2026-12-29
 
 See the [v3 to v4 migration guide](https://htmlnano.netlify.app/migration/v3-to-v4). CLI commands are unchanged.
@@ -592,6 +604,7 @@ Otherwise, you have to adapt the config according to the new [PurgeCSS@3](https:
 
 * Remove attributes that contains only white spaces.
 
+[4.0.1]: https://github.com/maltsev/htmlnano/compare/4.0.0...4.0.1
 [4.0.0]: https://github.com/maltsev/htmlnano/compare/3.8.0...4.0.0
 [3.8.0]: https://github.com/maltsev/htmlnano/compare/3.7.0...3.8.0
 [3.7.0]: https://github.com/maltsev/htmlnano/compare/3.6.1...3.7.0
@@ -644,6 +657,7 @@ Otherwise, you have to adapt the config according to the new [PurgeCSS@3](https:
 [0.1.2]: https://github.com/maltsev/htmlnano/compare/0.1.1...0.1.2
 [0.1.1]: https://github.com/maltsev/htmlnano/compare/0.1.0...0.1.1
 
+[#488]: https://github.com/maltsev/htmlnano/issues/488
 [#480]: https://github.com/maltsev/htmlnano/issues/480
 [#465]: https://github.com/maltsev/htmlnano/issues/465
 [#464]: https://github.com/maltsev/htmlnano/issues/464
