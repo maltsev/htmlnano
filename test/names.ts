@@ -69,10 +69,18 @@ describe('element and attribute names', () => {
         const input = '<svg viewBox="first" viewbox="second"><linearGradient gradientUnits="x"></linearGradient>'
             + '<foreignObject><DIV CLASS=" a   b " class="later"><svg viewBox="nested"></svg></DIV></foreignObject>'
             + '<desc><B CLASS=" a  b "></B></desc></svg>';
-        await checkBoth(input, input.replace(' class="later"', ''), {});
-        await checkBoth(input, '<svg viewBox="first" viewbox="second"><linearGradient gradientUnits="x"></linearGradient>'
+        await checkBoth(input, input.replace(' class="later"', '').replace(' viewbox="second"', ''), {});
+        await checkBoth(input, '<svg viewBox="first"><linearGradient gradientUnits="x"></linearGradient>'
         + '<foreignObject><div class="a b"><svg viewBox="nested"></svg></div></foreignObject>'
         + '<desc><b class="a b"></b></desc></svg>', { collapseAttributeWhitespace: true }, lowercase);
+    });
+
+    it('discards later foreign attributes before removing empty values', async () => {
+        for (const tag of ['svg', 'math']) {
+            await checkBoth(`<${tag}><a onfocus="" ONFOCUS="later"></a></${tag}>`, `<${tag}><a></a></${tag}>`, {
+                removeEmptyAttributes: true
+            });
+        }
     });
 
     it('distinguishes MathML text exceptions and annotation encodings', async () => {

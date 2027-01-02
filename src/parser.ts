@@ -73,7 +73,13 @@ function trackPositions(html: string) {
 // htmlparser2 checks the context of the children for a slash. An SVG
 // <title/> itself is foreign even though it accepts HTML children.
 class NamespaceParser extends Parser {
-    constructor(handler: Partial<Handler>, private readonly settings: ParserOptions, private readonly openingNamespace: () => Namespace | undefined) {
+    constructor(
+        handler: Partial<Handler>,
+        private readonly settings: ParserOptions,
+        private readonly html: string,
+        private readonly elements: HtmlElement[],
+        private readonly openingNamespace: () => Namespace | undefined
+    ) {
         super(handler, {
             ...settings,
             recognizeCDATA: true,
@@ -88,6 +94,32 @@ class NamespaceParser extends Parser {
         // point inside that tag. Anchor the opening token to its actual name.
         this.startIndex = start - 1;
         super.onopentagname(start, endIndex);
+    }
+
+    override onclosetag(start: number, endIndex: number) {
+        // An HTML child at an integration point can keep a foreign end
+        // tag out of scope. Do not pop the HTML subtree in that case.
+        const stack = this.elements;
+        if (stack.length && !stack[stack.length - 1].namespace) {
+            const name = asciiLowercase(this.html.slice(start, endIndex));
+            if (
+                svgIntegration.has(name)
+                || mathText.has(name)
+                || name === 'annotation-xml'
+                || name === 'svg'
+                || name === 'math'
+            ) {
+                for (let i = stack.length - 1; i >= 0; i--) {
+                    if (asciiLowercase(stack[i].tag) !== name) continue;
+                    if (stack[i].namespace) {
+                        this.startIndex = endIndex + 1;
+                        return;
+                    }
+                    break;
+                }
+            }
+        }
+        super.onclosetag(start, endIndex);
     }
 
     protected override isVoidElement(name: string) {
@@ -214,7 +246,7 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
             children().push({ type: 'comment', value: text });
         },
         onprocessinginstruction: processInstruction
-    }, options, () => sourceTag ? elementNamespace(sourceTag, stack[stack.length - 1], options) : undefined);
+    }, options, html, stack, () => sourceTag ? elementNamespace(sourceTag, stack[stack.length - 1], options) : undefined);
     reader.end(html);
     return root;
 }

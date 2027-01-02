@@ -42,9 +42,12 @@ export function setNames(node: HtmlElement, namespace: Namespace, lowerTags = fa
     spellings.delete(node);
     if (namespace !== 'html') {
         node.namespace = namespace;
-        return;
-    }
-    if (node.namespace) delete node.namespace;
+        if (namespace === 'xml') return;
+        // Inline foreign content uses HTML tokenization, but retains the
+        // spelling of the first attribute (e.g. viewBox).
+        lowerAttrs = false;
+        lowerTags = false;
+    } else if (node.namespace) delete node.namespace;
     if (lowerTags) node.tag = asciiLowercase(node.tag);
     const keys = Object.keys(node.attrs);
     if (!keys.some(key => /[A-Z]/.test(key))) return;
@@ -57,7 +60,7 @@ export function setNames(node: HtmlElement, namespace: Namespace, lowerTags = fa
     }
     if (lowerAttrs) {
         node.attrs = Object.fromEntries(Array.from(first, ([name, key]) => [name, node.attrs[key]]));
-    } else {
+    } else if (namespace === 'html') {
         spellings.set(node, first);
     }
 }

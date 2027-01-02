@@ -82,6 +82,18 @@ describe('htmlnano parser', () => {
             .toBe('<svg><foreignObject><div>x</div></foreignObject></svg>');
     });
 
+    it('keeps style text in HTML when a foreign end tag is out of scope', async () => {
+        for (const [outer, inner] of [
+            ['svg', 'foreignObject'],
+            ['math', 'mtext']
+        ]) {
+            const start = `<${outer}><${inner}><p>text`;
+            const style = '<style>/* <b> */</style>';
+            const input = `${start}</${inner}>${style}</${outer}>`;
+            expect(await htmlnano.minify(input, { preset: {} })).toBe(`${start}${style}</p></${inner}></${outer}>`);
+        }
+    });
+
     it('preserves CDATA in foreign content while keeping HTML comment semantics', async () => {
         const section = '<![CDATA[A & B]]>';
         const svg = `<svg><text>${section}</text></svg>`;
