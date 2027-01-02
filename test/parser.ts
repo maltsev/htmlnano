@@ -3,6 +3,13 @@ import { parse } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano parser', () => {
+    it('preserves the next tag name after whitespace in an end tag', () => {
+        for (const space of [' ', '\n', '\r\n  ']) {
+            const nodes = parse(`<label>x</label${space}><TextArea>y</TextArea>`);
+            expect(htmlnano.render(nodes)).toBe('<label>x</label><TextArea>y</TextArea>');
+        }
+    });
+
     it('preserves fragments, casing, entity spelling and comment boundaries', () => {
         expect(htmlnano.parse).toBe(parse);
         expect(parse('<!DOCTYPE html>\n<DIV Title="&quot;&amp;">a<!--x-->b&amp;<br></DIV>tail')).toEqual([

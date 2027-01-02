@@ -82,6 +82,13 @@ class NamespaceParser extends Parser {
         });
     }
 
+    override onopentagname(start: number, endIndex: number) {
+        // After whitespace in an end tag, htmlparser2's startIndex can still
+        // point inside that tag. Anchor the opening token to its actual name.
+        this.startIndex = start - 1;
+        super.onopentagname(start, endIndex);
+    }
+
     protected override isVoidElement(name: string) {
         return !this.settings.xmlMode && voidElements.has(name);
     }
