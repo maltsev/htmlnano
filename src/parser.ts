@@ -3,7 +3,7 @@ import { decodeAttribute } from './entities.js';
 import { escapeTextBoundary } from './_modules/helpers/escapeTextBoundary.js';
 import { asciiLowercase, namespaceOf, setNames } from './names.js';
 import { walkElements } from './tree.js';
-import { Parser } from 'htmlparser2';
+import { Parser, Tokenizer } from 'htmlparser2';
 import type { Handler, ParserOptions as HtmlParserOptions } from 'htmlparser2';
 import type { HtmlElement, HtmlNode, Namespace, SourcePosition } from './types.js';
 
@@ -70,6 +70,24 @@ function trackPositions(html: string) {
     };
 }
 
+// The parser keeps the original source for all slices. Feed only the
+// tokenizer a same-length bogus declaration in HTML so it stops at the
+// first >. Splitting before the marker lets preceding tags set the namespace.
+function htmlTokenizer(elements: HtmlElement[]) {
+    return class extends Tokenizer {
+        override write(chunk: string) {
+            let offset = 0;
+            for (const match of chunk.matchAll(/<!\[CDATA\[/g)) {
+                const start = match.index;
+                if (start > offset) super.write(chunk.slice(offset, start));
+                super.write(elements[elements.length - 1]?.namespace ? '<![CDATA[' : '<![cDATA[');
+                offset = start + match[0].length;
+            }
+            if (offset < chunk.length) super.write(chunk.slice(offset));
+        }
+    };
+}
+
 // htmlparser2 checks the context of the children for a slash. An SVG
 // <title/> itself is foreign even though it accepts HTML children.
 class NamespaceParser extends Parser {
@@ -82,6 +100,9 @@ class NamespaceParser extends Parser {
     ) {
         super(handler, {
             ...settings,
+            Tokenizer: settings.Tokenizer ?? (!settings.xmlMode && !settings.recognizeCDATA && html.includes('<![CDATA[')
+                ? htmlTokenizer(elements)
+                : Tokenizer),
             recognizeCDATA: true,
             decodeEntities: false,
             lowerCaseTags: !settings.xmlMode,
@@ -236,6 +257,10 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
             // In HTML mode htmlparser2 reports processing instructions and
             // unknown declarations as comments. Keep actual comments distinct.
             const start = reader.startIndex;
+            if (!options.xmlMode && html.startsWith('<![CDATA[', start)) {
+                children().push({ type: 'comment', value: text });
+                return;
+            }
             if (!options.xmlMode && (html.startsWith('<?', start)
                 || (html.startsWith('<!', start) && !html.startsWith('<!--', start)))) {
                 if (!directives?.length) return;

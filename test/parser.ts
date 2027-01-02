@@ -94,6 +94,16 @@ describe('htmlnano parser', () => {
         }
     });
 
+    it('ends HTML CDATA bogus comments at the first greater-than sign', async () => {
+        expect(await htmlnano.minify('<![CDATA[a><!--b]]><b>hidden</b>-->')).toBe('');
+        const input = '<![CDATA[a><p title="]]><b>text</b>">x</p>';
+        expect(await htmlnano.minify(input)).toBe('<p title="]]><b>text</b>">x</p>');
+        expect(await htmlnano.minify('<![CDATA[a><b>visible</b>')).toBe('<b>visible</b>');
+        const svg = '<svg><text><![CDATA[a>b]]></text></svg>';
+        const script = '<script>f("<![CDATA[")</script>';
+        expect(htmlnano.render(parse(svg + script + '<![CDATA[x>y'))).toBe(svg + script + '<!--[CDATA[x-->y');
+    });
+
     it('preserves CDATA in foreign content while keeping HTML comment semantics', async () => {
         const section = '<![CDATA[A & B]]>';
         const svg = `<svg><text>${section}</text></svg>`;
