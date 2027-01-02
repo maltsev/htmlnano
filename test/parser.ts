@@ -3,6 +3,13 @@ import { parse } from '../dist/index.mjs';
 import * as htmlnano from '../dist/index.mjs';
 
 describe('htmlnano parser', () => {
+    it('keeps discarded markup from joining text into tags or character references', () => {
+        for (const gap of ['<?x>', '<!x>', '</>', '</b>']) {
+            expect(htmlnano.render(parse(`<${gap}em>`))).toBe('&lt;em>');
+            expect(htmlnano.render(parse(`&am${gap}p;`))).toBe('&amp;amp;');
+        }
+    });
+
     it('discards attributes of ignored nested forms', () => {
         const nodes = parse('<form><form title="ignored" hidden><input title="kept"></form>');
         expect(htmlnano.render(nodes)).toBe('<form><input title="kept"></form>');

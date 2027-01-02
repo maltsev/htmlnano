@@ -1,5 +1,6 @@
 import { voidElements } from './htmlElements.js';
 import { decodeAttribute } from './entities.js';
+import { escapeTextBoundary } from './_modules/helpers/escapeTextBoundary.js';
 import { asciiLowercase, namespaceOf, setNames } from './names.js';
 import { walkElements } from './tree.js';
 import { Parser } from 'htmlparser2';
@@ -106,6 +107,7 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
     const attributes = new Map<string, string | true>();
     const position = options.sourceLocations ? trackPositions(html) : undefined;
     let lastOpenEnd = 0;
+    let textEnd = 0;
     let sourceTag = '';
     let inCdata = false;
     const directives = options.directives?.map(({ name, start, end }) => ({
@@ -187,11 +189,16 @@ export function parse(html: string, options: ParserOptions = {}): HtmlNode[] {
                 }
             }
             const last = nodes[nodes.length - 1];
+            const end = reader.endIndex + 1;
             if (last?.type === 'text') {
+                // With decoding disabled, a gap between text spans means
+                // markup was discarded. Keep the two spans lexically separate.
+                if (end - text.length > textEnd) last.value = escapeTextBoundary(last.value);
                 last.value += text;
             } else {
                 nodes.push({ type: 'text', value: text });
             }
+            textEnd = end;
         },
         oncomment(text) {
             // In HTML mode htmlparser2 reports processing instructions and
