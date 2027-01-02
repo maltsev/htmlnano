@@ -1,3 +1,4 @@
+import { trimAsciiWhitespace } from './helpers/trimAsciiWhitespace.js';
 import { asciiLowercase, attributeName, getTagName } from '../names.js';
 import { decodeAttribute } from '../entities.js';
 import type { HtmlnanoModule } from '../types.js';
@@ -125,7 +126,7 @@ function normalizeCase(attrName: string, attrValue: string, tagName?: string): s
 
     let value = asciiLowercase(attrValue);
     if (['charset', 'dropzone', 'sandbox', 'sizes'].includes(attrName) || (attrName === 'type' && tagName === 'script')) {
-        const trimmed = value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
+        const trimmed = trimAsciiWhitespace(value);
         // A whitespace-only script type is a data block; an empty type executes JS.
         if (attrName !== 'type' || trimmed !== '') {
             value = trimmed;

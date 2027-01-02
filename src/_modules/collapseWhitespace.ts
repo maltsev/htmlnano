@@ -1,3 +1,4 @@
+import { trimAsciiWhitespace } from './helpers/trimAsciiWhitespace.js';
 import { literalContent } from '../htmlElements.js';
 import type { ModuleSettings } from './index.js';
 import { attributeKey } from '../names.js';
@@ -49,8 +50,7 @@ const whitespacePreservingStylePattern = /(?:^|;|\s)white-space\s*:\s*(?:pre|pre
 // See https://infra.spec.whatwg.org/#strip-and-collapse-ascii-whitespace and https://infra.spec.whatwg.org/#ascii-whitespace
 // Non-ASCII whitespace is text content, including at element boundaries.
 const startsWithWhitespacePattern = /^[\t\n\f\r ]+/;
-const endsWithWhitespacePattern = /[\t\n\f\r ]+$/;
-const edgeWhitespacePattern = /^[\t\n\f\r ]+|[\t\n\f\r ]+$/g;
+const endsWithWhitespacePattern = /[\t\n\f\r ]$/;
 const multipleWhitespacePattern = /[\t\n\f\r ]+/g;
 const NONE = '';
 const SINGLE_SPACE = ' ';
@@ -160,7 +160,7 @@ function collapseAllWhitespaces(text: string, tree: ArrayLike<HtmlNode>, index: 
     const keepSpaceBefore = startsWithWhitespacePattern.test(text) && isRenderedSpaceBefore(tree, index, parent);
     const keepSpaceAfter = endsWithWhitespacePattern.test(text) && isRenderedSpaceAfter(tree, index, parent);
 
-    const trimmedText = text.replace(edgeWhitespacePattern, NONE);
+    const trimmedText = trimAsciiWhitespace(text);
     if (!trimmedText) {
         // A whitespace-only node is the separator itself, so one space is enough
         return keepSpaceBefore && keepSpaceAfter ? SINGLE_SPACE : NONE;
@@ -262,7 +262,7 @@ function getAdjacentNode(tree: ArrayLike<HtmlNode>, index: number, direction: -1
         const sibling = tree[i];
         // Unprocessed whitespace ahead is subject to the same block boundary.
         // Behind us it may already carry the separator we need to preserve.
-        if (direction === 1 && sibling.type === 'text' && !sibling.value.replace(edgeWhitespacePattern, NONE)) continue;
+        if (direction === 1 && sibling.type === 'text' && !trimAsciiWhitespace(sibling.value)) continue;
         if (!isNonRenderingNode(sibling)) return sibling;
     }
 

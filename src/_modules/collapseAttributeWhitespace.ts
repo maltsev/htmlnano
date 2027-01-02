@@ -1,3 +1,4 @@
+import { trimAsciiWhitespace } from './helpers/trimAsciiWhitespace.js';
 import type { ModuleSettings } from './index.js';
 import { attributeName } from '../names.js';
 import { decodeAttribute } from '../entities.js';
@@ -258,7 +259,7 @@ export function collapseAttributeWhitespace(attrName: string, attrValue: string,
     }
 
     if (isSingleValueAttribute(attrName, tagName)) {
-        const trimmed = attrValue.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
+        const trimmed = trimAsciiWhitespace(attrValue);
         // Empty URLs can have special behavior before URL parsing, e.g. a form
         // action uses the document URL, whereas a space resolves against <base>.
         if (!trimmed) return attrValue;

@@ -1,3 +1,4 @@
+import { trimAsciiWhitespace } from './helpers/trimAsciiWhitespace.js';
 import { lookupAttributes } from '../names.js';
 import { walk } from '../tree.js';
 import type { HtmlAttributes, HtmlElement, HtmlnanoModule, HtmlNode } from '../types.js';
@@ -21,7 +22,7 @@ function normalizeStyleMedia(attrs: HtmlAttributes) {
         return 'all';
     }
 
-    const media = attrs.media.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
+    const media = trimAsciiWhitespace(attrs.media);
     // Strings, escapes and custom identifiers can be case/whitespace sensitive.
     if (/["'\\]|--/.test(media)) {
         return media;

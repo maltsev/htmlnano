@@ -1,3 +1,4 @@
+import { trimAsciiWhitespace } from './helpers/trimAsciiWhitespace.js';
 import type { ModuleSettings } from './index.js';
 import { attributeKey, attributeName, lookupAttributes } from '../names.js';
 import { getTagName } from '../helpers.js';
@@ -98,7 +99,7 @@ function minifyMetaRefreshValue(value: string): string | null {
         return `${time}${separator} URL=${quote}${url}${closingQuote}`;
     }
 
-    const url = input.slice(pos).replace(/[\t\n\f\r ]+$/, '');
+    const url = trimAsciiWhitespace(input.slice(pos));
     // Dropping the outer prefix must not make the URL itself become a prefix
     // on the next parse (or on a second minification pass).
     const prefix = hasUrlPrefix && /^url[\t\n\f\r ]*=/i.test(url) ? 'URL=' : '';
@@ -113,7 +114,10 @@ function minifyViewportNumber(value: string): string {
         return value;
     }
 
-    const trimmed = value.replace(/\.?0+$/, '');
+    let end = value.length;
+    while (value[end - 1] === '0') end--;
+    if (end < value.length && value[end - 1] === '.') end--;
+    const trimmed = value.slice(0, end);
     const normalized = trimmed === '' || trimmed === '+' || trimmed === '-' ? value : trimmed;
 
     return Number(normalized) === Number(value) ? normalized : value;
@@ -150,7 +154,7 @@ function minifyMetaViewportValue(value: string): string {
 function trimViewportWhitespace(value: string): string {
     // The viewport grammar excludes form feed and Unicode whitespace.
     // https://drafts.csswg.org/css-viewport/#parsing-algorithm
-    return value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, '');
+    return trimAsciiWhitespace(value, '\t\n\r ');
 }
 
 function isMetaViewport(attrs: HtmlAttributes, tagName?: string): boolean {

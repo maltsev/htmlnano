@@ -5,6 +5,16 @@ describe('minifyAttributes', () => {
         minifyAttributes: true
     };
 
+    it('trims long attributes while preserving internal whitespace and significant zeros', () => {
+        const value = `a${' '.repeat(65536)}b`;
+        const scale = `1.${'0'.repeat(65536)}1`;
+        return init(
+            `<a href=" ${value} "></a><meta name="viewport" content=" ${value} , initial-scale=${scale}00 ">`,
+            `<a href="${value}"></a><meta name="viewport" content="${value},initial-scale=${scale}">`,
+            { ...options, collapseAttributeWhitespace: true }
+        );
+    });
+
     context('<meta http-equiv="refresh" content=...>', () => {
         it('should preserve an explicit empty url', () => {
             return init(

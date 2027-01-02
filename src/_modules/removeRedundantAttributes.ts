@@ -1,3 +1,4 @@
+import { trimAsciiWhitespace } from './helpers/trimAsciiWhitespace.js';
 import { getTagName, attributeKey, lookupAttributes } from '../names.js';
 import { hasOwn } from '../helpers.js';
 import { walkElements } from '../tree.js';
@@ -8,7 +9,7 @@ type AttrValue = HtmlAttributes[string];
 function normalizeAttrValue(value: AttrValue, trimWhitespace = false): string | null {
     if (typeof value !== 'string') return null;
 
-    const normalized = trimWhitespace ? value.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '') : value;
+    const normalized = trimWhitespace ? trimAsciiWhitespace(value) : value;
     return normalized.replace(/[A-Z]/g, char => char.toLowerCase());
 };
 
